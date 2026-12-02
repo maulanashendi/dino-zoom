@@ -136,8 +136,8 @@ export function crab(ink, rig, tag, o = {}) {
     const lift = Math.sin(clamp(theta / Math.PI) * Math.PI) * 10 * s
     rig.set(n('body'), { tx: x, ty: y - lift, rot: q.rot ?? 0, sx: sc, sy: sc })
     const c = Math.cos(theta)
-    rig.set(n('top'), c > 0 ? { sy: Math.max(0.04, c), tx: 0 } : { sy: 1, tx: 1e5 })
-    rig.set(n('under'), c < 0 ? { sy: Math.max(0.04, -c), tx: 0 } : { sy: 1, tx: 1e5 })
+    rig.set(n('top'), c > 0 ? { sy: Math.max(0.04, c), tx: 0 } : { sy: 1, tx: 1e5 / Math.max(sc, 1e-5) })
+    rig.set(n('under'), c < 0 ? { sy: Math.max(0.04, -c), tx: 0 } : { sy: 1, tx: 1e5 / Math.max(sc, 1e-5) })
     const walk = q.walk ?? 0
     const ps = (t + ph) * 5.2
     rig.set(n('tA'), { tx: Math.sin(ps) * 5 * s * walk })

@@ -9,7 +9,7 @@ import { SUN, GY, AT, pondHole, sky, sea, flat, rimAndVeil, near, algae, shoreLi
 const hole = pondHole()
 const S_DINO = 0.78
 const STRIDE = 100 * S_DINO
-const HALF = STRIDE * 9.5
+const HALF = STRIDE * 11.5
 const SPAN = HALF * 2
 const PAUSE = 12
 const H = 22
@@ -31,7 +31,6 @@ function path(t) {
   const v = u < H ? K * speed(H - u) : u < H + PAUSE ? 0 : K * speed(u - H - PAUSE)
   return { X: c * SPAN + pos, v, up: u - H }
 }
-
 
 const wrap = (x) => ((((x + HALF) % SPAN) + SPAN) % SPAN) - HALF
 
