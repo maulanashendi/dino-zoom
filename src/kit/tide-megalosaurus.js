@@ -3,8 +3,8 @@ import { rng, clamp, TAU } from '../engine/rng.js'
 import { dense, ellipse } from '../engine/geom.js'
 import { tube, coat, tint, stripes, eye, blinkAt, spineRig, legRig, wave, scaleSpec } from './beast.js'
 
-const LINE = '#2B1D17'
-const SHADE = '#5A3A29'
+const LINE = C.black
+const SHADE = C.bark
 
 const SPINE = [
   [-232, -100, 2, 2],
@@ -189,9 +189,9 @@ export function megalosaurus(S, name, o = {}) {
   }
 
   ink.bind(rig.rigid('root'), () => {
-    const sh = ellipse(30 * s, 3 * s, 124 * s, 9 * s + 2, 22)
-    ink.scribble(sh, { color: SHADE, w: 8 * s + 3, p: 0.7, angle: 2, register: 0.15 })
-    ink.hatch(ellipse(36 * s, 5 * s, 100 * s, 6 * s + 2, 18), { angle: 8, gap: 5, p: 0.55, w: 2.3, ink: 'blue', len: 30, coverage: 0.8 })
+    const sh = ellipse(28 * s, 3 * s, 70 * s, 7 * s + 1, 18)
+    ink.scribble(sh, { color: SHADE, w: 8 * s + 3, p: 0.45, angle: 2, register: 0.15 })
+    ink.hatch(ellipse(32 * s, 5 * s, 62 * s, 5 * s + 1, 14), { angle: 8, gap: 5, p: 0.55, w: 2.3, ink: 'blue', len: 30, coverage: 0.8 })
   })
   drawLeg(legF, true)
   drawArm(armF, true)
@@ -283,6 +283,7 @@ export function megalosaurus(S, name, o = {}) {
     st.eye[0] = e[0]
     st.eye[1] = e[1]
     if (q.look) look.look((q.look[0] - e[0]) * dir, q.look[1] - e[1])
+    else look.look(0, 0)
     const sn = rig.point('head', H([238, -166]))
     st.snout[0] = sn[0]
     st.snout[1] = sn[1]

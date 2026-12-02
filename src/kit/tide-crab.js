@@ -3,7 +3,7 @@ import { rng, clamp, smooth, lerp } from '../engine/rng.js'
 import { dense, ellipse } from '../engine/geom.js'
 import { tube, coat, tint } from './beast.js'
 
-const LINE = '#3A2519'
+const LINE = C.black
 const PROS = [[-24, -24], [-10, -22], [6, -25], [21, -21], [32, -11], [37, 0], [32, 11], [21, 21], [6, 25], [-10, 22], [-24, 24], [-15, 12], [-9, 0], [-15, -12]]
 const OPIS = [[-10, -12], [-24, -12], [-34, -7], [-38, 0], [-34, 7], [-24, 12], [-10, 12], [-5, 0]]
 const LEGX = [22, 12, 3, -7, -17]
@@ -16,7 +16,7 @@ export function crab(ink, rig, tag, o = {}) {
   const R = rng('crab', tag)
   const lw = clamp(2.3 * Math.sqrt(s), 1.8, 2.6)
   const pen = (pts, q = {}) => ink.pen(pts, { color: LINE, body: 0.95, w: lw, p: 0.66, hand: 0.5, ...q })
-  const col = { base: C.umber, back: '#8B8A55', dark: C.bark, rim: C.sand, belly: C.peach, ...(o.colors ?? {}) }
+  const col = { base: C.umber, back: C.moss, dark: C.bark, rim: C.sand, belly: C.peach, ...(o.colors ?? {}) }
 
   rig.bone(n('body'), { at: [0, 0] })
   rig.bone(n('top'), { parent: n('body'), at: [0, 0] })
@@ -28,7 +28,7 @@ export function crab(ink, rig, tag, o = {}) {
   rig.bone(n('tel'), { parent: n('body'), at: P([-37, 0]) })
 
   ink.bind(rig.rigid(n('body')), () => {
-    ink.scribble(ellipse(-12 * s, 7 * s, 58 * s, 15 * s, 18), { color: '#5A3A29', w: 7 * s + 2, p: 0.55, angle: 2, register: 0.15 })
+    ink.scribble(ellipse(-12 * s, 7 * s, 58 * s, 15 * s, 18), { color: C.bark, w: 7 * s + 2, p: 0.55, angle: 2, register: 0.15 })
     ink.hatch(ellipse(-6 * s, 9 * s, 46 * s, 9 * s, 14), { angle: 10, gap: 4.5, p: 0.5, w: 2.1, color: LINE, body: 0.9, len: 22, coverage: 0.7 })
   })
 
@@ -109,7 +109,7 @@ export function crab(ink, rig, tag, o = {}) {
     pen(op, { closed: true })
     const pro = dense(PP(PROS), true, 4)
     coat(ink, pro, { color: col.base, w: 8 * s + 2, angle: 16 })
-    tint(ink, dense(PP([[-4, -17], [8, -21], [22, -17], [33, -8], [36, 0], [28, 0], [16, -8], [4, -11], [-6, -8]]), true, 4), col.back, { w: 6 * s + 1.5, p: 0.8, angle: -24, register: 0.15 })
+    tint(ink, dense(PP([[-4, -17], [8, -21], [22, -17], [33, -8], [36, 0], [28, 0], [16, -8], [4, -11], [-6, -8]]), true, 4), col.back, { w: 6 * s + 1.5, p: 0.55, angle: -24, register: 0.15 })
     tint(ink, dense(PP([[-6, 10], [6, 14], [20, 15], [30, 8], [32, 12], [22, 20], [6, 22], [-6, 19]]), true, 4), col.dark, { w: 5 * s + 1, p: 0.45, angle: 12, register: 0.15 })
     ink.wax(PP([[-22, -22], [-8, -21], [6, -24], [20, -20], [31, -10]]), { color: col.rim, w: 3.2 * s + 0.8, p: 0.85, hand: 0.35 })
     ink.wax(PP([[-8, 0], [8, 0.5], [26, 0]]), { color: col.dark, w: 3 * s + 0.8, p: 0.9, hand: 0.3 })
@@ -136,8 +136,8 @@ export function crab(ink, rig, tag, o = {}) {
     const lift = Math.sin(clamp(theta / Math.PI) * Math.PI) * 10 * s
     rig.set(n('body'), { tx: x, ty: y - lift, rot: q.rot ?? 0, sx: sc, sy: sc })
     const c = Math.cos(theta)
-    rig.set(n('top'), { sy: c > 0 ? Math.max(0.04, c) : 0.001 })
-    rig.set(n('under'), { sy: c < 0 ? Math.max(0.04, -c) : 0.001 })
+    rig.set(n('top'), c > 0 ? { sy: Math.max(0.04, c), tx: 0 } : { sy: 1, tx: 1e5 })
+    rig.set(n('under'), c < 0 ? { sy: Math.max(0.04, -c), tx: 0 } : { sy: 1, tx: 1e5 })
     const walk = q.walk ?? 0
     const ps = (t + ph) * 5.2
     rig.set(n('tA'), { tx: Math.sin(ps) * 5 * s * walk })

@@ -43,7 +43,7 @@ export function sky(S) {
       { r: 1040, color: C.sky, p: 0.7 },
       { r: 1110, color: C.sky, p: 0.8 }
     ],
-    { a0, a1, r0: SR + 4, r1: 1110, w: 30, mix: 110, len: 190 }
+    { a0, a1, r0: SR + 4, r1: 1110, w: 30, mix: 170, len: 190 }
   )
   bands(k, 80, 940, [
     { y0: -330, y1: -150, color: C.mist, p: 0.6, w: 40, len: 520, sag: 10, tilt: 5 },
@@ -144,7 +144,7 @@ function puddle(k, x, y, rx, ry, R) {
   k.scribble(ellipse(x - rx * 0.2, y - ry * 0.1, rx * 0.55, ry * 0.5, 10), { color: C.peach, w: Math.max(4, ry * 0.7), p: 0.8, angle: 0, register: 0.1 })
   k.wax([[x - rx * 0.6, y + ry * 0.2], [x - rx * 0.1, y + ry * 0.1], [x + rx * 0.3, y + ry * 0.2]], { color: C.ivory, w: 3, p: 0.9, hand: 0.3 })
   const a = arc(x, y, rx * 1.02, 0.1, 2.9, 10, ry * 1.02)
-  k.pen(a, { color: '#68422C', body: 0.6, w: 2.4, p: 0.6, hand: 0.4 })
+  k.pen(a, { color: C.bark, body: 0.6, w: 2.4, p: 0.6, hand: 0.4 })
   k.pen(arc(x, y, rx * 1.02, 3.4, 5.9, 8, ry * 1.02), { ink: 'light', w: 2.2, p: 0.4, hand: 0.4 })
   if (rx > 100) {
     for (let i = 0; i < 4; i++) {
@@ -196,7 +196,7 @@ export function flat(S) {
   for (const [x, y, h] of [[-600, -44, 34], [-300, -38, 30], [300, -42, 28], [640, -30, 30], [-700, 60, 30]]) kelp(k, x, y, h, { n: 3, amp: 4, spread: 1.6, colors: [C.moss, C.umber, C.bark] })
   const edge = spline([[-900, -77], [-600, -79], [-300, -76], [0, -78], [300, -76], [600, -79], [900, -77]], false, 10)
   for (let i = 0; i < edge.length - 3; i += 2) if (R() < 0.7) k.wax([edge[i], edge[i + 1], edge[i + 2]].map((p) => [p[0], p[1] - 1]), { color: C.ivory, w: 3.4, p: 0.9, hand: 0.5 })
-  contour(k, [[-900, -74], [-600, -76], [-300, -73], [0, -75], [300, -73], [600, -76], [900, -74]], { color: '#68422C', ink: 'sepia', p: 0.5, w: 2.4, run: 10, gap: 8 })
+  contour(k, [[-900, -74], [-600, -76], [-300, -73], [0, -75], [300, -73], [600, -76], [900, -74]], { ink: 'sepia', p: 0.5, w: 2.4, run: 10, gap: 8 })
   for (let i = 0; i < 8; i++) {
     const x = -760 + R() * 1520
     const y = -40 + R() * 340
@@ -258,7 +258,7 @@ export function near(S) {
   const R = rng('tide-near')
   const top = [[-900, 120], [-680, 150], [-480, 198], [-320, 236], [-150, 248], [20, 252], [190, 246], [340, 228], [510, 188], [700, 150], [900, 124]]
   const r = ridge(k, top, 900, { colors: [C.umber, C.bark, C.stone], w: 40, p: 0.98, ps: [1.0, 0.6, 0.2], angle: 3, turn: 7, line: false })
-  mudSheen(k, R, -820, 820, 262, 700, 40, true)
+  mudSheen(k, R, -820, 820, 262, 700, 12)
   ripples(k, R, -820, 820, 270, 700, 22)
   const edge = spline(top, false, 12)
   for (let i = 0; i < edge.length - 3; i += 2) if (R() < 0.75) k.wax([edge[i], edge[i + 1], edge[i + 2]].map((p) => [p[0], p[1] + 3]), { color: R() < 0.7 ? C.peach : C.sand, w: 5, p: 0.8, hand: 0.6 })
@@ -401,12 +401,12 @@ export function shoreLive(S, dino) {
       const u = ((t / per + R()) % 1)
       const x = [-520, -380, -230, 330, 470, 600][i] + (R() - 0.5) * 30
       const y = [60, 150, 110, 80, 170, 40][i]
-      k.ellipse(x, y, 5, 2.4, { ink: 'sepia', w: 2.2, p: 0.55, seed: 40 + i, n: 9 })
+      k.ellipse(x, y, 5, 2.4, { ink: 'sepia', w: 2.2, p: 0.55, seed: 40 + i, n: 9, start: i })
       if (u > 0.55) {
         const v = (u - 0.55) / 0.45
         const r = 3 + v * 10
-        k.ellipse(x, y - v * 3, r, r * 0.55, { ink: 'light', w: 2.2, p: 0.7 * (1 - v), seed: 50 + i, n: 10 })
-        if (v < 0.4) k.ellipse(x - 1, y - 7 - v * 12, 3, 3, { ink: 'white', w: 2.2, p: 0.9, seed: 60 + i, n: 7 })
+        k.ellipse(x, y - v * 3, r, r * 0.55, { ink: 'light', w: 2.2, p: 0.7 * (1 - v), seed: 50 + i, n: 10, start: i + 1 })
+        if (v < 0.4) k.ellipse(x - 1, y - 7 - v * 12, 3, 3, { ink: 'white', w: 2.2, p: 0.9, seed: 60 + i, n: 7, start: i + 2 })
       }
     }
     if (dino) dino(k, t)
