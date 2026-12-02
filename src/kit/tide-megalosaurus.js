@@ -24,46 +24,46 @@ const HIP = 6
 const HEAD = [130, -166]
 const SKULL = [
   [121, -158],
-  [118, -174],
-  [126, -186],
-  [141, -190],
-  [151, -196],
-  [160, -190],
-  [182, -188],
-  [208, -184],
-  [226, -177],
-  [232, -166],
-  [227, -158],
-  [206, -156],
-  [178, -155],
+  [119, -172],
+  [127, -182],
+  [142, -186],
+  [152, -190],
+  [162, -185],
+  [186, -183],
+  [212, -179],
+  [232, -173],
+  [238, -165],
+  [233, -159],
+  [210, -157],
+  [180, -156],
   [150, -155],
   [132, -156]
 ]
 const CROWN = [
-  [118, -174],
-  [126, -186],
-  [141, -190],
-  [151, -196],
-  [160, -190],
-  [182, -188],
-  [208, -184],
-  [226, -177],
-  [210, -174],
-  [182, -176],
-  [152, -178],
-  [128, -176]
+  [119, -172],
+  [127, -182],
+  [142, -186],
+  [152, -190],
+  [162, -185],
+  [186, -183],
+  [212, -179],
+  [232, -173],
+  [214, -171],
+  [186, -174],
+  [154, -176],
+  [130, -174]
 ]
 const JAW = [
   [124, -160],
   [152, -156],
-  [184, -156],
-  [224, -157],
-  [229, -150],
-  [215, -142],
-  [186, -137],
-  [152, -135],
-  [134, -140],
-  [122, -149]
+  [188, -156],
+  [230, -158],
+  [236, -151],
+  [222, -141],
+  [190, -134],
+  [156, -129],
+  [136, -133],
+  [122, -145]
 ]
 const HINGE = [128, -158]
 const LEG = [
@@ -110,7 +110,7 @@ export function megalosaurus(S, name, o = {}) {
   const armN = mkArm('N', 0, 0)
   const lw = clamp(2.5 * Math.sqrt(s), 2.1, 3)
   const R = rng(name)
-  const pen = (pts, q = {}) => ink.pen(pts, { color: LINE, body: 0.85, w: lw, p: 0.68, ...q })
+  const pen = (pts, q = {}) => ink.pen(pts, { ink: 'blue', w: lw, p: 0.72, ...q })
   const rim = (pts, q = {}) => {
     let i = 0
     while (i < pts.length - 2) {
@@ -191,7 +191,7 @@ export function megalosaurus(S, name, o = {}) {
   ink.bind(rig.rigid('root'), () => {
     const sh = ellipse(30 * s, 3 * s, 124 * s, 9 * s + 2, 22)
     ink.scribble(sh, { color: SHADE, w: 8 * s + 3, p: 0.7, angle: 2, register: 0.15 })
-    ink.hatch(ellipse(36 * s, 5 * s, 100 * s, 6 * s + 2, 18), { angle: 8, gap: 5, p: 0.6, w: 2.2, color: LINE, body: 0.9, len: 30, coverage: 0.8 })
+    ink.hatch(ellipse(36 * s, 5 * s, 100 * s, 6 * s + 2, 18), { angle: 8, gap: 5, p: 0.55, w: 2.3, ink: 'blue', len: 30, coverage: 0.8 })
   })
   drawLeg(legF, true)
   drawArm(armF, true)
@@ -213,7 +213,7 @@ export function megalosaurus(S, name, o = {}) {
     const jaw = dense(JAW.map(H), true, 3)
     coat(ink, jaw, { color: colors.base, w: Math.max(3.6, 6 * s), angle: 4, inset: 1 })
     tint(ink, dense(JAW.slice(4, 9).map(H), true, 3), colors.belly, { w: Math.max(3, 4 * s), p: 0.7, coverage: 0.9 })
-    teeth(152, 226, -156, -6, 9, 1)
+    teeth(160, 230, -156, -5, 6, 1)
     pen(dense(JAW.slice(3).map(H), false, 3), { p: 0.8 })
   })
 
@@ -223,15 +223,15 @@ export function megalosaurus(S, name, o = {}) {
     tint(ink, dense(CROWN.map(H), true, 3), colors.back, { w: Math.max(3.4, 6 * s), p: 0.9, angle: -14, register: 0.1 })
     tint(ink, dense([[160, -190], [182, -188], [208, -184], [226, -177], [200, -178], [172, -182]].map(H), true, 3), colors.warm, { w: Math.max(3, 4 * s), p: 0.5, angle: 10, register: 0.1 })
     pen(dense(SKULL.slice(8).concat([SKULL[0], SKULL[1]]).map(H), false, 3), { p: 0.8 })
-    teeth(150, 228, -155, 8, 10, -1)
+    teeth(160, 232, -155, 6.5, 7, -1)
     rim(dense(SKULL.slice(1, 10).map(H), false, 3).map((p) => [p[0], p[1] + 0.8 * s]), { gap: 0.25 })
-    ink.dot(...H([221, -174]), 0.9 * s + 0.6, { color: LINE, body: 0.95 })
-    for (const [fx, fy] of [[176, -172], [188, -168], [200, -166]]) ink.dot(...H([fx, fy]), 0.5 * s + 0.4, { color: LINE, body: 0.8 })
+    ink.dot(...H([228, -167]), 0.9 * s + 0.6, { color: LINE, body: 0.95 })
+    for (const [fx, fy] of [[190, -171], [204, -169], [218, -167]]) ink.dot(...H([fx, fy]), 0.5 * s + 0.4, { color: LINE, body: 0.8 })
   })
-  const eyeAt = H([150, -176])
+  const eyeAt = H([150, -174])
   const look = eye(ink, rig, { at: eyeAt, r: 5.2 * s, skin: colors.back, iris: colors.iris, white: C.sand, pupilR: 0.5, lw: 2.1, ink: 'night', slit: true, squash: 0.86 })
   ink.bind(rig.rigid('head'), () => {
-    pen(dense([[136, -181], [145, -186], [156, -185], [162, -180]].map(H), false, 2), { p: 0.9, w: lw * 1.1 })
+    pen(dense([[136, -180], [145, -184], [156, -183], [162, -179]].map(H), false, 2), { p: 0.9, w: lw * 1.1 })
   })
 
   drawLeg(legN, false)
@@ -283,7 +283,7 @@ export function megalosaurus(S, name, o = {}) {
     st.eye[0] = e[0]
     st.eye[1] = e[1]
     if (q.look) look.look((q.look[0] - e[0]) * dir, q.look[1] - e[1])
-    const sn = rig.point('head', H([232, -166]))
+    const sn = rig.point('head', H([238, -166]))
     st.snout[0] = sn[0]
     st.snout[1] = sn[1]
     const bodyRot = rig.get('body').rot

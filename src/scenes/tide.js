@@ -41,7 +41,7 @@ export default {
   id: 'tide',
   ma: 166,
   ratio: 6,
-  center: [0, 40],
+  center: [0, 10],
   alt: 'Dawn on a tidal flat 166 million years ago. A big two-legged Megalosaurus walks the wet mud at the edge of the sea, leaving three-toed tracks, and stops to sniff the ground. Horseshoe crabs crawl in the foreground, one on its back until it levers itself over with its tail, and a small long-tailed pterosaur crosses the pale sky.',
   portal: { at: AT, hole },
   build(S) {
@@ -78,7 +78,7 @@ export default {
     near(S)
     const cr = S.puppet('crabs', { rho: 1.2 })
     const A = crab(cr.ink, cr.rig, 'A', { s: 1.35 })
-    const B = crab(cr.ink, cr.rig, 'B', { s: 1.1, colors: { base: '#6A5A33', back: C.moss } })
+    const B = crab(cr.ink, cr.rig, 'B', { s: 1.1, colors: { base: '#6A5A33', back: '#8B8A55' } })
     const Cc = crab(cr.ink, cr.rig, 'C', { s: 0.8 })
     const fl = dragonfly(S, 'dragonfly', { rho: 1.2, s: 0.95, center: [210, 150], rx: 70, ry: 24, period: 11 })
     algae(S)

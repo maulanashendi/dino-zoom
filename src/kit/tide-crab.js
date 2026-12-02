@@ -16,7 +16,7 @@ export function crab(ink, rig, tag, o = {}) {
   const R = rng('crab', tag)
   const lw = clamp(2.3 * Math.sqrt(s), 1.8, 2.6)
   const pen = (pts, q = {}) => ink.pen(pts, { color: LINE, body: 0.95, w: lw, p: 0.66, hand: 0.5, ...q })
-  const col = { base: C.umber, back: C.moss, dark: C.bark, rim: C.sand, belly: C.peach, ...(o.colors ?? {}) }
+  const col = { base: C.umber, back: '#8B8A55', dark: C.bark, rim: C.sand, belly: C.peach, ...(o.colors ?? {}) }
 
   rig.bone(n('body'), { at: [0, 0] })
   rig.bone(n('top'), { parent: n('body'), at: [0, 0] })
