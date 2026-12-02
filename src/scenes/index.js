@@ -6,6 +6,7 @@ export const order = [
   ['monsoon', 'monsoon.js', 215, 5],
   ['fire', 'fire.js', 201, 8],
   ['sea', 'sea.js', 180, 7],
+  ['tide', 'tide.js', 166, 6],
   ['giants', 's02-giants.js', 150, 7],
   ['hunt', 'hunt.js', 149, 5],
   ['feather', 'feather.js', 147, 10],
