@@ -320,7 +320,8 @@ if (shot) {
   stage.build(Math.floor(state.pos))
   stage.build(Math.floor(state.pos) + 1)
   paint()
-  window.__set = async (o = {}) => {
+  // the synchronous part of __set: pose the page at o and paint once (HyperFrames seeks frames out of order)
+  window.__frame = (o = {}) => {
     if (o.pos != null) state.pos = o.pos
     if (o.time != null) state.time = o.time
     if (o.intro != null) state.intro = o.intro
@@ -342,6 +343,9 @@ if (shot) {
     stage.build(j + 1)
     stage.build(j + 2)
     paint()
+  }
+  window.__set = async (o = {}) => {
+    window.__frame(o)
     const t0 = performance.now()
     let frames = 0
     if (o.bench) {
