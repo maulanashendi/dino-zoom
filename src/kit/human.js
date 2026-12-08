@@ -45,7 +45,7 @@ export const SKIN_CRAYON = { base: C.clay, shadow: C.umber, bounce: C.tangerine,
 const DARK = '#1E1715'
 
 // a band along a tube between two offsets across it: -1 is the top edge, 0 the middle, 1 the bottom edge
-function band(T, v0, v1, t0 = 0, t1 = 1, n = 28) {
+export function band(T, v0, v1, t0 = 0, t1 = 1, n = 28) {
   const at = (t, v) => (v === 0 ? T.pointAt(t, 1e-6) : T.pointAt(t, v))
   const A = []
   const B = []
@@ -60,7 +60,7 @@ function band(T, v0, v1, t0 = 0, t1 = 1, n = 28) {
 // the painting recipe of a part, the same for every part: base, the shadow side, the light bounced from the ground at
 // the edge of the shadow, a soft highlight on the lit side, the rim, and the pen line when there is one.
 // The sides are fixed to the part, like the belly and the back of a dinosaur, so they turn with it.
-function paintTube(k, T, o) {
+export function paintTube(k, T, o) {
   const L = o.light
   const a = T.pointAt(0.5, -1)
   const b = T.pointAt(0.5, 1)
@@ -98,7 +98,7 @@ function paintTube(k, T, o) {
   }
 }
 
-function paintShape(k, poly, o) {
+export function paintShape(k, poly, o) {
   const P = o.paint
   if (o.crayon) {
     coat(k, poly, { color: P.base, w: o.w ?? 12, angle: 60 })

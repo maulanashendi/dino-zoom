@@ -11,6 +11,7 @@ import { chief, poseChief, poseClip, clipAt, RAISED } from './kit/figure.js'
 import { human } from './kit/human.js'
 import { Rig } from './engine/rig.js'
 import hatchDef from './scenes/s01-hatch.js'
+import cityDef from './scenes/city.js'
 import { runBuild, layout, envOf } from './engine/stage.js'
 
 const canvas = document.getElementById('c')
@@ -245,17 +246,17 @@ function buildMan() {
 // the site uses, unchanged; the man is one more puppet, put in just before the scene's front layer, posed in a tick.
 // Drawn flat (the scene filling the screen, no zoom), with the live layers redrawn and the clock on twos.
 let SCENE = null
-function buildDawn() {
-  const L = layout([hatchDef])
+function buildDawn(def = hatchDef, withMan = true) {
+  const L = layout([def])
   const env0 = envOf(L, 0)
   const tool = params.get('tool') || 'crayon'
   let man = null
   const wrapped = {
-    ...hatchDef,
+    ...def,
     build(S, e) {
       const layer = S.layer.bind(S)
       S.layer = (name, o) => {
-        if (name === 'front' && !man && params.get('man') !== '0') {
+        if (withMan && name === 'front' && !man && params.get('man') !== '0') {
           const { ink, rig } = S.puppet('man', { rho: 1.3 })
           const t0 = performance.now()
           man = human(ink, { rig, tool, s: Number(params.get('s') || 0.24), x: Number(params.get('mx') || -250), y: Number(params.get('my') || 300) })
@@ -268,7 +269,7 @@ function buildDawn() {
         }
         return layer(name, o)
       }
-      hatchDef.build(S, e)
+      def.build(S, e)
     }
   }
   const B = runBuild(wrapped, env0, false)
@@ -289,6 +290,7 @@ const ink = new Ink('lab-' + sheet)
 const tb = performance.now()
 if (sheet === 'clip') buildClip()
 else if (sheet === 'dawn') buildDawn()
+else if (sheet === 'scene') buildDawn({ city: cityDef, hatch: hatchDef }[params.get('id') || 'city'], false)
 else if (sheet === 'human') buildMan()
 else if (sheet === 'rim') sheetRim(ink)
 else if (sheet === 'fig') sheetFig(ink)
@@ -321,7 +323,7 @@ function frame() {
   const X = [s, 0, 0, s, w / 2 - state.cx * s, h / 2 - state.cy * s]
   if (SCENE) {
     // the scene is 1080 units across a landscape screen
-    const k = (w / 1080) * state.zoom
+    const k = (Math.hypot(w, h) / 1240) * state.zoom
     // without a cx/cy from the shot, frame the scene on its own center
     const cx = state.cx === 960 && state.cy === 540 ? SCENE.center[0] : state.cx
     const cy = state.cx === 960 && state.cy === 540 ? SCENE.center[1] : state.cy
