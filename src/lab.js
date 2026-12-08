@@ -7,6 +7,7 @@ import { tube, coat, tint, shrink } from './kit/beast.js'
 import { lay, contour } from './kit/paint.js'
 import { rim } from './kit/rim.js'
 import { fill, strokes } from './kit/gouache.js'
+import { chief } from './kit/figure.js'
 
 const canvas = document.getElementById('c')
 const R = createRenderer(canvas)
@@ -83,11 +84,13 @@ function sheetRim(k) {
 // every part (the lit part is the shape shrunk and pushed toward the light), a warm rim on the edges facing the light,
 // a pale low-contrast background and dark figures cropped in the near corners.
 // ?paint=gouache draws the same sheet with the opaque paint tool instead of crayon
-const PAINT = params.get('paint') === 'gouache'
-const solid = (k, poly, o) => (PAINT ? fill(k, poly, { color: o.color, w: Math.min(22, (o.w ?? 10) * 1.6), angle: o.angle }) : coat(k, poly, o))
-const brush = (k, pts, o) => (PAINT ? k.gouache(pts, o) : k.wax(pts, o))
+let PAINT_FORCE = false
+const PAINT_Q = params.get('paint') === 'gouache'
+const painting = () => PAINT_Q || PAINT_FORCE
+const solid = (k, poly, o) => (painting() ? fill(k, poly, { color: o.color, w: Math.min(22, (o.w ?? 10) * 1.6), angle: o.angle }) : coat(k, poly, o))
+const brush = (k, pts, o) => (painting() ? k.gouache(pts, o) : k.wax(pts, o))
 function ground(k, poly, colors, o) {
-  if (!PAINT) return lay(k, poly, colors, o)
+  if (!painting()) return lay(k, poly, colors, o)
   fill(k, poly, { color: colors[0], w: 40, angle: o.angle ?? 8 })
   if (o.tex) colors.slice(1).forEach((c) => strokes(k, poly, { color: c, n: o.tex, w: 26, len: 130, angle: o.texAngle ?? -10, p: 0.3 }))
 }
@@ -98,7 +101,7 @@ function part(k, poly, o) {
   const d = o.shade ?? 10
   solid(k, poly, { color: o.dark, w: o.w ?? 10, angle: o.angle ?? 60 })
   solid(k, move(shrink(poly, d), (LIGHT[0] / l) * d, (LIGHT[1] / l) * d), { color: o.base, w: o.w ?? 10, angle: o.angle ?? 60, inset: 0 })
-  if (o.rim !== false) rim(k, poly, { light: LIGHT, w: o.rimW ?? 14, p: 0.75, reach: 0.35, colors: [C.tangerine, C.marigold], tool: PAINT ? 'gouache' : 'wax' })
+  if (o.rim !== false) rim(k, poly, { light: LIGHT, w: o.rimW ?? 14, p: 0.75, reach: 0.35, colors: [C.tangerine, C.marigold], tool: painting() ? 'gouache' : 'wax' })
 }
 
 function person(k, x, y, s, o = {}) {
@@ -123,7 +126,7 @@ function person(k, x, y, s, o = {}) {
     const u = -0.85 + (i / 8) * 1.7
     brush(k, P([[u * 52, -196], [u * 62 + 2, -150], [u * 72, -92]]), { color: i % 2 ? C.navy : C.bark, w: 5 * s, p: 0.7, hand: 0.6 })
   }
-  rim(k, skirt, { light: LIGHT, w: 10 * s, p: 0.5, reach: 0.4, colors: [C.umber], tool: PAINT ? 'gouache' : 'wax' })
+  rim(k, skirt, { light: LIGHT, w: 10 * s, p: 0.5, reach: 0.4, colors: [C.umber], tool: painting() ? 'gouache' : 'wax' })
   brush(k, P([[-54, -204], [0, -200], [54, -204]]), { color: o.band ?? C.rose, w: 13 * s, p: 0.8 })
   // hair: a cap and a knot, the knot holds a red feather when o.feather
   solid(k, P([[-32, -430], [-26, -455], [0, -462], [26, -455], [32, -430], [20, -446], [-20, -446]]), { color: C.black, w: 7 * s, angle: 10 })
@@ -175,11 +178,33 @@ function sheetPeople(k) {
   solid(k, [[1690, 690], [1740, 600], [1850, 570], [1960, 580], [1960, 700], [1840, 650], [1760, 720]], { color: C.black, w: 12, angle: 20 })
 }
 
+// One figure, drawn by different methods for comparison: ?sheet=fig&m=poly|sdf|fourier&K=20
+// poly: joints and hand-typed polygons (the people sheet). sdf: forty soft shapes melted with a smooth union, shaded
+// from the field. fourier: the same field outlines, each rebuilt from K turning circles.
+let stats = {}
+function sheetFig(k) {
+  const m = params.get('m') || 'sdf'
+  fill(k, [[-40, -40], [1960, -40], [1960, 640], [-40, 640]], { color: C.sky, w: 40, angle: 6 })
+  fill(k, [[-40, 520], [500, 430], [1100, 480], [1960, 420], [1960, 760], [-40, 760]], { color: C.moss, w: 40, angle: 6 })
+  fill(k, [[-40, 700], [1960, 680], [1960, 1120], [-40, 1120]], { color: C.sand, w: 40, angle: 4 })
+  k.scribble(ellipse(1010, 1050, 190, 22, 20), { color: C.clay, w: 14, p: 0.7, angle: 4 })
+  if (m === 'poly') {
+    const keep = PAINT_FORCE
+    PAINT_FORCE = true
+    person(k, 960, 1050, 2.05, { arms: 'staff', feather: true, cloak: true, necklace: true, skirt: C.black, band: C.bark })
+    PAINT_FORCE = keep
+  } else stats = chief(k, 960, 1050, 1.0, { mode: m === 'fourier' ? 'fourier' : 'sdf', K: Number(params.get('K') || 20) })
+}
+
 const ink = new Ink('lab-' + sheet)
+const tb = performance.now()
 if (sheet === 'rim') sheetRim(ink)
+else if (sheet === 'fig') sheetFig(ink)
 else if (sheet === 'people') sheetPeople(ink)
 else sheetA(ink)
 const mesh = R.mesh(ink.data())
+stats.buildMs = Math.round(performance.now() - tb)
+if (stats.fieldMs) stats.fieldMs = Math.round(stats.fieldMs)
 
 const state = { zoom: 1, cx: 960, cy: 540, time: 0 }
 
@@ -202,7 +227,7 @@ function frame() {
 window.__set = (o) => {
   Object.assign(state, o)
   frame()
-  return new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(() => res({ verts: ink.nv, strokes: ink.strokes }))))
+  return new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(() => res({ verts: ink.nv, strokes: ink.strokes, ...stats }))))
 }
 frame()
 window.__ready = true

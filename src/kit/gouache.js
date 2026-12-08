@@ -29,18 +29,9 @@ export function fill(ink, poly, o = {}) {
     // slanted sides as teeth
     const above = spans(uv, v - w * 0.45)
     const below = spans(uv, v + w * 0.45)
-    for (const [a, b] of spans(uv, v)) {
-      let lo = a
-      let hi = b
-      for (const side of [above, below]) {
-        const o2 = side.find(([c, d]) => d > a && c < b)
-        if (!o2) {
-          hi = lo
-          break
-        }
-        lo = Math.max(lo, o2[0])
-        hi = Math.min(hi, o2[1])
-      }
+    // keep only the parts of the row that are inside at all three heights (a row can cross several spans above)
+    const cross = (A, B) => A.flatMap(([a, b]) => B.filter(([c, d]) => d > a && c < b).map(([c, d]) => [Math.max(a, c), Math.min(b, d)]))
+    for (let [lo, hi] of cross(cross(spans(uv, v), above), below)) {
       lo += w * 0.4
       hi -= w * 0.4
       if (hi - lo < w * 0.3) continue
