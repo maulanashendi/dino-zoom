@@ -10,6 +10,8 @@ import { fill, strokes } from './kit/gouache.js'
 import { chief, poseChief, poseClip, clipAt, RAISED } from './kit/figure.js'
 import { human } from './kit/human.js'
 import { Rig } from './engine/rig.js'
+import hatchDef from './scenes/s01-hatch.js'
+import { runBuild, layout, envOf } from './engine/stage.js'
 
 const canvas = document.getElementById('c')
 const R = createRenderer(canvas)
@@ -239,9 +241,54 @@ function buildMan() {
   MAN = { bg: R.mesh(bg.data()), mesh: R.mesh(k.data()), api }
 }
 
+// The man inside a real scene: ?sheet=dawn&tool=crayon|gouache. The Dawn scene is built through the same builder
+// the site uses, unchanged; the man is one more puppet, put in just before the scene's front layer, posed in a tick.
+// Drawn flat (the scene filling the screen, no zoom), with the live layers redrawn and the clock on twos.
+let SCENE = null
+function buildDawn() {
+  const L = layout([hatchDef])
+  const env0 = envOf(L, 0)
+  const tool = params.get('tool') || 'crayon'
+  let man = null
+  const wrapped = {
+    ...hatchDef,
+    build(S, e) {
+      const layer = S.layer.bind(S)
+      S.layer = (name, o) => {
+        if (name === 'front' && !man && params.get('man') !== '0') {
+          const { ink, rig } = S.puppet('man', { rho: 1.3 })
+          const t0 = performance.now()
+          man = human(ink, { rig, tool, s: Number(params.get('s') || 0.24), x: Number(params.get('mx') || -250), y: Number(params.get('my') || 300) })
+          stats.manMs = Math.round(performance.now() - t0)
+          stats.manStrokes = ink.strokes
+          S.tick((t) => {
+            const { g, wave } = clipAt(t % 6)
+            man.pose(t, { raise: g, wave })
+          })
+        }
+        return layer(name, o)
+      }
+      hatchDef.build(S, e)
+    }
+  }
+  const B = runBuild(wrapped, env0, false)
+  let verts = 0
+  let strokes = 0
+  const layers = B.layers.map((l) => {
+    const data = l.ink.data()
+    verts += l.ink.nv
+    strokes += l.ink.strokes
+    return { ...l, mesh: R.mesh(data, !!l.live), key: -1 }
+  })
+  SCENE = { layers, ticks: B.ticks, paper: L[0].paper, center: L[0].center }
+  stats.sceneVerts = verts
+  stats.sceneStrokes = strokes
+}
+
 const ink = new Ink('lab-' + sheet)
 const tb = performance.now()
 if (sheet === 'clip') buildClip()
+else if (sheet === 'dawn') buildDawn()
 else if (sheet === 'human') buildMan()
 else if (sheet === 'rim') sheetRim(ink)
 else if (sheet === 'fig') sheetFig(ink)
@@ -272,6 +319,34 @@ function frame() {
     stats.poseMs = +(performance.now() - t0).toFixed(3)
   }
   const X = [s, 0, 0, s, w / 2 - state.cx * s, h / 2 - state.cy * s]
+  if (SCENE) {
+    // the scene is 1080 units across a landscape screen
+    const k = (w / 1080) * state.zoom
+    // without a cx/cy from the shot, frame the scene on its own center
+    const cx = state.cx === 960 && state.cy === 540 ? SCENE.center[0] : state.cx
+    const cy = state.cx === 960 && state.cy === 540 ? SCENE.center[1] : state.cy
+    const XS = [k, 0, 0, k, w / 2 - cx * k, h / 2 - cy * k]
+    const t = state.time
+    const env = { f: 0, a: 1, m: 0, time: t, pointer: [SCENE.center[0], SCENE.center[1]], pointing: false, poke: null }
+    const t0 = performance.now()
+    for (const fn of SCENE.ticks) fn(t, env)
+    for (const l of SCENE.layers) if (l.rig) l.rig.solve()
+    stats.tickMs = +(performance.now() - t0).toFixed(2)
+    for (const l of SCENE.layers) {
+      if (l.live) {
+        const key = Math.floor(t * 12)
+        if (key !== l.key) {
+          l.key = key
+          l.ink.reset()
+          l.live(l.ink, key / 12, env)
+          l.mesh.update(l.ink.data())
+        }
+      }
+      R.draw(l.mesh, XS, w, h, { zoom: state.zoom, bones: l.rig ? l.rig.mats : undefined, paper: SCENE.paper, wind: l.wind, time: Math.floor(t * 12) / 12 })
+    }
+    R.gl.flush()
+    return
+  }
   if (MAN) {
     const t = state.time % 6
     const { g, wave } = clipAt(t)
