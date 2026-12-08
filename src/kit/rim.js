@@ -38,7 +38,8 @@ export function rim(ink, poly, o = {}) {
     const nx = (-ty / l) * out
     const ny = (tx / l) * out
     nrm.push([nx, ny])
-    face.push(nx * lx + ny * ly)
+    // o.keep limits the band to part of the outline (a piece of a cut-out figure), with normals from the whole
+    face.push(o.keep && !o.keep(pts[i][0], pts[i][1]) ? -2 : nx * lx + ny * ly)
   }
   // start the walk on a dark point so no lit run is cut at the seam of the loop
   let i0 = 0

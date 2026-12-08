@@ -1,4 +1,5 @@
 import { rng } from '../engine/rng.js'
+import { Rig } from '../engine/rig.js'
 import { circle, ellipse, capsule, union, sample, heightOf, lightOf, mapField, contours, area, fourier } from './field.js'
 import { fill } from './gouache.js'
 import { rim } from './rim.js'
@@ -35,6 +36,7 @@ function limb(top, mid, end, r, side, o = {}) {
   ]
 }
 
+// the soft shapes, grouped by depth layer; segs are the bones each group is cut along for a rig (parent first)
 export function chiefShapes() {
   const torso = union([
     [ellipse(0, -862, 50, 60), 0],
@@ -56,12 +58,7 @@ export function chiefShapes() {
   ])
   const legR = limb([42, -466], [50, -258], [44, -46], [56, 32, 18, 0], 1, { b1: 0.36, k1: 24 })
   const legL = limb([-42, -452], [-72, -252], [-60, -48], [56, 32, 18, 0], -1, { b1: 0.36, k1: 24 })
-  const legs = union([
-    ...legR,
-    [capsule(44, -46, 19, 88, -8, 11), 12],
-    ...legL,
-    [capsule(-60, -48, 19, -108, -10, 11), 12]
-  ])
+  const legs = union([...legR, [capsule(44, -46, 19, 88, -8, 11), 12], ...legL, [capsule(-60, -48, 19, -108, -10, 11), 12]])
   const farArm = union(limb([116, -704], [182, -566], [154, -492], [34, 24, 17, 24], 1, { tip: [152, -470], tipRot: 0.3 }))
   const nearArm = union([
     [ellipse(-116, -714, 42, 48, -0.2), 0],
@@ -69,18 +66,89 @@ export function chiefShapes() {
   ])
   return {
     groups: [
-      { name: 'legs', sdf: legs, box: [-170, -540, 170, 20] },
+      { name: 'legs', sdf: legs, box: [-170, -540, 170, 20], limbs: [
+        [['legL_up', [-42, -452], [-72, -252]], ['legL_lo', [-72, -252], [-60, -48]]],
+        [['legR_up', [42, -466], [50, -258]], ['legR_lo', [50, -258], [44, -46]]]
+      ] },
       { name: 'staff' },
-      { name: 'farArm', sdf: farArm, box: [70, -770, 240, -420] },
-      { name: 'torso', sdf: torso, box: [-190, -950, 190, -390] },
-      { name: 'nearArm', sdf: nearArm, box: [-200, -780, -60, -320] }
+      { name: 'farArm', sdf: farArm, box: [70, -770, 240, -420], limbs: [[['armR_up', [116, -704], [182, -566]], ['armR_lo', [182, -566], [154, -492]], ['handR', [154, -492], [152, -446]]]] },
+      { name: 'torso', sdf: torso, box: [-190, -950, 190, -390], limbs: [[['hips', [0, -420], [0, -560]], ['chest', [0, -560], [0, -785]], ['head', [0, -785], [0, -930]]]] },
+      { name: 'nearArm', sdf: nearArm, box: [-200, -780, -60, -320], limbs: [[['armL_up', [-120, -706], [-148, -540]], ['armL_lo', [-148, -540], [-136, -394]], ['handL', [-136, -394], [-134, -334]]]] }
     ]
   }
 }
 
+// bones at the joints, in the coordinates the strokes end up in (after the figure's own placement)
+export function chiefRig(x, y, s) {
+  const W = (p) => [x + p[0] * s, y + p[1] * s]
+  const rig = new Rig()
+  const b = (name, at, parent) => rig.bone(name, { at: W(at), parent })
+  b('hips', [0, -470], 'root')
+  b('chest', [0, -560], 'hips')
+  b('head', [0, -785], 'chest')
+  b('armL_up', [-120, -706], 'chest')
+  b('armL_lo', [-148, -540], 'armL_up')
+  b('handL', [-136, -394], 'armL_lo')
+  b('armR_up', [116, -704], 'chest')
+  b('armR_lo', [182, -566], 'armR_up')
+  b('handR', [154, -492], 'armR_lo')
+  b('legL_up', [-42, -452], 'hips')
+  b('legL_lo', [-72, -252], 'legL_up')
+  b('legR_up', [42, -466], 'hips')
+  b('legR_lo', [50, -258], 'legR_up')
+  return { rig, W }
+}
+
+// a test gesture over 6 seconds: breathe, turn the head, raise the near arm out to level and bend the elbow hard
+export function poseChief(rig, t) {
+  const g = 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / 6)
+  rig.set('armL_up', { rot: 1.25 * g })
+  rig.set('armL_lo', { rot: 1.3 * g })
+  rig.set('handL', { rot: 0.35 * g })
+  rig.set('head', { rot: -0.14 * g })
+  rig.set('chest', { rot: 0.05 * g, sy: 1 + 0.012 * Math.sin((2 * Math.PI * t) / 3) })
+  rig.set('armR_up', { rot: -0.1 * g })
+  rig.set('legL_up', { rot: 0.12 * g })
+  rig.set('legL_lo', { rot: -0.12 * g })
+  return rig.solve()
+}
+
+const segDist = (a, b) => (x, y) => {
+  const dx = b[0] - a[0]
+  const dy = b[1] - a[1]
+  const u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy)))
+  return Math.hypot(x - a[0] - dx * u, y - a[1] - dy * u)
+}
+
+// split a group into pieces: in 'rigid' mode one per bone (the cut-out way: each piece turns with its bone, a child
+// reaches `overlap` past the joint and is painted over its parent), in 'soft' mode one per limb, skinned across its
+// joints. Without a rig the group is one piece.
+function piecesOf(g, mode, rig, W) {
+  if (!mode) return [{ region: null, bind: null }]
+  const units = mode === 'rigid' ? g.limbs.flatMap((l) => l.map((sg, i) => ({ segs: [sg], child: i > 0 }))) : g.limbs.map((l) => ({ segs: l, child: false }))
+  const ds = units.map((u) => u.segs.map(([, a, b]) => segDist(a, b)))
+  const dist = (k, x, y) => Math.min(...ds[k].map((f) => f(x, y)))
+  // every piece ends in a disc centred on each of its joints, as wide as the limb there (read off the field), so a
+  // turning piece keeps covering the joint the way the round end of a cut-out does
+  const joints = new Map()
+  for (const l of g.limbs) for (let i = 1; i < l.length; i++) joints.set(l[i][1].join(), l[i][1])
+  const caps = units.map((u) => u.segs.flatMap(([, a, b]) => [a, b]).filter((p) => joints.has(p.join())).map((p) => [p, -g.sdf(p[0], p[1]) * 1.02]))
+  return units.map((u, k) => ({
+    region: (x, y) => {
+      let other = 1e9
+      for (let j = 0; j < units.length; j++) if (j !== k) other = Math.min(other, dist(j, x, y))
+      let r = dist(k, x, y) - other
+      if (mode === 'rigid') for (const [p, rad] of caps[k]) r = Math.min(r, Math.hypot(x - p[0], y - p[1]) - rad)
+      return r
+    },
+    bind: mode === 'rigid' ? rig.rigid(u.segs[0][0]) : rig.along([...u.segs.map(([, a]) => W(a)), W(u.segs[u.segs.length - 1][2])], u.segs.map(([n]) => n))
+  }))
+}
+
 // paint one soft shape: flat base, then the cel shadow, the warm light bounced from the ground into the shadow, the
-// highlight, then the rim. mode 'fourier' smooths every loop to K harmonics first.
-function paintGroup(k, g, o) {
+// highlight, then the rim. The light is worked out once on the whole group, so the pieces agree at rest.
+// mode 'fourier' smooths every loop to K harmonics first.
+function paintGroup(k, g, pieces, o) {
   const step = o.step ?? 4
   const t0 = performance.now()
   const s = sample(g.sdf, g.box, step)
@@ -88,60 +156,76 @@ function paintGroup(k, g, o) {
   const lit = lightOf(h, o.L)
   const up = lightOf(h, o.Lb)
   const S = 260
-  const cut = (f) => contours(mapField([s, lit, up], f)).filter((l) => Math.abs(area(l)) > (o.min ?? 140))
   const shape = (l) => (o.mode === 'fourier' ? fourier(l, o.K) : l)
-  const outline = cut((d) => d).map(shape)
-  const shadow = cut((d, l) => Math.max(d + 2, (l - o.t1) * S)).map(shape)
-  const bounce = cut((d, l, b) => Math.max(d + 6, (l - o.t1) * S, (o.tb - b) * S)).map(shape)
-  const hi = cut((d, l) => Math.max(d + 4, (o.t2 - l) * S)).map(shape)
-  o.stats.fieldMs += performance.now() - t0
-  o.stats.loops += outline.length + shadow.length + bounce.length + hi.length
+  const whole = contours(s).filter((l) => Math.abs(area(l)) > (o.min ?? 140))
   const P = o.paint
-  for (const l of outline) fill(k, l, { color: P.base, w: 20, angle: 70 })
-  for (const l of shadow) fill(k, l, { color: P.shadow, w: 14, angle: 60 })
-  for (const l of bounce) fill(k, l, { color: P.bounce, w: 10, angle: 60 })
-  for (const l of hi) fill(k, l, { color: P.hi, w: 10, angle: 70 })
-  for (const l of outline) rim(k, l, { light: [o.L[0], o.L[1]], w: 16, p: 0.75, reach: 0.35, colors: [C.tangerine, C.marigold], tool: 'gouache' })
+  for (const pc of pieces) {
+    const r = pc.region ? sample(pc.region, g.box, step) : null
+    const gs = r ? [s, lit, up, r] : [s, lit, up]
+    const cut = (f) => contours(mapField(gs, (d, l, b, rr) => f(rr == null ? d : Math.max(d, rr), l, b))).filter((l) => Math.abs(area(l)) > (o.min ?? 140)).map(shape)
+    const outline = cut((d) => d)
+    const shadow = cut((d, l) => Math.max(d + 2, (l - o.t1) * S))
+    const bounce = cut((d, l, b) => Math.max(d + 6, (l - o.t1) * S, (o.tb - b) * S))
+    const hi = cut((d, l) => Math.max(d + 4, (o.t2 - l) * S))
+    o.stats.loops += outline.length + shadow.length + bounce.length + hi.length
+    const paint = () => {
+      for (const l of outline) fill(k, l, { color: P.base, w: 20, angle: 70 })
+      for (const l of shadow) fill(k, l, { color: P.shadow, w: 14, angle: 60 })
+      for (const l of bounce) fill(k, l, { color: P.bounce, w: 10, angle: 60 })
+      for (const l of hi) fill(k, l, { color: P.hi, w: 10, angle: 70 })
+      // the rim runs on the true outline only, never along a cut
+      for (const l of whole) rim(k, shape(l), { light: [o.L[0], o.L[1]], w: 16, p: 0.75, reach: 0.35, colors: [C.tangerine, C.marigold], tool: 'gouache', keep: pc.region ? (x, y) => pc.region(x, y) < 0 : null })
+    }
+    if (pc.bind) k.bind(pc.bind, paint)
+    else paint()
+  }
+  o.stats.fieldMs += performance.now() - t0
 }
 
 export const SKIN = { base: '#94583A', shadow: '#5A2F2C', bounce: '#86452E', hi: '#B9774C' }
 
+// o.mode 'sdf' | 'fourier' (o.K), o.rig 'rigid' | 'soft' | undefined. Returns stats, and the rig when there is one.
 export function chief(k, x, y, s, o = {}) {
   const stats = { fieldMs: 0, loops: 0 }
   const opts = { L: [-0.6, -0.7, 0.55], Lb: [0.35, 1, 0.15], t1: 0.5, t2: 0.93, tb: 0.35, paint: SKIN, stats, mode: o.mode, K: o.K }
   const R = rng('chief')
+  const { rig, W } = o.rig ? chiefRig(x, y, s) : {}
+  const on = (bone, fn) => (rig ? k.bind(rig.rigid(bone), fn) : fn())
   k.at({ x, y, s }, () => {
     const { groups } = chiefShapes()
     for (const g of groups) {
       if (g.name === 'staff') {
-        k.gouache([[160, -1010], [158, -520], [152, -20]], { color: C.bark, w: 18, p: 0.95, hand: 0.2 })
+        on('handR', () => k.gouache([[160, -1010], [158, -520], [152, -20]], { color: C.bark, w: 18, p: 0.95, hand: 0.2 }))
         continue
       }
-      paintGroup(k, g, opts)
-      if (g.name === 'torso') {
+      paintGroup(k, g, piecesOf(g, o.rig, rig, W), opts)
+      if (g.name !== 'torso') continue
+      on('hips', () => {
         // skirt of flax over the hips, a woven band on top
         const hem = []
         for (let i = 0; i <= 12; i++) hem.push([120 - i * 20, -318 + (i % 2) * 16 + R() * 6])
-        const skirt = [[-96, -500], [98, -508], ...hem, [-122, -322]]
-        fill(k, skirt, { color: '#3A2420', w: 16, angle: 88 })
+        fill(k, [[-96, -500], [98, -508], ...hem, [-122, -322]], { color: '#3A2420', w: 16, angle: 88 })
         for (let i = 0; i < 18; i++) {
           const u = -0.92 + (i / 17) * 1.84
           k.gouache([[u * 96, -496], [u * 108 + 3, -410], [u * 118, -320]], { color: i % 3 ? '#5B2A2E' : '#22181A', w: 7, p: 0.85, hand: 0.6 })
         }
         k.gouache([[-98, -500], [0, -496], [100, -508]], { color: '#6B4A32', w: 22, p: 0.95, hand: 0.2 })
-        // cloak of white feathers around the shoulders
+      })
+      on('chest', () => {
+        // cloak of white feathers around the shoulders, a necklace of teeth
         for (let i = 0; i < 26; i++) {
           const a = -1 + (i / 25) * 2
           const top = [a * 118, -748 + Math.abs(a) * 22 - (1 - a * a) * 10]
           k.gouache([top, [a * 124 + (R() - 0.5) * 6, top[1] + 46 + R() * 20]], { color: i % 4 ? C.ivory : '#E2D7BF', w: 15, p: 0.95, hand: 0.5 })
         }
-        // necklace of teeth
         for (let i = 0; i < 7; i++) {
           const a = Math.PI * (0.28 + (i / 6) * 0.44)
           const cx = Math.cos(a) * 34
           const cy = -770 + Math.sin(a) * 30
           k.gouache([[cx, cy], [cx * 1.12, cy + 16]], { color: C.ivory, w: 6, p: 0.95, hand: 0 })
         }
+      })
+      on('head', () => {
         // hair: a cap, a knot and two feathers
         fill(k, [[-52, -868], [-48, -904], [-20, -924], [20, -924], [50, -902], [54, -868], [38, -890], [0, -898], [-38, -892]], { color: '#1E1715', w: 10, angle: 10 })
         fill(k, [[-18, -930], [-4, -952], [18, -950], [24, -928], [4, -918]], { color: '#1E1715', w: 8 })
@@ -157,8 +241,8 @@ export function chief(k, x, y, s, o = {}) {
         k.gouache([[4, -866], [8, -842], [2, -830]], { color: SKIN.shadow, w: 5, p: 0.8, hand: 0 })
         k.gouache([[-8, -828], [0, -826], [8, -829]], { color: SKIN.shadow, w: 4, p: 0.9, hand: 0 })
         k.gouache([[-16, -808], [0, -806], [18, -810]], { color: '#4A2423', w: 4, p: 0.95, hand: 0 })
-      }
+      })
     }
   })
-  return stats
+  return { ...stats, rig }
 }

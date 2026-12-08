@@ -7,7 +7,7 @@ import { tube, coat, tint, shrink } from './kit/beast.js'
 import { lay, contour } from './kit/paint.js'
 import { rim } from './kit/rim.js'
 import { fill, strokes } from './kit/gouache.js'
-import { chief } from './kit/figure.js'
+import { chief, poseChief } from './kit/figure.js'
 
 const canvas = document.getElementById('c')
 const R = createRenderer(canvas)
@@ -193,8 +193,14 @@ function sheetFig(k) {
     PAINT_FORCE = true
     person(k, 960, 1050, 2.05, { arms: 'staff', feather: true, cloak: true, necklace: true, skirt: C.black, band: C.bark })
     PAINT_FORCE = keep
-  } else stats = chief(k, 960, 1050, 1.0, { mode: m === 'fourier' ? 'fourier' : 'sdf', K: Number(params.get('K') || 20) })
+  } else {
+    const r = chief(k, 960, 1050, 1.0, { mode: m === 'fourier' ? 'fourier' : 'sdf', K: Number(params.get('K') || 20), rig: params.get('rig') || undefined })
+    RIG = r.rig
+    delete r.rig
+    stats = r
+  }
 }
+let RIG = null
 
 const ink = new Ink('lab-' + sheet)
 const tb = performance.now()
@@ -220,7 +226,13 @@ function frame() {
   R.state.time = state.time
   R.state.boilK = Math.floor(state.time * 6)
   R.begin(w, h)
-  R.draw(mesh, [s, 0, 0, s, w / 2 - state.cx * s, h / 2 - state.cy * s], w, h, { zoom: state.zoom })
+  let bones
+  if (RIG) {
+    const t0 = performance.now()
+    bones = poseChief(RIG, state.time)
+    stats.poseMs = +(performance.now() - t0).toFixed(3)
+  }
+  R.draw(mesh, [s, 0, 0, s, w / 2 - state.cx * s, h / 2 - state.cy * s], w, h, { zoom: state.zoom, bones })
   R.gl.flush()
 }
 
