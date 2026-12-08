@@ -7,7 +7,7 @@ import { tube, coat, tint, shrink } from './kit/beast.js'
 import { lay, contour } from './kit/paint.js'
 import { rim } from './kit/rim.js'
 import { fill, strokes } from './kit/gouache.js'
-import { chief, poseChief } from './kit/figure.js'
+import { chief, poseChief, poseClip, clipAt, RAISED } from './kit/figure.js'
 
 const canvas = document.getElementById('c')
 const R = createRenderer(canvas)
@@ -202,9 +202,29 @@ function sheetFig(k) {
 }
 let RIG = null
 
+// The clip: ?sheet=clip&dissolve=0.15. A background, and two key drawings of the man, each with its own rig.
+let CLIP = null
+function buildClip() {
+  const bg = new Ink('lab-clip-bg')
+  fill(bg, [[-40, -40], [1960, -40], [1960, 640], [-40, 640]], { color: C.sky, w: 40, angle: 6 })
+  fill(bg, [[-40, 520], [500, 430], [1100, 480], [1960, 420], [1960, 760], [-40, 760]], { color: C.moss, w: 40, angle: 6 })
+  fill(bg, [[-40, 700], [1960, 680], [1960, 1120], [-40, 1120]], { color: C.sand, w: 40, angle: 4 })
+  bg.scribble(ellipse(1010, 1050, 190, 22, 20), { color: C.clay, w: 14, p: 0.7, angle: 4 })
+  const keys = {}
+  for (const [name, pose] of [['A', {}], ['B', RAISED]]) {
+    const k = new Ink('lab-clip-' + name)
+    const r = chief(k, 960, 1050, 1.0, { mode: 'sdf', rig: 'rigid', pose })
+    keys[name] = { ink: k, rig: r.rig, buildMs: Math.round(r.fieldMs) }
+  }
+  CLIP = { bg: R.mesh(bg.data()), keys, dissolve: Number(params.get('dissolve') || 0) }
+  for (const v of Object.values(keys)) v.mesh = R.mesh(v.ink.data())
+  stats = { buildA: keys.A.buildMs, buildB: keys.B.buildMs, verts: bg.nv + keys.A.ink.nv + keys.B.ink.nv }
+}
+
 const ink = new Ink('lab-' + sheet)
 const tb = performance.now()
-if (sheet === 'rim') sheetRim(ink)
+if (sheet === 'clip') buildClip()
+else if (sheet === 'rim') sheetRim(ink)
 else if (sheet === 'fig') sheetFig(ink)
 else if (sheet === 'people') sheetPeople(ink)
 else sheetA(ink)
@@ -232,7 +252,22 @@ function frame() {
     bones = poseChief(RIG, state.time)
     stats.poseMs = +(performance.now() - t0).toFixed(3)
   }
-  R.draw(mesh, [s, 0, 0, s, w / 2 - state.cx * s, h / 2 - state.cy * s], w, h, { zoom: state.zoom, bones })
+  const X = [s, 0, 0, s, w / 2 - state.cx * s, h / 2 - state.cy * s]
+  if (CLIP) {
+    // the key drawing whose half of the move this is; across the switch, optionally dissolve the next one over it
+    const t = state.time % 6
+    const { key, g } = clipAt(t)
+    R.draw(CLIP.bg, X, w, h, { zoom: state.zoom })
+    const t0 = performance.now()
+    const other = key === 'A' ? 'B' : 'A'
+    const near = CLIP.dissolve > 0 ? 1 - Math.min(1, Math.abs(g - 0.5) / CLIP.dissolve) : 0
+    R.draw(CLIP.keys[key].mesh, X, w, h, { zoom: state.zoom, bones: poseClip(CLIP.keys[key].rig, key, t) })
+    if (near > 0) R.draw(CLIP.keys[other].mesh, X, w, h, { zoom: state.zoom, bones: poseClip(CLIP.keys[other].rig, other, t), fade: near * 0.5 })
+    stats.poseMs = +(performance.now() - t0).toFixed(3)
+    R.gl.flush()
+    return
+  }
+  R.draw(mesh, X, w, h, { zoom: state.zoom, bones })
   R.gl.flush()
 }
 

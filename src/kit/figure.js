@@ -36,8 +36,32 @@ function limb(top, mid, end, r, side, o = {}) {
   ]
 }
 
+const turn = (p, c, a) => {
+  const dx = p[0] - c[0]
+  const dy = p[1] - c[1]
+  return [c[0] + Math.cos(a) * dx - Math.sin(a) * dy, c[1] + Math.sin(a) * dx + Math.cos(a) * dy]
+}
+
+// where the near arm's joints are for a pose (angles as the rig turns them: positive is clockwise on screen). A key
+// pose is drawn from these, so its shapes and its light are its own.
+export function nearArmJoints(pose = {}) {
+  const sh = [-120, -706]
+  const a1 = pose.armL_up ?? 0
+  const a2 = a1 + (pose.armL_lo ?? 0)
+  const a3 = a2 + (pose.handL ?? 0)
+  const el = turn([-148, -540], sh, a1)
+  const wr = turn(turn([-136, -394], sh, a1), el, a2 - a1)
+  const tip = turn(turn(turn([-134, -364], sh, a1), el, a2 - a1), wr, a3 - a2)
+  const end = turn(turn(turn([-134, -334], sh, a1), el, a2 - a1), wr, a3 - a2)
+  return { sh, el, wr, tip, end, a3 }
+}
+
+// the sampling box around some joints, with room for the flesh
+const boxOf = (pts, pad) => [Math.min(...pts.map((p) => p[0])) - pad, Math.min(...pts.map((p) => p[1])) - pad, Math.max(...pts.map((p) => p[0])) + pad, Math.max(...pts.map((p) => p[1])) + pad]
+
 // the soft shapes, grouped by depth layer; segs are the bones each group is cut along for a rig (parent first)
-export function chiefShapes() {
+export function chiefShapes(pose = {}) {
+  const J = nearArmJoints(pose)
   const torso = union([
     [ellipse(0, -862, 50, 60), 0],
     [capsule(0, -845, 44, 2, -790, 25), 22],
@@ -62,7 +86,7 @@ export function chiefShapes() {
   const farArm = union(limb([116, -704], [182, -566], [154, -492], [34, 24, 17, 24], 1, { tip: [152, -470], tipRot: 0.3 }))
   const nearArm = union([
     [ellipse(-116, -714, 42, 48, -0.2), 0],
-    ...limb([-120, -706], [-148, -540], [-136, -394], [34, 25, 17, 25], -1, { tip: [-134, -364], tipK: 1.25 }).map(([f, k], i) => [f, i === 0 ? 18 : k])
+    ...limb(J.sh, J.el, J.wr, [34, 25, 17, 25], -1, { tip: J.tip, tipK: 1.25, tipRot: J.a3 }).map(([f, k], i) => [f, i === 0 ? 18 : k])
   ])
   return {
     groups: [
@@ -73,13 +97,14 @@ export function chiefShapes() {
       { name: 'staff' },
       { name: 'farArm', sdf: farArm, box: [70, -770, 240, -420], limbs: [[['armR_up', [116, -704], [182, -566]], ['armR_lo', [182, -566], [154, -492]], ['handR', [154, -492], [152, -446]]]] },
       { name: 'torso', sdf: torso, box: [-190, -950, 190, -390], limbs: [[['hips', [0, -420], [0, -560]], ['chest', [0, -560], [0, -785]], ['head', [0, -785], [0, -930]]]] },
-      { name: 'nearArm', sdf: nearArm, box: [-200, -780, -60, -320], limbs: [[['armL_up', [-120, -706], [-148, -540]], ['armL_lo', [-148, -540], [-136, -394]], ['handL', [-136, -394], [-134, -334]]]] }
+      { name: 'nearArm', sdf: nearArm, box: boxOf([J.sh, J.el, J.wr, J.end], 70), limbs: [[['armL_up', J.sh, J.el], ['armL_lo', J.el, J.wr], ['handL', J.wr, J.end]]] }
     ]
   }
 }
 
 // bones at the joints, in the coordinates the strokes end up in (after the figure's own placement)
-export function chiefRig(x, y, s) {
+export function chiefRig(x, y, s, pose = {}) {
+  const J = nearArmJoints(pose)
   const W = (p) => [x + p[0] * s, y + p[1] * s]
   const rig = new Rig()
   const b = (name, at, parent) => rig.bone(name, { at: W(at), parent })
@@ -87,8 +112,8 @@ export function chiefRig(x, y, s) {
   b('chest', [0, -560], 'hips')
   b('head', [0, -785], 'chest')
   b('armL_up', [-120, -706], 'chest')
-  b('armL_lo', [-148, -540], 'armL_up')
-  b('handL', [-136, -394], 'armL_lo')
+  b('armL_lo', J.el, 'armL_up')
+  b('handL', J.wr, 'armL_lo')
   b('armR_up', [116, -704], 'chest')
   b('armR_lo', [182, -566], 'armR_up')
   b('handR', [154, -492], 'armR_lo')
@@ -105,6 +130,31 @@ export function poseChief(rig, t) {
   rig.set('armL_up', { rot: 1.25 * g })
   rig.set('armL_lo', { rot: 1.3 * g })
   rig.set('handL', { rot: 0.35 * g })
+  rig.set('head', { rot: -0.14 * g })
+  rig.set('chest', { rot: 0.05 * g, sy: 1 + 0.012 * Math.sin((2 * Math.PI * t) / 3) })
+  rig.set('armR_up', { rot: -0.1 * g })
+  rig.set('legL_up', { rot: 0.12 * g })
+  rig.set('legL_lo', { rot: -0.12 * g })
+  return rig.solve()
+}
+
+// The 6 second clip: rest, raise the arm, hold with a small wave, lower it, rest. g is how far up the arm is (0..1).
+// Two key drawings: A at rest and B with the arm up. A carries the arm up to halfway, then B takes over from halfway.
+export const RAISED = { armL_up: 1.25, armL_lo: 1.3, handL: 0.35 }
+const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u))
+export function clipAt(t) {
+  const g = t < 2.4 ? ease((t - 0.4) / 2) : t < 3.8 ? 1 : ease((5.6 - t) / 1.8)
+  const wave = t > 2.4 && t < 3.8 ? 0.12 * Math.sin(((t - 2.4) / 1.4) * Math.PI * 2) : 0
+  return { g, wave, key: g >= 0.5 ? 'B' : 'A' }
+}
+
+// pose a key drawing's rig at time t. The arm angles are measured from the drawing's own pose.
+export function poseClip(rig, key, t) {
+  const { g, wave } = clipAt(t)
+  const k = key === 'B' ? g - 1 : g
+  rig.set('armL_up', { rot: RAISED.armL_up * k })
+  rig.set('armL_lo', { rot: RAISED.armL_lo * k + wave })
+  rig.set('handL', { rot: RAISED.handL * k + wave * 0.6 })
   rig.set('head', { rot: -0.14 * g })
   rig.set('chest', { rot: 0.05 * g, sy: 1 + 0.012 * Math.sin((2 * Math.PI * t) / 3) })
   rig.set('armR_up', { rot: -0.1 * g })
@@ -189,10 +239,10 @@ export function chief(k, x, y, s, o = {}) {
   const stats = { fieldMs: 0, loops: 0 }
   const opts = { L: [-0.6, -0.7, 0.55], Lb: [0.35, 1, 0.15], t1: 0.5, t2: 0.93, tb: 0.35, paint: SKIN, stats, mode: o.mode, K: o.K }
   const R = rng('chief')
-  const { rig, W } = o.rig ? chiefRig(x, y, s) : {}
+  const { rig, W } = o.rig ? chiefRig(x, y, s, o.pose) : {}
   const on = (bone, fn) => (rig ? k.bind(rig.rigid(bone), fn) : fn())
   k.at({ x, y, s }, () => {
-    const { groups } = chiefShapes()
+    const { groups } = chiefShapes(o.pose)
     for (const g of groups) {
       if (g.name === 'staff') {
         on('handR', () => k.gouache([[160, -1010], [158, -520], [152, -20]], { color: C.bark, w: 18, p: 0.95, hand: 0.2 }))
