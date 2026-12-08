@@ -3,6 +3,9 @@ import { Ink } from './engine/ink.js'
 import { rng } from './engine/rng.js'
 import { blob, dense, ellipse } from './engine/geom.js'
 import { C } from './kit/palette.js'
+import { tube, coat, tint } from './kit/beast.js'
+import { lay, contour } from './kit/paint.js'
+import { rim } from './kit/rim.js'
 
 const canvas = document.getElementById('c')
 const R = createRenderer(canvas)
@@ -44,8 +47,40 @@ function sheetA(k) {
   k.pen([[100, 880], [600, 925], [1200, 885]], { ink: 'white', w: 4, p: 0.9 })
 }
 
+// Rim light: the same animal twice under one light from the upper left. Left: the house way (coat, shadow, pen line).
+// Right: no pen line, a cool shadow and a warm rim on the edges that face the light.
+function sheetRim(k) {
+  const r = rng('lab-rim')
+  lay(k, [[-40, -40], [1960, -40], [1960, 520], [-40, 560]], [C.sky, C.mist], { w: 60, p: 0.6 })
+  lay(k, [[-40, 300], [520, 180], [900, 260], [1300, 150], [1960, 240], [1960, 760], [-40, 760]], [C.clay, C.tangerine, C.umber], { w: 50, p: 0.7, ps: [0.8, 0.35, 0.3] })
+  lay(k, [[-40, 700], [1960, 680], [1960, 1120], [-40, 1120]], [C.sand, C.clay], { w: 56, p: 0.75, ps: [0.85, 0.3] })
+  const beast = (cx, cy, lit) => {
+    const at = (J) => J.map(([x, y, a, b]) => [cx + x, cy + y, a, b ?? a])
+    const far = tube(at([[-10, -40, 34], [-20, 60, 22], [-40, 140, 13], [-10, 172, 9]]), { step: 4 })
+    const body = tube(at([[-360, -20, 3], [-240, -40, 14], [-120, -60, 32], [0, -70, 58, 64], [120, -50, 50, 62], [180, -110, 26], [205, -170, 22], [255, -195, 30, 24], [320, -185, 15, 12]]), { step: 4 })
+    const leg = tube(at([[20, -30, 44], [50, 60, 26], [30, 140, 15], [62, 172, 10]]), { step: 4 })
+    const arm = tube(at([[130, -10, 11], [160, 25, 8], [172, 40, 5]]), { step: 3 })
+    const skin = C.umber
+    const shade = C.bark
+    k.scribble(ellipse(cx + 40, cy + 182, 190, 16, 20), { color: lit ? C.dusk : C.umber, w: 12, p: 0.55, angle: 4 })
+    for (const [T, dark] of [[far, true], [body, false], [leg, false], [arm, false]]) {
+      coat(k, T.poly, { color: dark ? C.bark : skin, w: 12 })
+      tint(k, T.belly, shade, { p: 0.6, w: 10 })
+      if (lit) tint(k, T.belly, C.dusk, { p: 0.16, w: 9, gap: 4, angle: 35, coverage: 0.6 })
+      if (lit) {
+        if (!dark) rim(k, T.poly, { light: [-1, -1.2], w: 22, p: 0.7, reach: 0.4, colors: [C.tangerine, C.marigold] })
+      } else contour(k, T.poly, { w: 2.6 })
+    }
+    k.dot(cx + 262, cy - 205, 4.5, { ink: lit ? 'night' : 'blue' })
+  }
+  beast(560, 560, false)
+  beast(1420, 560, true)
+  void r
+}
+
 const ink = new Ink('lab-' + sheet)
-sheetA(ink)
+if (sheet === 'rim') sheetRim(ink)
+else sheetA(ink)
 const mesh = R.mesh(ink.data())
 
 const state = { zoom: 1, cx: 960, cy: 540, time: 0 }
