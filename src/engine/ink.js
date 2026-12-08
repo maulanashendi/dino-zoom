@@ -5,6 +5,7 @@ import { STRIDE } from './gl.js'
 
 const WAX = 0
 const PEN = 1
+const GOUACHE = 2
 const DEG = Math.PI / 180
 const FPV = STRIDE / 4
 
@@ -154,7 +155,7 @@ export class Ink {
     const ident = M[0] === 1 && M[1] === 0 && M[2] === 0 && M[3] === 1 && M[4] === 0 && M[5] === 0
     const pts = ident ? aim : aim.map((p) => [M[0] * p[0] + M[2] * p[1] + M[4], M[1] * p[0] + M[3] * p[1] + M[5]])
     const sc = ident ? 1 : Math.sqrt(Math.abs(M[0] * M[3] - M[1] * M[2]))
-    const isWax = tool === WAX
+    const isWax = tool !== PEN
     const w = isWax ? (o.w ?? 26) * (o.ws ?? sc) : o.w ?? 3
     const path = draw(pts, {
       seed,
@@ -258,6 +259,11 @@ export class Ink {
 
   wax(pts, o = {}) {
     return this.stroke(WAX, pts, o)
+  }
+
+  // opaque paint, the third tool: same options as wax (w, p, color); low p runs dry sooner
+  gouache(pts, o = {}) {
+    return this.stroke(GOUACHE, pts, o)
   }
 
   pen(pts, o = {}) {
@@ -528,4 +534,4 @@ export class Ink {
   }
 }
 
-export { WAX, PEN }
+export { WAX, PEN, GOUACHE }

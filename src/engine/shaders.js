@@ -74,12 +74,13 @@ void main() {
       0.7 * n1(q + 13.1, seed + k * 5.77 + 5.0) + 0.45 * n1(s / 6.5 + 9.7, seed + k * 2.17 + 23.0));
   }
   float tool = floor(a_color.a * 255.0 + 0.5);
-  float law = tool > 0.5 ? uPenLaw : 1.0;
+  float isPen = step(0.5, tool) * step(tool, 1.5);
+  float law = isPen > 0.5 ? uPenLaw : 1.0;
   float hw = a_shape.x * law;
   float minHw = 0.5 / uPx;
   float thin = 1.0;
   if (hw < minHw) { thin = hw / minHw; hw = minHw; }
-  float geo = tool > 0.5 ? max(hw * 1.4, 3.2 * law) + 1.0 / uPx + 0.6 : hw + 2.6 + 1.0 / uPx;
+  float geo = isPen > 0.5 ? max(hw * 1.4, 3.2 * law) + 1.0 / uPx + 0.6 : hw + 2.6 + 1.0 / uPx;
   float code = floor(a_bind.x * 255.0 + 0.5);
   float side = mod(code, 2.0) * 2.0 - 1.0;
   float cap = floor(code * 0.5);
@@ -390,16 +391,54 @@ vec4 pen() {
   return vec4(c, a);
 }
 
+// Opaque paint from a flat brush: full cover in the body, bristle lanes that vary a little in value, a soft start, a
+// lifting end that runs dry, and broken edges where the dry brush lets the paper's tooth show through.
+vec4 gouache() {
+  float seed = v_seed;
+  float hw = v_hw;
+  float s = v_s;
+  float L = v_L;
+  float sc = clamp(s, 0.0, L);
+  float p = clamp(v_press, 0.08, 1.3);
+  float ww = hw * (1.0 + 0.04 * n1(sc / 40.0, seed + 3.0));
+  ww *= 0.8 + 0.2 * sqrt(clamp(sc / max(hw * 0.8, 1.0), 0.0, 1.0));
+  ww *= 0.6 + 0.4 * sqrt(clamp((L - sc) / max(hw * 1.4, 1.0), 0.0, 1.0));
+  float rag = min(1.2, 0.035 * hw + 0.25);
+  float eL = rag * (0.6 * n1(sc / 2.3, seed + 11.0) + 0.4 * n1(sc / 9.0, seed + 12.0));
+  float eR = rag * (0.6 * n1(sc / 2.3, seed + 21.0) + 0.4 * n1(sc / 9.0, seed + 22.0));
+  float lo = -max(0.3, ww + eL);
+  float hi = max(0.3, ww + eR);
+  float lat = v_lat;
+  float aa = fwidth(lat) * 0.7 + 1e-4;
+  float inside = smoothstep(lo - aa, lo + aa, lat) * (1.0 - smoothstep(hi - aa, hi + aa, lat));
+  if (inside <= 0.001) return vec4(0.0);
+  float f = clamp((lat - lo) / (hi - lo), 0.0, 1.0);
+  float nb = clamp(hw * 0.45, 3.0, 36.0);
+  float lane = 0.5 + 0.5 * n1(f * nb + 0.15 * n1(sc / 50.0, seed + 34.0), seed + 31.0);
+  float dry = clamp(sc / max(L, 1.0) * 1.2 - 0.85 + (1.0 - p) * 0.7, 0.0, 1.0);
+  float rim = 1.0 - smoothstep(0.0, 0.22, min(f, 1.0 - f));
+  float cs = dot(v_col, vec3(13.1, 71.7, 37.3));
+  vec2 off = vec2(h1(cs, 1.0), h1(cs, 2.0));
+  float th; float t0; float low;
+  tooth(v_local * uGrain.x + off, v_tan, hw > 2.0 ? 1.6 : 0.0, th, t0, low);
+  // the dry brush skips the low grain first: at the edges, along the weak bristles and toward the end
+  float need = clamp(dry * (0.55 + 0.45 * (1.0 - lane)) + rim * (0.08 + 0.6 * dry), 0.0, 1.0);
+  float cov = smoothstep(need - 0.12, need + 0.02, th + 0.08);
+  float lum = (lane - 0.5) * 0.07 + (t0 - 0.5) * 0.04;
+  vec3 c = v_col * (1.0 + lum);
+  return vec4(c, cov * inside);
+}
+
 void main() {
   float span = max(uReveal.y, 1e-4);
   float rv = (uReveal.x * (1.0 + span) - v_born / max(uCount, 1.0)) / span;
   if (rv <= 0.0) discard;
   float tip = rv * v_L;
-  vec4 c = v_tool > 0.5 ? pen() : wax();
+  vec4 c = v_tool > 1.5 ? gouache() : v_tool > 0.5 ? pen() : wax();
   float a = c.a * v_thin * uFade;
   if (rv < 1.0) {
     float edge = 0.0;
-    if (v_tool < 0.5) {
+    if (v_tool < 0.5 || v_tool > 1.5) {
       float u = clamp(v_lat / max(v_hw, 1.0), -1.0, 1.0);
       edge = v_hw * (0.9 * u * u + 0.35 * n1(v_lat * 0.45, v_seed + 91.0));
     }

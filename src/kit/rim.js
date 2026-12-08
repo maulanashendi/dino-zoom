@@ -72,7 +72,7 @@ export function rim(ink, poly, o = {}) {
         const ww = w * k * (0.3 + 0.7 * f) * (0.8 + 0.4 * R())
         const d = (o.inset ?? 0.32) * w + c * w * (o.step2 ?? 0.12)
         const line = ids.map((i) => [pts[i][0] - nrm[i][0] * d, pts[i][1] - nrm[i][1] * d])
-        ink.wax(line, { color, w: ww, p: (o.p ?? 0.85) * (0.6 + 0.4 * f) * (c === 0 ? 0.75 : 1), hand: 0.25, boil: o.boil ?? 0.12 })
+        ink[o.tool ?? 'wax'](line, { color, w: ww, p: (o.p ?? 0.85) * (0.6 + 0.4 * f) * (c === 0 ? 0.75 : 1), hand: 0.25, boil: o.boil ?? 0.12 })
       })
     }
   }

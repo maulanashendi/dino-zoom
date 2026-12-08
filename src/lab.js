@@ -6,6 +6,7 @@ import { C } from './kit/palette.js'
 import { tube, coat, tint, shrink } from './kit/beast.js'
 import { lay, contour } from './kit/paint.js'
 import { rim } from './kit/rim.js'
+import { fill, strokes } from './kit/gouache.js'
 
 const canvas = document.getElementById('c')
 const R = createRenderer(canvas)
@@ -81,13 +82,23 @@ function sheetRim(k) {
 // People under one light from the upper left, drawn the painterly way: no pen line, a cel shadow on the far side of
 // every part (the lit part is the shape shrunk and pushed toward the light), a warm rim on the edges facing the light,
 // a pale low-contrast background and dark figures cropped in the near corners.
+// ?paint=gouache draws the same sheet with the opaque paint tool instead of crayon
+const PAINT = params.get('paint') === 'gouache'
+const solid = (k, poly, o) => (PAINT ? fill(k, poly, { color: o.color, w: Math.min(22, (o.w ?? 10) * 1.6), angle: o.angle }) : coat(k, poly, o))
+const brush = (k, pts, o) => (PAINT ? k.gouache(pts, o) : k.wax(pts, o))
+function ground(k, poly, colors, o) {
+  if (!PAINT) return lay(k, poly, colors, o)
+  fill(k, poly, { color: colors[0], w: 40, angle: o.angle ?? 8 })
+  if (o.tex) colors.slice(1).forEach((c) => strokes(k, poly, { color: c, n: o.tex, w: 26, len: 130, angle: o.texAngle ?? -10, p: 0.3 }))
+}
+
 const LIGHT = [-1, -1.2]
 function part(k, poly, o) {
   const l = Math.hypot(LIGHT[0], LIGHT[1])
   const d = o.shade ?? 10
-  coat(k, poly, { color: o.dark, w: o.w ?? 10, angle: o.angle ?? 60 })
-  coat(k, move(shrink(poly, d), (LIGHT[0] / l) * d, (LIGHT[1] / l) * d), { color: o.base, w: o.w ?? 10, angle: o.angle ?? 60, inset: 0 })
-  if (o.rim !== false) rim(k, poly, { light: LIGHT, w: o.rimW ?? 14, p: 0.75, reach: 0.35, colors: [C.tangerine, C.marigold] })
+  solid(k, poly, { color: o.dark, w: o.w ?? 10, angle: o.angle ?? 60 })
+  solid(k, move(shrink(poly, d), (LIGHT[0] / l) * d, (LIGHT[1] / l) * d), { color: o.base, w: o.w ?? 10, angle: o.angle ?? 60, inset: 0 })
+  if (o.rim !== false) rim(k, poly, { light: LIGHT, w: o.rimW ?? 14, p: 0.75, reach: 0.35, colors: [C.tangerine, C.marigold], tool: PAINT ? 'gouache' : 'wax' })
 }
 
 function person(k, x, y, s, o = {}) {
@@ -99,7 +110,7 @@ function person(k, x, y, s, o = {}) {
   // far leg and far arm first, a little darker
   part(k, T([[22, -196, 32], [30, -100, 21], [32, -14, 13], [52, 0, 11]]), { ...skin, base: C.bark, dark: C.black, rim: false })
   part(k, T(back), { ...skin, base: o.skin ?? C.umber })
-  if (arms === 'staff') k.wax(P([[96, -470], [82, -300], [62, -60]]), { color: C.bark, w: 12 * s, p: 0.95 })
+  if (arms === 'staff') brush(k, P([[96, -470], [82, -300], [62, -60]]), { color: C.bark, w: 12 * s, p: 0.95 })
   part(k, T([[-22, -196, 32], [-30, -100, 21], [-34, -14, 13], [-54, 0, 11]]), skin)
   part(k, P([[-74, -360], [-40, -376], [40, -376], [74, -360], [90, -336], [86, -306], [66, -272], [46, -232], [50, -192], [-50, -192], [-46, -232], [-66, -272], [-86, -306], [-90, -336]]), { ...skin, shade: 14 * s })
   part(k, T([[-12, -392, 14], [-10, -362, 15]]), skin)
@@ -107,50 +118,50 @@ function person(k, x, y, s, o = {}) {
   part(k, T(o.fist ? [[-74, -350, 22], [-110, -284, 16], [-70, -250, 12], [-56, -246, 13]] : [[-74, -350, 22], [-100, -262, 16], [-94, -184, 12], [-90, -160, 13]]), skin)
   // skirt of flax strands, a woven band at the waist
   const skirt = P([[-54, -204], [54, -204], [74, -96], [58, -104], [44, -90], [26, -102], [8, -88], [-10, -100], [-28, -88], [-46, -102], [-62, -92], [-76, -100]])
-  coat(k, skirt, { color: o.skirt ?? C.black, w: 10 * s, angle: 85 })
+  solid(k, skirt, { color: o.skirt ?? C.black, w: 10 * s, angle: 85 })
   for (let i = 0; i < 9; i++) {
     const u = -0.85 + (i / 8) * 1.7
-    k.wax(P([[u * 52, -196], [u * 62 + 2, -150], [u * 72, -92]]), { color: i % 2 ? C.navy : C.bark, w: 5 * s, p: 0.7, hand: 0.6 })
+    brush(k, P([[u * 52, -196], [u * 62 + 2, -150], [u * 72, -92]]), { color: i % 2 ? C.navy : C.bark, w: 5 * s, p: 0.7, hand: 0.6 })
   }
-  rim(k, skirt, { light: LIGHT, w: 10 * s, p: 0.5, reach: 0.4, colors: [C.umber] })
-  k.wax(P([[-54, -204], [0, -200], [54, -204]]), { color: o.band ?? C.rose, w: 13 * s, p: 0.8 })
+  rim(k, skirt, { light: LIGHT, w: 10 * s, p: 0.5, reach: 0.4, colors: [C.umber], tool: PAINT ? 'gouache' : 'wax' })
+  brush(k, P([[-54, -204], [0, -200], [54, -204]]), { color: o.band ?? C.rose, w: 13 * s, p: 0.8 })
   // hair: a cap and a knot, the knot holds a red feather when o.feather
-  coat(k, P([[-32, -430], [-26, -455], [0, -462], [26, -455], [32, -430], [20, -446], [-20, -446]]), { color: C.black, w: 7 * s, angle: 10 })
-  coat(k, ellipse(x, y - 470 * s, 15 * s, 13 * s, 14), { color: C.black, w: 6 * s })
+  solid(k, P([[-32, -430], [-26, -455], [0, -462], [26, -455], [32, -430], [20, -446], [-20, -446]]), { color: C.black, w: 7 * s, angle: 10 })
+  solid(k, ellipse(x, y - 470 * s, 15 * s, 13 * s, 14), { color: C.black, w: 6 * s })
   if (o.feather) {
-    k.wax(P([[-2, -478], [-14, -530], [-4, -578]]), { color: C.scarlet, w: 11 * s, p: 0.95 })
-    k.wax(P([[6, -478], [16, -520], [30, -556]]), { color: C.tangerine, w: 8 * s, p: 0.9 })
+    brush(k, P([[-2, -478], [-14, -530], [-4, -578]]), { color: C.scarlet, w: 11 * s, p: 0.95 })
+    brush(k, P([[6, -478], [16, -520], [30, -556]]), { color: C.tangerine, w: 8 * s, p: 0.9 })
   }
   // face: brows and eyes only, set toward the side it turns to
   const fx = o.look ?? 0
   for (const e of [-11, 11]) {
     k.dot(x + (e + fx) * s * (o.flip ? -1 : 1), y - 422 * s, 3.2 * s, { ink: 'night' })
-    k.wax(P([[e + fx - 8, -432], [e + fx + 8, -434]]), { color: C.black, w: 4 * s, p: 0.9, hand: 0 })
+    brush(k, P([[e + fx - 8, -432], [e + fx + 8, -434]]), { color: C.black, w: 4 * s, p: 0.9, hand: 0 })
   }
   if (o.cloak) {
     for (let i = 0; i < 16; i++) {
       const a = -1 + (i / 15) * 2
       const top = [a * 70, -368 + Math.abs(a) * 6]
-      k.wax(P([top, [a * 74, -338 + (i % 2) * 6]]), { color: C.ivory, w: 13 * s, p: 0.95, hand: 0.4 })
+      brush(k, P([top, [a * 74, -338 + (i % 2) * 6]]), { color: C.ivory, w: 13 * s, p: 0.95, hand: 0.4 })
     }
   }
   if (o.necklace) {
-    k.wax(P([[-30, -368], [-16, -346], [0, -340], [16, -346], [30, -368]]), { color: C.bark, w: 3 * s, p: 0.8, hand: 0.3 })
+    brush(k, P([[-30, -368], [-16, -346], [0, -340], [16, -346], [30, -368]]), { color: C.bark, w: 3 * s, p: 0.8, hand: 0.3 })
     for (let i = 0; i < 5; i++) {
       const a = Math.PI * (0.3 + (i / 4) * 0.4)
       const cx = Math.cos(a) * 30
       const cy = -372 + Math.sin(a) * 30
-      k.wax(P([[cx, cy], [cx * 1.15, cy + 14]]), { color: C.ivory, w: 6 * s, p: 0.95, hand: 0 })
+      brush(k, P([[cx, cy], [cx * 1.15, cy + 14]]), { color: C.ivory, w: 6 * s, p: 0.95, hand: 0 })
     }
   }
 }
 
 function sheetPeople(k) {
   // pale far world, low contrast, so the people read in front of it
-  lay(k, [[-40, -40], [1960, -40], [1960, 420], [-40, 460]], [C.sky, C.mist], { w: 60, p: 0.55, ps: [0.55, 0.45] })
-  lay(k, [[-40, 330], [400, 250], [900, 300], [1400, 220], [1960, 280], [1960, 560], [-40, 560]], [C.moss, C.leaf], { w: 50, p: 0.45, ps: [0.5, 0.25] })
-  lay(k, [[-40, 200], [220, 120], [520, 160], [640, 420], [600, 640], [-40, 680]], [C.sand, C.clay], { w: 50, p: 0.55, ps: [0.6, 0.35] })
-  lay(k, [[-40, 600], [1960, 560], [1960, 1120], [-40, 1120]], [C.sand, C.butter, C.clay], { w: 56, p: 0.7, ps: [0.75, 0.4, 0.2] })
+  ground(k, [[-40, -40], [1960, -40], [1960, 420], [-40, 460]], [C.sky, C.mist], { w: 60, p: 0.55, ps: [0.55, 0.45] })
+  ground(k, [[-40, 330], [400, 250], [900, 300], [1400, 220], [1960, 280], [1960, 660], [-40, 660]], [C.moss, C.leaf], { w: 50, p: 0.45, ps: [0.5, 0.25], tex: 14, texAngle: -15 })
+  ground(k, [[-40, 200], [220, 120], [520, 160], [640, 420], [600, 640], [-40, 680]], [C.sand, C.clay], { w: 50, p: 0.55, ps: [0.6, 0.35], tex: 16, texAngle: -80 })
+  ground(k, [[-40, 600], [1960, 560], [1960, 1120], [-40, 1120]], [C.sand, C.butter], { w: 56, p: 0.7, ps: [0.75, 0.4], tex: 22, texAngle: -4 })
   // shadows on the ground fall to the lower right, away from the light
   for (const [x, y, s] of [[520, 820, 0.95], [1330, 830, 0.95], [960, 930, 1.25]]) k.scribble(ellipse(x + 70 * s, y + 6, 120 * s, 16 * s, 18), { color: C.clay, w: 12, p: 0.7, angle: 4 })
   person(k, 520, 820, 0.95, { arms: 'staff', look: 4, band: C.rose })
@@ -161,7 +172,7 @@ function sheetPeople(k) {
   part(k, nearL, { base: C.bark, dark: C.black, w: 16, shade: 30, rimW: 22 })
   const nearR = [[1500, 1120], [1520, 980], [1600, 900], [1680, 870], [1700, 720], [1760, 620], [1860, 590], [1960, 600], [1960, 1120]]
   part(k, nearR, { base: C.umber, dark: C.bark, w: 16, shade: 36, rimW: 26 })
-  coat(k, [[1690, 690], [1740, 600], [1850, 570], [1960, 580], [1960, 700], [1840, 650], [1760, 720]], { color: C.black, w: 12, angle: 20 })
+  solid(k, [[1690, 690], [1740, 600], [1850, 570], [1960, 580], [1960, 700], [1840, 650], [1760, 720]], { color: C.black, w: 12, angle: 20 })
 }
 
 const ink = new Ink('lab-' + sheet)
