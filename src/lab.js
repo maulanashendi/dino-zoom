@@ -8,6 +8,8 @@ import { lay, contour } from './kit/paint.js'
 import { rim } from './kit/rim.js'
 import { fill, strokes } from './kit/gouache.js'
 import { chief, poseChief, poseClip, clipAt, RAISED } from './kit/figure.js'
+import { human } from './kit/human.js'
+import { Rig } from './engine/rig.js'
 
 const canvas = document.getElementById('c')
 const R = createRenderer(canvas)
@@ -221,9 +223,26 @@ function buildClip() {
   stats = { buildA: keys.A.buildMs, buildB: keys.B.buildMs, verts: bg.nv + keys.A.ink.nv + keys.B.ink.nv }
 }
 
+// The man built part by part the dino-zoom way: ?sheet=human&line=1 (pen line like the animals). He plays the same
+// 6 second gesture as the clip, from one drawing.
+let MAN = null
+function buildMan() {
+  const bg = new Ink('lab-man-bg')
+  fill(bg, [[-40, -40], [1960, -40], [1960, 640], [-40, 640]], { color: C.sky, w: 40, angle: 6 })
+  fill(bg, [[-40, 520], [500, 430], [1100, 480], [1960, 420], [1960, 760], [-40, 760]], { color: C.moss, w: 40, angle: 6 })
+  fill(bg, [[-40, 700], [1960, 680], [1960, 1120], [-40, 1120]], { color: C.sand, w: 40, angle: 4 })
+  bg.scribble(ellipse(1010, 1050, 190, 22, 20), { color: C.clay, w: 14, p: 0.7, angle: 4 })
+  const k = new Ink('lab-man')
+  const t0 = performance.now()
+  const api = human(k, { rig: new Rig(), x: 960, y: 1050, line: params.get('line') === '1' })
+  stats = { manMs: Math.round(performance.now() - t0), manVerts: k.nv, manStrokes: k.strokes }
+  MAN = { bg: R.mesh(bg.data()), mesh: R.mesh(k.data()), api }
+}
+
 const ink = new Ink('lab-' + sheet)
 const tb = performance.now()
 if (sheet === 'clip') buildClip()
+else if (sheet === 'human') buildMan()
 else if (sheet === 'rim') sheetRim(ink)
 else if (sheet === 'fig') sheetFig(ink)
 else if (sheet === 'people') sheetPeople(ink)
@@ -253,6 +272,17 @@ function frame() {
     stats.poseMs = +(performance.now() - t0).toFixed(3)
   }
   const X = [s, 0, 0, s, w / 2 - state.cx * s, h / 2 - state.cy * s]
+  if (MAN) {
+    const t = state.time % 6
+    const { g, wave } = clipAt(t)
+    R.draw(MAN.bg, X, w, h, { zoom: state.zoom })
+    const t0 = performance.now()
+    const bones = MAN.api.pose(state.time, { raise: g, wave })
+    stats.poseMs = +(performance.now() - t0).toFixed(3)
+    R.draw(MAN.mesh, X, w, h, { zoom: state.zoom, bones })
+    R.gl.flush()
+    return
+  }
   if (CLIP) {
     // the key drawing whose half of the move this is; across the switch, optionally dissolve the next one over it
     const t = state.time % 6
