@@ -8,15 +8,15 @@ import { NIGHT as P } from './palette.js';
 import { sway } from './rig.js';
 
 const R0 = (pic, name, x, y) => rng(pic.seed, name, Math.round(x * 10), Math.round(y * 10));
-const bendOf = (pic, x, y, h, o) => (o.still ? {} : sway(pic, [x, y], h, { amp: o.amp }));
+const bendOf = (pic, x, y, h, o, cls) => (o.still ? {} : sway(pic, [x, y], h, { cls, amp: o.amp }));
 
 // A tuft: blades fanned from one root, back blades darker, front ones lighter, each
 // a ribbon that tapers to a point. depth 0..1 hazes the whole tuft.
 export function grassTuft(pic, x, y, h, o = {}) {
   const R = R0(pic, 'tuft', x, y), depth = o.depth ?? 0;
-  const n = o.n ?? 6 + Math.floor(R() * 5);
+  const n = o.n ?? 9 + Math.floor(R() * 6);
   const colors = o.colors ?? [P.grassDark, P.grass, P.grassMid, P.grassLit];
-  const bend = bendOf(pic, x, y, h, o);
+  const bend = bendOf(pic, x, y, h, o, 'grass');
   const order = [...Array(n).keys()].sort(() => R() - 0.5);
   order.forEach((i, k) => {
     const t = n > 1 ? i / (n - 1) : 0.5;
@@ -45,7 +45,7 @@ function leafShape(pic, x, y, len, ang, col, R, extra = {}) {
 // front leaves lighter (light comes from the lit edge of each leaf, not a halo).
 export function bush(pic, x, y, r, o = {}) {
   const R = R0(pic, 'bush', x, y), depth = o.depth ?? 0;
-  const bend = bendOf(pic, x, y, r * 1.6, { ...o, amp: o.amp ?? 0.02 });
+  const bend = bendOf(pic, x, y, r * 1.6, o, 'shrub');
   const sh = { depth, ...bend };
   pic.shape({ points: SH.blob(x, y - r * 0.5, r * 0.85, r * 0.5, { seed: R() * 1e6, n: 11, irregular: 0.22 }), color: o.mass ?? '#24504a', ...sh,
     shade: { mode: 'soft', at: 0.25, soft: 0.7 }, round: 0.7, texture: { amount: 0.8 }, strokes: { flow: 'contour', contrast: 0.6 }, edge: { rough: 1.1 } });
@@ -76,7 +76,7 @@ export function leafSpray(pic, x, y, len, ang, o = {}) {
   const R = R0(pic, 'spray', x, y), depth = o.depth ?? 0, curl = o.curl ?? R.signed(0.5);
   const path = [];
   for (let i = 0; i <= 6; i++) { const t = i / 6, a = ang + curl * t * t; path.push([x + Math.cos(a) * len * t, y + Math.sin(a) * len * t]); }
-  const bend = o.still ? {} : sway(pic, [x, y], len, { amp: o.amp ?? 0.03 });
+  const bend = bendOf(pic, x, y, len, o, 'spray');
   const sh = { depth, ...bend };
   pic.shape({ points: SH.ribbon(path, (t) => (o.stem ?? 3) * (1 - 0.6 * t) + 0.8, { cap: { end: 'point' } }), color: o.stemColor ?? P.leafDark, ...sh,
     shade: null, texture: { amount: 0.5 }, strokes: false, edge: { rough: 0.5, inner: 2 } });
@@ -87,9 +87,12 @@ export function leafSpray(pic, x, y, len, ang, o = {}) {
     const t = 0.12 + 0.86 * (i / (n - 1)), k = Math.min(5, Math.floor(t * 6)), f = t * 6 - k;
     const p = [path[k][0] + (path[k + 1][0] - path[k][0]) * f, path[k][1] + (path[k + 1][1] - path[k][1]) * f];
     const dir = ang + curl * t * t, side = i % 2 ? 1 : -1;
-    const ll = len * (o.leaf ?? 0.17) * (1 - 0.35 * t) * R.range(0.75, 1.2);
-    const tone = tones[Math.min(tones.length - 1, Math.floor(R() * tones.length))];
-    leafShape(pic, p[0], p[1], ll, dir + side * R.range(0.3, 0.65), tone, R, { shape: sh, wide: R.range(0.3, 0.42) });
+    // small at the base, fullest past the middle, small again at the tip; darker toward the base
+    const ll = len * (o.leaf ?? 0.15) * (0.5 + 0.55 * Math.sin(Math.PI * Math.min(1, t * 0.95 + 0.08))) * R.range(0.8, 1.15);
+    // never the darkest paint: against the night sky it read as black pills
+    const tone = tones[Math.min(tones.length - 1, Math.max(1, Math.floor((0.35 + 0.55 * t + R.signed(0.25)) * tones.length)))];
+    // narrow, softly shaded leaves: a broad almond with a cut down its middle reads as a pill
+    leafShape(pic, p[0], p[1], ll, dir + side * R.range(0.3, 0.65), tone, R, { shape: { ...sh, shade: { mode: 'soft', at: 0.15, soft: 0.7 } }, wide: R.range(0.24, 0.32) });
   }
 }
 
@@ -98,7 +101,7 @@ export function flower(pic, x, y, h, o = {}) {
   const R = R0(pic, 'flower', x, y), depth = o.depth ?? 0;
   const lean = o.lean ?? R.signed(0.25);
   const head = [x + Math.sin(lean) * h, y - Math.cos(lean) * h];
-  const bend = bendOf(pic, x, y, h, { ...o, amp: o.amp ?? 0.05 });
+  const bend = bendOf(pic, x, y, h, o, 'flower');
   const sh = { depth, ...bend };
   pic.shape({ points: SH.ribbon([[x, y], [x + Math.sin(lean) * h * 0.5 + R.signed(3), y - h * 0.5], head], 2.4, { cap: { start: 'flat' } }), color: P.grassDark, ...sh,
     shade: null, texture: { amount: 0.4 }, strokes: false, edge: { rough: 0.4, inner: 1.5 } });

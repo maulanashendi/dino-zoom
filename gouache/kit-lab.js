@@ -43,10 +43,22 @@ function row2() {
   return { views: els.map((el, i) => ({ picture: pic, el, cam: { x: X(i), y: CH / 2, zoom: 1 } })), update: (t) => K.animate(pic, t) };
 }
 
+// trees grown from numbers: every species once, then a mixed grove
+function rowTrees() {
+  const ids = Object.keys(K.SPECIES), n = ids.length, TW = 180, TH = 330;
+  const pic = new Picture({ ...STUDIO, seed: 901 });
+  pic.shape({ points: [[-40, -40], [n * TW + 40, -40], [n * TW + 40, 300], [-40, 300]], color: '#22506a', shade: { mode: 'soft', at: 0.2, soft: 0.9, color: '#173a4e' }, round: 0, texture: { amount: 0.6, angle: 1.4 }, depth: 0.3 });
+  pic.shape({ points: [[-40, 295], [n * TW + 40, 295], [n * TW + 40, TH + 40], [-40, TH + 40]], color: K.NIGHT.grassDark, shade: null, round: 0, ground: true, texture: { amount: 1 }, strokes: { flow: 'blades', size: 3.5, len: 6, accent: 0 } });
+  ids.forEach((id, i) => K.plant(pic, id, i * TW + TW / 2, 310, 280 * Math.min(1, 165 / (280 * K.SPECIES[id].wr)), { cast: true }));
+  for (let i = 0; i < n; i++) pic.light({ x: i * TW + 20, y: 140, z: 80, color: K.NIGHT.lamp, intensity: 1.1, range: 300, rim: 0.6, floor: 300 });
+  const els = cells('kt', ids.map((l) => [TW, TH, l]));
+  return { views: els.map((el, i) => ({ picture: pic, el, cam: { x: i * TW + TW / 2, y: TH / 2, zoom: 1 } })), update: (t) => K.animate(pic, t) };
+}
+
 function row3() {
   const { pic, update } = night({ boil: STUDIO.boil });
   const els = cells('k3', [[928, 420, 'meadow and the lit trunk, 2×'], [928, 420, 'bush, rock, flowers, 2×']]);
   return { views: [{ picture: pic, el: els[0], cam: { x: 900, y: 560, zoom: 2 } }, { picture: pic, el: els[1], cam: { x: 1600, y: 590, zoom: 2 } }], update };
 }
 
-run(() => [row1(), row2(), row3()]);
+run(() => [row1(), row2(), rowTrees(), row3()]);

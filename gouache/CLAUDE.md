@@ -17,7 +17,9 @@ engine/
   color.js      hex, family() (base/shade/light/line), mix
   hash.js       hash32, hash01, rng(seed...), noise1
 kit/            reusable objects built on the engine (like ../src/kit/): palette (sampled from the
-                reference), rig (wind sway), plants, props, land. Scenes import kit/index.js
+                reference), wind (one travelling wind field + per-kind response), rig (bones that
+                the wind moves), plants, trees (species grown from numbers), props, land.
+                Scenes import kit/index.js
 night.js        the night test picture, composed only from the kit (+ the skin test blob)
 sheet.js        shared harness of the sheets: cells, layout, frame loop, shot hooks
 lab.html/.js    medium test sheet (rows 1-5), ?t=2 freezes time, ?solo=4 night at full screen,
@@ -71,9 +73,12 @@ A picture is stacked opaque painted shapes, not lines. Per shape:
    strokes; per-stroke variation fades as (1 - depth)^2.
 5. **Line** (optional): shade-family color, broken, varying width, never black.
 6. **Light**: one key direction per picture + up to 8 point lights. A point light lights
-   the facing side (diffuse on a pseudo-normal: dome, cylinder or ground plane) with a
-   bright core and a long soft tail, fills the key shade, turns the form shade away from
-   itself (soft), adds a rim on facing edges. Light on paint is a **subtractive glaze**
+   the facing side (wrapped diffuse on a pseudo-normal: dome, cylinder or ground plane, so
+   the light turns round a form gradually) with a soft inverse-square falloff (gentle core,
+   long tail), fills the key shade, turns the form shade away from itself (soft ramp), adds
+   a thin rim (~3 px) on facing edges. The lit floor under a lamp **bounces** warm light up
+   onto the undersides of what stands near it, and a picture-wide **sky fill** (`fill`)
+   lifts the sides away from every light, so no form is lit on one side only. Light on paint is a **subtractive glaze**
    (paint x light hue): warm light on blue paint becomes yellow-green; very strong light
    goes to the pale light colour itself (**hot core**). Ground shapes take light on the
    floor plane under the lamp (a wide pool). **2D shadows**: shapes with `cast` are drawn
@@ -105,7 +110,7 @@ const pic = new Picture({ bg: '#163a4d', haze: '#3b6f80', hazeAmt: 0.75,
   key: [-0.2, -1] /* toward the key light */, bloom: 1.25, bloomTint: '#ffcf8a',
   lightWarm: 0.22 /* how much light hue a glaze adds */, paper: 1,
   scatter: 0.65 /* lamp light caught by the haze */, airGlow: 0.12 /* lit air veil */,
-  vignette: 0.32, shadows: true, shadowSamples: 12 /* 8 on phones */,
+  vignette: 0.32, fill: { color: '#7fb0d0', amount: 0.22 } /* sky fill */, shadows: true, shadowSamples: 12 /* 8 on phones */,
   boil: 0 /* 1 = edges tremble on twos */, boilFps: 12 });
 
 const b = pic.bone({ x: 300, y: 200, rot: 0, s: 1 });          // bones may have a parent
@@ -154,12 +159,32 @@ K.tree(pic, x, y, h, w, { depth, color, shade, cast, stubs, marks });
 K.grassTuft(pic, x, y, h); K.bush(pic, x, y, r); K.leafSpray(pic, x, y, len, angle, { curl });
 K.flower(pic, x, y, h, { color }); K.rock(pic, x, y, r, { moss }); K.lantern(pic, x, y, scale) // -> light index
 K.fireflies(pic, n, [x0, y0, x1, y1]); K.stars(pic, n, box);
-K.animate(pic, t, wind = 1);               // per frame: every plant sways (o.still: no sway)
+K.plant(pic, 'oak', x, y, h, { w, depth, cast, seed, ramp, still }); // a tree grown from a species
+K.grove(pic, x0, x1, y, { n, h, depth, mix });  // mixed species (K.MIX: ~70% green, 20% faded, 10% autumn)
+K.SPECIES                                   // oak linden spread poplar birch faded autumn lean pine fir
+K.setWind(pic, K.makeWind({ seed, width, travel, period, breeze, gusts, strength }));  // optional
+K.animate(pic, t, k = 1);                  // per frame: everything moves in the one wind (o.still: no sway)
 K.NIGHT                                     // the paints, sampled from refs/night-lantern.png
 ```
 
-Plants sway on a second bone that pivots at the root; vertices blend to it by distance from
-the root (so hanging sprays bend too). Paint the ground first, then what stands on it.
+**Wind** (after code-frames/codeframes-anime-scenes, MIT): one field per picture
+(`kit/wind.js`): a breeze that breathes plus gusts that rise fast, fade slowly and travel
+across the picture; heavy bodies feel it late (`lag`). Each kind answers with its own
+`RESPONSE` (grass, flower, shrub, spray, whippy, heavy, conifer, hero): a stem leans
+downwind from its root (bone pivot, weight `(dist / height)^exp`, so a conifer bends only at
+the top), plus a slow sway around the lean. Tree leaf clusters hang on their own rigid bone
+(`cluster()`): they follow the trunk's lean at their pivot and swing with their own phase.
+Never one warp over a whole tree (jelly); shrubs move as one cloth (never split); motion
+stays slow (1-2 rad/s). Ground blades painted as strokes do not move.
+
+**Trees** (`kit/trees.js`): crown envelope (dome or cone, lobed) -> skeleton grown into it by
+space colonization (kinked, pipe-model widths) -> branch chains as tapering ribbons -> leaf
+clusters on the thin twigs as scalloped clumps, each toned from its place in the crown (key
+side and top lit, underside and rim darker, a patchy noise mosaic, accent paint in soft
+patches). Back clusters (bigger, darker) are the crown's dark body; then wood; then front
+clusters dark to lit. Conifers: drooping tiers up the trunk, lit on top.
+
+Paint the ground first, then what stands on it.
 
 Strokes are quads in the **same vertex buffer** as their shape, right after its
 triangles (vertex `kind` 1/2), so painter order holds and it is still one draw call.
@@ -200,8 +225,9 @@ lamp light the trunk and ground, or only glow? Does texture stick when shapes mo
 it (sample PIL pixels, or temporarily write a debug value to `oColor`) instead of guessing.
 
 Budget: 60 fps at 1920x1080 on a mid laptop, 30 on a phone. Night at 1080p (kit-built,
-~580 shapes) is ~42k strokes (most are grass blades: small quads), ~212k triangles, 12 draw
-calls; SwiftShader frame time 2855 ms (2690 ms for the first, emptier night) (2026-12-17).
+~1050 shapes, most of them tuft blades) is ~42k strokes, ~291k triangles, 12 draw calls;
+SwiftShader frame time 3068 ms (2855 ms with 40 sparser tufts, 2690 ms for the first night)
+(2026-12-17). A kit tree is 50-160 shapes, ~9-24k triangles, built in ~20-40 ms.
 Building the night's geometry takes ~0.2 s in node; stroke placement uses a distance grid
 (the ground's 37k blades: 325 ms -> 45 ms). Strokes roughly double fragment overdraw and
 the shadow march adds `shadowSamples` + 8 texel fetches per lit ground/caster-adjacent
@@ -291,3 +317,17 @@ is for comparing rounds, not a GPU number; check real fps with the HUD in a brow
 46. **Objects drawn before the ground** are covered by it. Ground first, then what stands on it.
 47. **Mesh step from area alone** gives a long thin stem the minimum step everywhere (400+
     vertices). Step also from the perimeter.
+48. **A lamp with a peaked falloff, a hard terminator and a 9 px rim** lights one point on one
+    side: it reads harsh. Soft inverse-square falloff, wrapped diffuse, thin rim, a sky fill on
+    every side and a floor bounce under the lamp.
+49. **Wind as a sum of sines per plant** reads as a metronome, and a warp over a whole tree as
+    jelly. One travelling field with gusts drives everything; each kind answers in tiers
+    (wood leans stiffly, clusters swing rigidly on their joints).
+50. **A leaf cluster as an ellipse** reads as a lily pad, and three rim leaves on it as ears.
+    Scalloped clumps (a bump per leaf mass), flatter underneath.
+51. **One dark ellipse as a crown body** behind a sparse crown reads as a ghost egg. Use the
+    back clusters themselves, bigger and darker.
+52. **A broad almond leaf with a cut shade down its middle** in the darkest paint reads as a
+    black pill against a night sky. Narrow leaves, soft shade, never the darkest tone on a
+    spray; small at the base, fullest past the middle.
+

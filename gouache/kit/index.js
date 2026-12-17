@@ -1,6 +1,8 @@
 // The kit: reusable objects painted with the engine. Scenes import from here.
 export { NIGHT } from './palette.js';
-export { sway, pivot, animate } from './rig.js';
+export { sway, cluster, pivot, animate, setWind, windOf } from './rig.js';
+export { makeWind, RESPONSE } from './wind.js';
+export { plant, grove, pickSpecies, SPECIES, MIX, RAMPS } from './trees.js';
 export { grassTuft, bush, leafSpray, flower, tree } from './plants.js';
 export { lantern, rock } from './props.js';
 export { sky, forest, bank, meadow, fireflies, stars } from './land.js';

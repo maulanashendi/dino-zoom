@@ -12,7 +12,7 @@ export function night(o = {}) {
   K.forest(pic, W, { n: 6, depth: 0.6, width: 80, color: '#22536a', y: 560, seed: 2 });
   K.bank(pic, W, 520);
   K.forest(pic, W, { n: 4, depth: 0.3, width: 120, color: '#1f4e66', y: 600, seed: 3, cast: true });
-  K.meadow(pic, W, H, 548, { tufts: 40 });
+  K.meadow(pic, W, H, 548, { tufts: 70 });
   K.rock(pic, 1700, 612, 70, { cast: true });
   K.bush(pic, 1530, 615, 90);
   K.bush(pic, 270, 610, 75);
@@ -21,7 +21,7 @@ export function night(o = {}) {
   K.leafSpray(pic, 0, 10, 320, 0.45, { curl: 0.5 });
   for (const [x, y, h, c] of [[120, 660, 60, P.flower], [180, 690, 46, P.flower], [1720, 670, 54, P.flower], [1290, 690, 40, P.pink]]) K.flower(pic, x, y, h, { color: c });
   // the head-like blob (skin shade + cheek blush test), not part of the kit
-  pic.shape({ points: SH.blob(1185, 455, 72, 78, { seed: 6, n: 9, irregular: 0.05 }), color: P.skin, cast: true, receive: 0.6,
+  pic.shape({ points: SH.blob(1185, 455, 72, 78, { seed: 6, n: 9, irregular: 0.05 }), color: P.skin, cast: true, receive: 0.45,
     family: { shadeCool: 0.1 }, shade: { mode: 'soft', at: 0.1, soft: 0.6 }, round: 1.0,
     spot: { x: 1160, y: 482, r: 32, amount: 0.55, color: P.cheek }, texture: { amount: 0.35 },
     strokes: { flow: 'contour', contrast: 0.2, accent: 0.05, density: 1.3 }, edge: { rough: 0.45, pool: 0.5 } });

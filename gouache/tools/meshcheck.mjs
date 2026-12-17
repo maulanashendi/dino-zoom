@@ -53,5 +53,8 @@ for (const s of [0.4, 1, 2.5]) {
   K.grassTuft(pic, 0, 0, 60 * s); K.bush(pic, 300, 0, 80 * s); K.leafSpray(pic, 600, 0, 260 * s, 0.6);
   K.flower(pic, 900, 0, 100 * s); K.tree(pic, 1200, 0, 300 * s, 90 * s); K.rock(pic, 1500, 0, 70 * s); K.lantern(pic, 1800, 0, s);
   bad += check(`kit x${s}`, pic);
+  const tp = new Picture({ seed: 32 });
+  Object.keys(K.SPECIES).forEach((id, i) => K.plant(tp, id, i * 400, 0, 300 * s));
+  bad += check(`trees x${s}`, tp);
 }
 process.exit(bad ? 1 : 0);

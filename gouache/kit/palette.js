@@ -8,6 +8,6 @@ export const NIGHT = {
   flower: '#5684a1', petal: '#8fb3cf', flowerCore: '#e6dc9a', pink: '#c98a80',
   rock: '#2e4452', rockLit: '#47606a', moss: '#2f5a4a',
   metal: '#434531', metalDark: '#2f312a', glass: '#f08a3a', flame: '#fff0b0', lamp: '#ffbf66',
-  skin: '#b27a68', cheek: '#d8505a', dress: '#7aa8b6',
+  skin: '#9e7a74', cheek: '#d8505a', dress: '#7aa8b6',
   firefly: '#eaf58a', star: '#ffe39a',
 };
