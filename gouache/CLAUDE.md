@@ -180,9 +180,11 @@ K.animate(pic, t, k = 1);                  // per frame: everything moves in the
 K.NIGHT                                     // the paints, sampled from refs/night-lantern.png
 K.tube(J, { capStart, capEnd })            // J = [[x, y, rLeft, rRight]]: raw outline + pointAt(t, v)
 K.skeleton(x, y, h, K.POSES.recoil, face)  // posed joints in head units (8.5 heads), feet on (x, y)
-K.human(pic, x, y, h, { persona: 'kakek' | {...}, P, pose, face, expr: 'fear' | 'calm', notan }) // -> { J, B (bones), hand, mouth, knuckF, sternum, skirt }
+K.human(pic, x, y, h, { persona: 'kakek' | {...}, P, pose, face, notan }) // -> { J, B (bones), hand (grip), hands, H, mouth, knuckF, sternum, skirt }
 K.PERSONAS                                  // villager kakek ibu pemuda anak; K.man = human with 'villager'
-K.poseHuman(man, pose, { hip: [dx, dy] /* u */, breath, shrug, wrist, headTurn })  // per frame -> { grip, head, chest, handF, knees }
+K.poseHuman(man, pose, { hip: [dx, dy] /* u */, breath, shrug, wrist, headTurn, face: 'fear' | {jaw, smile, brow, tilt, lid, gaze},
+  handN: { curl, spread, thumb }, handF })  // per frame -> { grip, head, chest, handF, knees }
+K.EXPR                                      // calm wary fear terror held sad smile angry shut; K.exprOf(name) -> full controls (keyable)
 K.pocong(pic, x, y, h, { P, lean, bow, tilt, notan })
 K.posePocong(pg, { x, y, sq /* height factor */, rot, lag, bend, head, nod, headLag, swell })
 K.reachMouth(man, pose, { hip, to: 'mouth' | 'sternum', gap })        // IK: far-arm angles for a contact
@@ -215,6 +217,11 @@ widened every frame to cover both knees (and bunched so its hem stays off the gr
 is data: heads tall (limbs scale by (heads - 1) / 7.5), tall, build, hunch, stoop (posture added
 to every pose, so the same pose keys drive everyone), belly/bust/hips, nose, soft, age, hair,
 cap, veil, beard, top, bottom, paints. A new person = a new PERSONAS entry, never a new body.
+Hands are a palm, four fingers and a thumb seen from the side, each finger one tube skinned over
+two joint bones: `curl` (0 open .. 1 fist), `spread`, `thumb` pose every hand (grip, fist, splayed,
+covering the mouth). The face is built calm and rigged (jaw, mouth corners, upper lid, brow, iris
+bones; the mouth's dark gap rides the head on top and the jaw below, so it opens): an expression
+is a pose of those bones (`EXPR`), keyed on the timeline like any pose, with blinks.
 
 **Acting** (`kit/motion.js`, `kit/breath.js`, `poseHuman`/`reachMouth` in human.js, `posePocong` in figure.js)
 (owner, 2026-12-17: animation is judged by an LLM judge each round, at least 10 rounds). Meshes are
@@ -423,3 +430,6 @@ is for comparing rounds, not a GPU number; check real fps with the HUD in a brow
     hyperextended (shin angle forward of the thigh), so that knee folded backward in every crouch.
     Build every limb whole and skinned, knees bend forward only, and `motion.mjs` fails on a gap
     or a backward knee.
+63. **An expression drawn into the mesh** (the open mouth, the wide eye, a fist as one blob) cannot
+    act: the man screamed for 12 s and his hands never moved. Build the face calm and the hand
+    open, rigged with bones; expressions and hand shapes are poses keyed on the timeline.

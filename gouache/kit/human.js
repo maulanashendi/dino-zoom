@@ -118,14 +118,14 @@ const LEG = [[0, 0.44, 0.44], [0.45, 0.37, 0.39], [1, 0.24, 0.25], [1.3, 0.2, 0.
 const ARM = [[0, 0.2, 0.2], [0.45, 0.16, 0.17], [1, 0.13, 0.13], [1.35, 0.15, 0.16], [2, 0.1, 0.1]];
 
 // ------------------------------------------------------------------ the human
-// human(pic, x, y, h, { persona, P (the scene's paints), pose, face, expr: 'fear' | 'calm', notan })
+// human(pic, x, y, h, { persona, P (the scene's paints), pose, face, notan }); the face is built calm
 // -> { J, B (bones), hand (near grip), mouth, knuckF, sternum, persona, S, skirt }
 export function human(pic, x, y, h, o = {}) {
   const ps = personaOf(o.persona), heads = ps.heads ?? 8.5, S = lengths(ps);
   const pose = posture(o.pose ?? POSES.wary, ps);
   const J = skeleton(x, y, h, pose, o.face ?? 1, S, heads), u = J.u, f = J.face;
   const P = { veil: '#57584e', veilShade: '#2a2c26', cap: '#0d0c0c', ...o.P, ...(ps.paint ?? {}) };
-  const kk = (heads - 1) / 7.5, g = (ps.build ?? 1) * (0.55 + 0.45 * kk), fear = (o.expr ?? 'fear') === 'fear';
+  const kk = (heads - 1) / 7.5, g = (ps.build ?? 1) * (0.55 + 0.45 * kk);
   const paint = painter(pic, o), R = rng(pic.seed, 'human', x, y);
   const far = (c) => toHex(mix(c, '#05080a', 0.35));
   const skin = (c = P.skin) => ({ color: c, shade: { mode: 'soft', at: 0.05, soft: 0.6, color: P.skinShade }, round: 0.9, family: { shadeCool: 0.15 },
@@ -133,17 +133,40 @@ export function human(pic, x, y, h, o = {}) {
   const cloth = (c, sh) => ({ color: c, shade: { mode: 'soft', at: 0.1, soft: 0.6, color: sh }, round: 0.85, texture: { amount: 0.9 },
     strokes: { flow: 'axis', contrast: 0.6 }, edge: { rough: 1.1, pool: 0.5 }, receive: 0.85 });
   const r = (k) => k * u;
-  const B = {}; for (const k of ['pelvis', 'skirt', 'chest', 'neck', 'head', 'uaN', 'faN', 'hN', 'uaF', 'faF', 'hF', 'thN', 'shN', 'ftN', 'thF', 'shF', 'ftF']) B[k] = pic.bone({});
+  const B = {}; for (const k of ['pelvis', 'skirt', 'chest', 'neck', 'head', 'jaw', 'corner', 'lid', 'brow', 'iris', 'uaN', 'faN', 'hN', 'uaF', 'faF', 'hF', 'thN', 'shN', 'ftN', 'thF', 'shF', 'ftF']) B[k] = pic.bone({});
   const hb = B.head;
   const torsoW = { bones: [B.pelvis, B.chest], weight: (px, py) => sstep(J.waist[1] + 0.35 * u, J.waist[1] - 0.45 * u, py) };
   const legSkin = { N: limbSkin(J.legN, [B.pelvis, B.thN, B.shN], 0.3 * u * kk, 0.35 * u * kk), F: limbSkin(J.legF, [B.pelvis, B.thF, B.shF], 0.3 * u * kk, 0.35 * u * kk) };
   const armSkin = { N: limbSkin(J.armN, [B.chest, B.uaN, B.faN], 0.22 * u * kk, 0.28 * u * kk), F: limbSkin(J.armF, [B.chest, B.uaF, B.faF], 0.22 * u * kk, 0.28 * u * kk) };
   const top = ps.top ?? {}, bot = ps.bottom ?? { kind: 'sarong', hem: 0.38 };
   const skirtish = bot.kind === 'sarong' || bot.kind === 'skirt';
-  // a fist: a squarish knot with the thumb over it
-  const fist = (w, dir, c, bone) => {
-    const a = Math.atan2(dir[1], dir[0]), pts = SH.blob(w[0] + Math.cos(a) * r(0.14), w[1] + Math.sin(a) * r(0.14), r(0.17 * g), r(0.13 * g), { seed: R() * 1e6, n: 8, irregular: 0.14, rot: a });
-    paint({ points: pts, ...skin(c), bone });
+  // A hand: a palm and four fingers and a thumb, seen from the side, the fingers stacked a little apart
+  // so each tip reads. Each finger is one tube skinned over the palm and two finger bones (knuckle,
+  // middle joint), so poseHuman curls, spreads and closes it: open, relaxed, a fist, a grip, splayed.
+  // Hand frame: x along the forearm from the wrist, y toward the thumb (the front of a hanging hand).
+  const hs = u * (0.62 + 0.38 * kk) * (0.92 + 0.08 * g), hands = {};
+  const FINGERS = [[-0.075, 0.27, 1.15], [-0.025, 0.34, 1.07], [0.025, 0.37, 1.0], [0.075, 0.34, 0.95]];   // [y, length, curl factor]: pinky .. index
+  const hand = (side, c, recv, wear) => {
+    const L = J['arm' + side], W = L[2], dl = Math.hypot(W[0] - L[1][0], W[1] - L[1][1]), d = [(W[0] - L[1][0]) / dl, (W[1] - L[1][1]) / dl], n = [f * d[1], -f * d[0]];
+    const Q = (x, y) => [W[0] + (d[0] * x + n[0] * y) * hs, W[1] + (d[1] * x + n[1] * y) * hs];
+    const palm = B['h' + side], hk = { palm, Q, fingers: [] };
+    paint({ points: [Q(-0.06, 0.1), Q(0.1, 0.165), Q(0.28, 0.15), Q(0.41, 0.115), Q(0.45, 0.02), Q(0.43, -0.09), Q(0.28, -0.12), Q(0.08, -0.115), Q(-0.06, -0.09)],
+      ...skin(c), receive: recv, strokes: false, bone: palm, line: { width: 0.8 } });
+    FINGERS.forEach(([y, len, cf], i) => {
+      const K = Q(0.4, y), M = Q(0.4 + 0.48 * len, y), T = Q(0.4 + len, y), prox = pic.bone({}), dist = pic.bone({});
+      const shadeK = (FINGERS.length - 1 - i) * 0.09;              // the fingers further back are darker
+      paint({ points: tube([[...K, 0.058 * hs], [...M, 0.052 * hs], [...T, 0.042 * hs]], { step: 2 }).poly, ...skin(toHex(mix(c, P.skinShade, shadeK))), receive: recv,
+        strokes: false, line: { width: 0.7 }, skin: limbSkin([K, M, T], [palm, prox, dist], 0.03 * hs, 0.04 * hs) });
+      hk.fingers.push({ K, M, prox, dist, cf, spread: [0.3, 0.1, -0.08, -0.26][i] });
+    });
+    // the thumb: from the heel of the hand, angled to the front
+    const tb = [0.08, 0.13], td = [Math.cos(0.75), Math.sin(0.75)], tK = Q(...tb), tM = Q(tb[0] + td[0] * 0.13, tb[1] + td[1] * 0.13), tT = Q(tb[0] + td[0] * 0.24, tb[1] + td[1] * 0.24);
+    const t1 = pic.bone({}), t2 = pic.bone({});
+    paint({ points: tube([[...tK, 0.085 * hs], [...tM, 0.068 * hs], [...tT, 0.05 * hs]], { step: 2 }).poly, ...skin(c), receive: recv, strokes: false, line: { width: 0.7 },
+      skin: limbSkin([tK, tM, tT], [palm, t1, t2], 0.03 * hs, 0.04 * hs) });
+    hk.thumb = { K: tK, M: tM, prox: t1, dist: t2 };
+    if (wear) wear();
+    hands[side] = hk;
   };
   // a bare foot: heel at the ankle, toes forward on the ground
   const foot = (ank, c, bone) => {
@@ -155,7 +178,7 @@ export function human(pic, x, y, h, o = {}) {
     const L = J['arm' + side], sk = armSkin[side];
     paint({ points: limbOutline(L, ARM, f, { u, g }).poly, ...skin(c), receive: recv, skin: sk });
     if (top.sleeve) paint({ points: limbOutline(L, ARM, f, { u, g, cut: top.sleeve, loose: top.loose ?? 0.08 }).poly, ...cloth(sc, ssh), receive: recv, skin: sk });
-    fist(L[2], [L[2][0] - L[1][0], L[2][1] - L[1][1]], c, B['h' + side]);
+    hand(side, c, recv);
   };
   // a leg: one skinned tube from the hip joint to the ankle, the foot, the trouser leg over it
   const leg = (side, c, tc, tsh) => {
@@ -204,7 +227,7 @@ export function human(pic, x, y, h, o = {}) {
   const H = headFrame(J);
   const nt = H([[0.06, 0.8]])[0];
   paint({ points: tube([[...J.neckBase, r(0.25 * g)], [...nt, r(0.24 * Math.min(1, g))]], { step: 3, capStart: false }).poly, ...skin(toHex(mix(P.skin, P.skinShade, 0.4))), strokes: false, bone: B.neck });
-  headProfile(pic, paint, H, hb, P, skin, { ps, fear, notan: o.notan, u });
+  headProfile(pic, paint, H, hb, { jaw: B.jaw, corner: B.corner, lid: B.lid, brow: B.brow, iris: B.iris }, P, skin, { ps, notan: o.notan, u });
   // the veil (kerudung): frames the face, falls over the shoulders onto the chest (head -> chest skin)
   if (ps.veil) {
     const chinY = H([[0.3, 1.05]])[0][1], vb = -f, vf = f;
@@ -220,80 +243,104 @@ export function human(pic, x, y, h, o = {}) {
   }
   // 7. the near arm
   arm('N', P.skin, P.shirt, P.shirtShade, 0.8);
-  const wN = J.armN[2], hand = [wN[0] + f * r(0.12), wN[1] + r(0.05)];
+  const grip = hands.N.Q(0.42, -0.04);
   // rest points for acting: the lips, the far knuckles (hand-to-mouth), the sternum
-  const [, eF, wF] = J.armF, dF = [wF[0] - eF[0], wF[1] - eF[1]], lF = Math.hypot(dF[0], dF[1]);
-  const mouth = H([[0.47, 0.85]])[0], knuckF = [wF[0] + (dF[0] / lF) * r(0.28), wF[1] + (dF[1] / lF) * r(0.28)];
+  const mouth = H([[0.47, 0.85]])[0], knuckF = hands.F.Q(0.62, 0);   // the far fingers' middle: they, not the palm, cover the mouth
   const sternum = torso.pointAt(0.72, f > 0 ? 1.15 : -1.15).slice(0, 2);
-  return { J, B, hb, hand, mouth, knuckF, sternum, neck: J.headBase, pose, h, persona: ps, S, skirt };
+  return { J, B, hb, hand: grip, hands, H, mouth, knuckF, sternum, neck: J.headBase, pose, h, persona: ps, S, skirt };
 }
 // the man of the horror film: the villager persona
 export const man = (pic, x, y, h, o = {}) => human(pic, x, y, h, { persona: 'villager', ...o });
 
-// head coordinates (x forward from the skull's middle, y down from the crown, in heads) -> world
+// head coordinates (x forward from the skull's middle, y down from the crown, in heads) -> world;
+// H.inv: world -> head coordinates (to skin face parts by where they sit on the head)
 function headFrame(J) {
   const u = J.u, f = J.face, c = Math.cos(J.headTilt), s = Math.sin(J.headTilt);
-  return (pts) => pts.map(([a, b]) => { const X = (a - 0.02) * f * u, Y = (b - 0.86) * u; return [J.headBase[0] + X * c - Y * s, J.headBase[1] + X * s + Y * c]; });
+  const H = (pts) => pts.map(([a, b]) => { const X = (a - 0.02) * f * u, Y = (b - 0.86) * u; return [J.headBase[0] + X * c - Y * s, J.headBase[1] + X * s + Y * c]; });
+  H.inv = (x, y) => { const dx = x - J.headBase[0], dy = y - J.headBase[1], X = dx * c + dy * s, Y = -dx * s + dy * c; return [X / (f * u) + 0.02, Y / u + 0.86]; };
+  return H;
 }
+
+// Expressions: the face's controls, all 0 at rest (the face is built calm, mouth closed).
+//   jaw: open (rad), smile: mouth corners up (+) or pulled down and back (-), brow: raise (+1) or
+//   knit (-1), tilt: inner end of the brow up (worry, fear) or down (anger), lid: upper lid from wide
+//   (-1, white above the iris) to shut (1), gaze: [x, y] of the iris (-1..1)
+export const EXPR = {
+  calm: {}, wary: { brow: -0.2, tilt: 0.15, lid: -0.35, gaze: [0.6, 0] },
+  fear: { jaw: 0.12, smile: -0.5, brow: 0.8, tilt: 0.45, lid: -1 },
+  terror: { jaw: 0.3, smile: -0.8, brow: 1, tilt: 0.5, lid: -1 },
+  held: { jaw: 0, smile: -0.9, brow: 0.6, tilt: 0.5, lid: -0.8 },   // breath held: lips pressed, eyes wide
+  sad: { smile: -0.6, brow: 0.2, tilt: 0.6, lid: 0.35, gaze: [0, 0.8] },
+  smile: { jaw: 0.03, smile: 1, brow: 0.2, lid: 0.25 },
+  angry: { jaw: 0.04, smile: -0.4, brow: -1, tilt: -0.5, lid: 0.15 },
+  shut: { smile: -0.5, brow: -0.6, tilt: 0.2, lid: 1 },            // eyes squeezed shut (a flinch)
+};
+export const exprOf = (e) => ({ jaw: 0, smile: 0, brow: 0, tilt: 0, lid: 0, gaze: [0, 0], ...(typeof e === 'string' ? EXPR[e] : e) });
 
 // The head in profile, built like a drawing: Loomis thirds (crown 0, hairline .14, brow .42, nose
 // base .71, chin ~1.05), lit from below by a lamp (the undersides are the lit planes). The persona
-// changes the nose, the gaunt planes (soft), age lines, hair, cap and beard; expr the eye and mouth.
-function headProfile(pic, paint, H, hb, P, skin, { ps, fear, notan, u }) {
+// changes the nose, the gaunt planes (soft), age lines, hair, cap and beard. The face is rigged:
+// jaw (lower face, chin, lower lip), corner (the mouth's corners), lid, brow and iris bones, so an
+// expression is a pose of bones (poseHuman's o.face), never a different drawing.
+function headProfile(pic, paint, H, hb, F, P, skin, { ps, notan, u }) {
   const nose = ps.nose ?? 1, nz = (pts) => pts.map(([a, b]) => (a > 0.4 && b > 0.56 && b < 0.74 ? [0.4 + (a - 0.4) * nose, b] : [a, b]));
-  const thin = (pts, w, color, recv = 0.5, soft = 0.8) => pic.shape({ points: SH.ribbon(H(pts), (t) => w * u * Math.sin(Math.PI * t) + 0.5, { cap: { start: 'point', end: 'point' } }),
-    bone: hb, color, shade: null, round: 0, texture: { amount: 0.2 }, strokes: false, edge: { rough: 0.4, inner: 2, soft }, receive: recv });
-  const plane = (pts, color, soft, recv = 0.5) => pic.shape({ points: H(pts), bone: hb, color, shade: null, round: 0, texture: { amount: 0.25 }, strokes: false,
+  // where a point of the head goes: the lower face below the line hinge -> lips rides the jaw
+  const jawW = (a, b) => sstep(-0.12, -0.04, a) * sstep(-0.012, 0.012, b - (0.64 + (a + 0.04) * 0.33));
+  const cornerW = (a) => sstep(0.44, 0.37, a) * 0.85;
+  const headJaw = (x, y) => { const [a, b] = H.inv(x, y); return [hb, F.jaw, jawW(a, b)]; };
+  const mouthSkin = (x, y) => { const [a, b] = H.inv(x, y); return [b > 0.812 ? F.jaw : hb, F.corner, cornerW(a)]; };
+  const ribbon = (pts, w) => SH.ribbon(H(pts), (t) => w * u * Math.sin(Math.PI * t) + 0.5, { cap: { start: 'point', end: 'point' } });
+  const thin = (pts, w, color, recv = 0.5, soft = 0.8, rig = { bone: hb }) => pic.shape({ points: ribbon(pts, w), ...rig, color, shade: null, round: 0, texture: { amount: 0.2 }, strokes: false,
+    edge: { rough: 0.4, inner: 2, soft }, receive: recv });
+  const plane = (pts, color, soft, recv = 0.5, rig = { bone: hb }) => pic.shape({ points: H(pts), ...rig, color, shade: null, round: 0, texture: { amount: 0.25 }, strokes: false,
     edge: { soft, rough: 0.5, inner: 4 }, receive: recv });
-  const head = { ...skin(), bone: hb, strokes: { flow: 'axis', contrast: 0.15, accent: 0.02, size: 3.5 }, texture: { amount: 0.2, angle: 1.4 }, round: 1 };
-  // the jaw: dropped open in fear, closed when calm
-  const jaw = fear ? [[0.44, 0.715], [0.455, 0.78], [0.43, 0.81], [0.4, 0.83], [0.42, 0.9], [0.42, 0.93], [0.38, 0.97], [0.41, 1.02], [0.36, 1.07], [0.2, 1.06]]
-    : [[0.44, 0.715], [0.455, 0.77], [0.44, 0.8], [0.445, 0.84], [0.43, 0.88], [0.41, 0.93], [0.37, 0.98], [0.3, 1.0], [0.18, 0.99]];
-  paint({ ...head, points: H(nz([[0.0, 0.0], [0.26, 0.06], [0.37, 0.2], [0.42, 0.37], [0.39, 0.45], [0.46, 0.55], [0.555, 0.665], [0.5, 0.7], ...jaw,
+  const head = { ...skin(), strokes: { flow: 'axis', contrast: 0.15, accent: 0.02, size: 3.5 }, texture: { amount: 0.2, angle: 1.4 }, round: 1 };
+  paint({ ...head, skin: headJaw, points: H(nz([[0.0, 0.0], [0.26, 0.06], [0.37, 0.2], [0.42, 0.37], [0.39, 0.45], [0.46, 0.55], [0.555, 0.665], [0.5, 0.7],
+    [0.44, 0.715], [0.455, 0.77], [0.44, 0.8], [0.445, 0.84], [0.43, 0.88], [0.41, 0.93], [0.37, 0.98], [0.3, 1.0], [0.18, 0.99],
     [0.06, 0.96], [-0.04, 0.88], [-0.2, 0.86], [-0.34, 0.78], [-0.5, 0.52], [-0.44, 0.2], [-0.22, 0.03]])) });
   if (!notan) {
-    const sk = (k) => toHex(mix(P.skin, P.skinShade, k)), lit = (k) => toHex(mix(P.skin, P.skinLit, k)), soft = ps.soft ? 0.55 : 1, age = ps.age ?? 0;
-    // dark planes: forehead top, temple, socket, the hollow cheek (gaunt faces only)
-    plane([[0.0, 0.02], [0.26, 0.07], [0.36, 0.2], [0.3, 0.28], [0.1, 0.26], [-0.1, 0.2]], sk(0.55 * soft), 9, 0.3);
-    plane([[0.1, 0.36], [0.24, 0.38], [0.26, 0.5], [0.16, 0.56], [0.06, 0.5]], sk(0.45 * soft), 7, 0.35);
-    plane([[0.24, 0.42], [0.36, 0.43], [0.4, 0.47], [0.38, 0.53], [0.28, 0.54], [0.22, 0.49]], sk(0.75 * soft), 3, 0.25);
-    if (!ps.soft) { plane([[0.08, 0.65], [0.3, 0.645], [0.36, 0.72], [0.33, 0.85], [0.18, 0.88], [0.06, 0.78]], sk(0.72), 6, 0.25); thin([[0.26, 0.53], [0.32, 0.55], [0.38, 0.535]], 0.02, sk(0.65), 0.3, 2); }
-    // lit planes: under the brow, the cheekbone's underside, under the nose, lips, chin and jaw
-    plane([[0.3, 0.405], [0.41, 0.4], [0.4, 0.44], [0.32, 0.44]], lit(0.5), 2, 0.7);
-    plane([[0.1, 0.595], [0.34, 0.595], [0.41, 0.635], [0.18, 0.648]], lit(0.5), 5, 0.6);
-    plane(nz([[0.44, 0.685], [0.54, 0.672], [0.5, 0.7], [0.44, 0.71]]), lit(0.75), 1.5, 0.9);
-    plane(fear ? [[0.38, 0.9], [0.42, 0.9], [0.42, 0.935], [0.38, 0.94]] : [[0.36, 0.86], [0.42, 0.86], [0.42, 0.9], [0.36, 0.9]], lit(0.55), 1.5, 0.9);
-    plane(fear ? [[0.16, 1.03], [0.34, 1.04], [0.4, 1.02], [0.36, 1.07], [0.2, 1.065]] : [[0.16, 0.96], [0.32, 0.97], [0.38, 0.95], [0.3, 1.0], [0.18, 0.99]], lit(0.8), 2, 1);
-    // the eye: in fear wide open, the white showing above the iris; calm, the lid half over it
-    plane([[0.29, 0.468], [0.35, 0.462], [0.385, 0.48], [0.39, 0.5], [0.37, 0.518], [0.3, 0.512]], '#a89e8a', 0.8, 0.4);
-    plane([[0.358, 0.49], [0.382, 0.492], [0.385, 0.508], [0.36, 0.512]], '#140e0c', 0.5, 0);
-    if (!fear) plane([[0.28, 0.462], [0.35, 0.455], [0.395, 0.478], [0.39, 0.49], [0.34, 0.482], [0.29, 0.484]], sk(0.35), 0.6, 0.4);
-    thin(fear ? [[0.28, 0.466], [0.34, 0.456], [0.39, 0.478]] : [[0.28, 0.478], [0.34, 0.474], [0.395, 0.49]], 0.011, '#1a1110', 0.2);
-    thin([[0.3, 0.513], [0.36, 0.52], [0.38, 0.51]], 0.008, lit(0.3), 0.6);
-    thin(fear ? [[0.2, 0.39], [0.3, 0.355], [0.41, 0.375]] : [[0.2, 0.4], [0.3, 0.385], [0.41, 0.405]], 0.022, ps.hair === 'bald' ? P.hair : P.hair ?? '#141110', 0.4);
-    if (fear && !ps.soft) thin([[0.1, 0.33], [0.24, 0.3], [0.34, 0.31]], 0.008, sk(0.6), 0.3);
-    if (age) {                                                    // age: forehead lines, a deep fold, a sunken cheek
-      thin([[0.06, 0.24], [0.2, 0.21], [0.32, 0.24]], 0.008, sk(0.6), 0.3); thin([[0.08, 0.3], [0.22, 0.27], [0.33, 0.3]], 0.007, sk(0.6), 0.3);
-      thin([[0.3, 0.56], [0.27, 0.62], [0.3, 0.66]], 0.01, sk(0.6), 0.3);
-    }
-    // nose wing, nostril, the fold from nose to mouth, the mouth and its lips
-    thin(nz([[0.44, 0.64], [0.425, 0.675], [0.45, 0.705]]), 0.014, sk(0.7), 0.3);
-    plane(nz([[0.455, 0.695], [0.48, 0.693], [0.47, 0.705]]), '#1d1210', 0.6, 0);
-    thin([[0.43, 0.7], [0.37, 0.76], [0.35, 0.84], [0.36, 0.9]], 0.018 * (ps.soft ? 0.5 : 1) + 0.01 * age, sk(0.7), 0.3, 2);
-    if (fear) {
-      plane([[0.44, 0.805], [0.4, 0.815], [0.355, 0.85], [0.37, 0.885], [0.42, 0.895], [0.43, 0.88]], '#180c0b', 1, 0);
-      thin([[0.36, 0.83], [0.41, 0.8], [0.455, 0.785]], 0.014, toHex(mix(P.skin, '#6a2c26', 0.45)), 0.5);
-      thin([[0.37, 0.895], [0.41, 0.9], [0.43, 0.893]], 0.013, toHex(mix(P.skinLit, '#7a3a30', 0.35)), 0.8);
-    } else {
-      thin([[0.38, 0.8], [0.42, 0.795], [0.45, 0.785]], 0.016, toHex(mix(P.skin, '#6a2c26', 0.45)), 0.5);
-      thin([[0.37, 0.81], [0.41, 0.812], [0.445, 0.805]], 0.006, '#2a1614', 0.2);
-      thin([[0.38, 0.825], [0.41, 0.835], [0.435, 0.825]], 0.014, toHex(mix(P.skinLit, '#7a3a30', 0.35)), 0.8);
-    }
-    if (!ps.veil) {                                               // the ear (under a veil it is covered)
-      const ear = [[-0.06, 0.46], [0.0, 0.43], [0.04, 0.48], [0.03, 0.58], [0.0, 0.66], [-0.04, 0.71], [-0.09, 0.66], [-0.1, 0.55]];
-      paint({ points: H(ear), ...skin(sk(0.15)), bone: hb, strokes: false, round: 0.7, line: { width: 0.9 } });
-      plane([[-0.04, 0.49], [0.01, 0.5], [0.0, 0.6], [-0.04, 0.64], [-0.06, 0.56]], sk(0.7), 1.5, 0.3);
-    }
+  const sk = (k) => toHex(mix(P.skin, P.skinShade, k)), lit = (k) => toHex(mix(P.skin, P.skinLit, k)), soft = ps.soft ? 0.55 : 1, age = ps.age ?? 0;
+  const J = { skin: headJaw };
+  // dark planes: forehead top, temple, socket, the hollow cheek (gaunt faces only)
+  plane([[0.0, 0.02], [0.26, 0.07], [0.36, 0.2], [0.3, 0.28], [0.1, 0.26], [-0.1, 0.2]], sk(0.55 * soft), 9, 0.3);
+  plane([[0.1, 0.36], [0.24, 0.38], [0.26, 0.5], [0.16, 0.56], [0.06, 0.5]], sk(0.45 * soft), 7, 0.35);
+  plane([[0.24, 0.42], [0.36, 0.43], [0.4, 0.47], [0.38, 0.53], [0.28, 0.54], [0.22, 0.49]], sk(0.75 * soft), 3, 0.25);
+  if (!ps.soft) { plane([[0.08, 0.65], [0.3, 0.645], [0.36, 0.72], [0.33, 0.85], [0.18, 0.88], [0.06, 0.78]], sk(0.72), 6, 0.25, J); thin([[0.26, 0.53], [0.32, 0.55], [0.38, 0.535]], 0.02, sk(0.65), 0.3, 2); }
+  // lit planes: under the brow, the cheekbone's underside, under the nose, the chin and jaw (on the jaw)
+  plane([[0.3, 0.405], [0.41, 0.4], [0.4, 0.44], [0.32, 0.44]], lit(0.5), 2, 0.7);
+  plane([[0.1, 0.595], [0.34, 0.595], [0.41, 0.635], [0.18, 0.648]], lit(0.5), 5, 0.6);
+  plane(nz([[0.44, 0.685], [0.54, 0.672], [0.5, 0.7], [0.44, 0.71]]), lit(0.75), 1.5, 0.9);
+  plane([[0.36, 0.86], [0.42, 0.86], [0.42, 0.9], [0.36, 0.9]], lit(0.55), 1.5, 0.9, { bone: F.jaw });
+  plane([[0.16, 0.96], [0.32, 0.97], [0.38, 0.95], [0.3, 1.0], [0.18, 0.99]], lit(0.8), 2, 1, { bone: F.jaw });
+  if (age) {                                                    // age: forehead lines, a fold under the eye
+    thin([[0.06, 0.24], [0.2, 0.21], [0.32, 0.24]], 0.008, sk(0.6), 0.3); thin([[0.08, 0.3], [0.22, 0.27], [0.33, 0.3]], 0.007, sk(0.6), 0.3);
+    thin([[0.3, 0.56], [0.27, 0.62], [0.3, 0.66]], 0.01, sk(0.6), 0.3);
+  }
+  // the eye: the white, the iris (gazes), the upper lid that comes down over it (lid bone) with
+  // its lash line, the lower lid catching the light
+  plane([[0.29, 0.462], [0.35, 0.455], [0.385, 0.474], [0.392, 0.5], [0.37, 0.518], [0.3, 0.512]], '#a89e8a', 0.8, 0.4);
+  plane([[0.352, 0.482], [0.38, 0.484], [0.386, 0.506], [0.356, 0.51]], '#140e0c', 0.5, 0, { bone: F.iris });
+  const lidSkin = (x, y) => { const [, b] = H.inv(x, y); return [hb, F.lid, sstep(0.452, 0.462, b)]; };
+  plane([[0.27, 0.43], [0.4, 0.43], [0.402, 0.466], [0.392, 0.48], [0.34, 0.474], [0.28, 0.478]], sk(0.38), 0.7, 0.4, { skin: lidSkin });
+  thin([[0.28, 0.478], [0.34, 0.472], [0.396, 0.484]], 0.012, '#1a1110', 0.2, 0.8, { bone: F.lid });
+  thin([[0.3, 0.513], [0.36, 0.52], [0.38, 0.51]], 0.008, lit(0.3), 0.6);
+  // the brow (brow bone: raised, knitted, its inner end tilted) and the furrow above it
+  thin([[0.2, 0.395], [0.3, 0.375], [0.41, 0.39]], 0.022, P.hair ?? '#141110', 0.4, 0.8, { bone: F.brow });
+  if (!ps.soft) thin([[0.1, 0.33], [0.24, 0.3], [0.34, 0.31]], 0.008, sk(0.6), 0.3, 0.8, { bone: F.brow });
+  // nose wing, nostril, the fold from nose to mouth
+  thin(nz([[0.44, 0.64], [0.425, 0.675], [0.45, 0.705]]), 0.014, sk(0.7), 0.3);
+  plane(nz([[0.455, 0.695], [0.48, 0.693], [0.47, 0.705]]), '#1d1210', 0.6, 0);
+  thin([[0.43, 0.7], [0.37, 0.76], [0.35, 0.84], [0.36, 0.9]], 0.018 * (ps.soft ? 0.5 : 1) + 0.01 * age, sk(0.7), 0.3, 2, { skin: headJaw });
+  // the mouth: a dark gap whose top rides the head and bottom the jaw (it opens with the jaw), the
+  // upper lip on the head, the lower on the jaw; the corners on the corner bone (smile, grimace)
+  plane([[0.36, 0.806], [0.41, 0.801], [0.447, 0.796], [0.448, 0.818], [0.41, 0.824], [0.36, 0.822]], '#180c0b', 0.8, 0, { skin: mouthSkin });
+  thin([[0.36, 0.8], [0.42, 0.795], [0.452, 0.787]], 0.016, toHex(mix(P.skin, '#6a2c26', 0.45)), 0.5, 0.8, { skin: mouthSkin });
+  thin([[0.37, 0.828], [0.41, 0.836], [0.44, 0.826]], 0.014, toHex(mix(P.skinLit, '#7a3a30', 0.35)), 0.8, 0.8, { skin: mouthSkin });
+  if (!ps.veil) {                                               // the ear (under a veil it is covered)
+    const ear = [[-0.06, 0.46], [0.0, 0.43], [0.04, 0.48], [0.03, 0.58], [0.0, 0.66], [-0.04, 0.71], [-0.09, 0.66], [-0.1, 0.55]];
+    paint({ points: H(ear), ...skin(sk(0.15)), bone: hb, strokes: false, round: 0.7, line: { width: 0.9 } });
+    plane([[-0.04, 0.49], [0.01, 0.5], [0.0, 0.6], [-0.04, 0.64], [-0.06, 0.56]], sk(0.7), 1.5, 0.3);
+  }
   }
   const hairPaint = { bone: hb, color: P.hair, shade: { mode: 'cut', at: 0.2 }, round: 0.8, texture: { amount: 1, angle: 1.2 }, strokes: { flow: 'axis', contrast: 0.8 }, edge: { rough: 1.8 }, receive: 0.6, noLine: true };
   const HAIR = {
@@ -307,7 +354,7 @@ function headProfile(pic, paint, H, hb, P, skin, { ps, fear, notan, u }) {
   if (!notan && (ps.hair ?? 'lank') === 'lank')
     for (const [pts, w] of [[[[0.12, 0.08], [0.26, 0.18], [0.3, 0.32]], 0.03], [[[0.02, 0.08], [0.16, 0.2], [0.2, 0.36]], 0.025], [[[0.2, 0.06], [0.32, 0.16], [0.36, 0.26]], 0.022]]) thin(pts, w, P.hair, 0.5, 0.6);
   if (ps.beard) {                                                 // a sparse grey goatee and moustache
-    paint({ ...hairPaint, shade: { mode: 'soft', at: 0.2 }, points: H([[0.24, 0.98], [0.36, 0.97], [0.43, 0.93], [0.45, 1.02], [0.4, 1.16], [0.32, 1.2], [0.26, 1.1]]) });
+    paint({ ...hairPaint, bone: F.jaw, shade: { mode: 'soft', at: 0.2 }, points: H([[0.24, 0.98], [0.36, 0.97], [0.43, 0.93], [0.45, 1.02], [0.4, 1.16], [0.32, 1.2], [0.26, 1.1]]) });
     if (!notan) thin([[0.37, 0.77], [0.42, 0.765], [0.47, 0.775]], 0.02, P.hair, 0.6, 0.6);
   }
   if (ps.cap === 'peci')                                          // a black velvet cap, a lit rim on its top
@@ -317,7 +364,8 @@ function headProfile(pic, paint, H, hb, P, skin, { ps, fear, notan, u }) {
 
 // Place the bones for a pose (absolute angles, as POSES; the persona's posture is added) plus o.hip
 // = [dx, dy] in head units (dy > 0 crouches: the knees bend, the feet stay planted by two-bone IK),
-// o.wrist/o.wristF (hand turn), o.breath (kit/breath.js), o.shrug, o.headTurn. A skirt is fitted
+// o.wrist/o.wristF (hand turn), o.breath (kit/breath.js), o.shrug, o.headTurn, o.face (an EXPR name
+// or controls), o.handN/o.handF ({ curl, spread, thumb }). A skirt is fitted
 // over the knees. Returns where things went: the near grip, maps of the hands, head, chest; the hip.
 export function poseHuman(man, pose0, o = {}) {
   const { J, B } = man, u = J.u, f = J.face, R = man.pose, S = man.S ?? HUMAN, pose = posture(pose0, man.persona ?? {});
@@ -342,6 +390,16 @@ export function poseHuman(man, pose0, o = {}) {
   const nkM = place(B.neck, J.neckBase, [nb[0], nb[1] - hl * 0.5], dA(pose.neck, R.neck));
   const hbP = nkM(J.headBase);
   const hdM = place(B.head, J.headBase, [hbP[0], hbP[1] - hl * 0.5], dA(pose.head, R.head) + (o.headTurn ?? 0));
+  // the face: an expression is a pose of the face's bones (EXPR), in head coordinates
+  if (man.H) {
+    const e = exprOf(o.face ?? 'calm'), H = man.H, hr = B.head.rot, at = (a, b) => H([[a, b]])[0];
+    const hinge = at(-0.02, 0.66), jM = place(B.jaw, hinge, hdM(hinge), hr + f * e.jaw);
+    const c1 = at(0.37 - 0.014 * Math.abs(e.smile), 0.815 - (e.smile > 0 ? 0.034 : 0.022) * e.smile), hc = hdM(c1), jc = jM(c1);
+    place(B.corner, at(0.37, 0.815), [(hc[0] + jc[0]) / 2, (hc[1] + jc[1]) / 2], hr);
+    place(B.lid, at(0.34, 0.47), hdM(at(0.34, 0.47 + (e.lid < 0 ? 0.016 : 0.046) * e.lid)), hr);
+    place(B.brow, at(0.3, 0.385), hdM(at(0.3, 0.385 - 0.045 * e.brow)), hr - f * 0.35 * e.tilt);
+    place(B.iris, at(0.37, 0.495), hdM(at(0.37 + 0.01 * e.gaze[0], 0.495 + 0.008 * e.gaze[1])), hr);
+  }
   const arm = (k, ua, fa, hd, a, wrist = 0) => {
     const [s0, e0, w0] = J[k], sh = chM(s0);
     const uaM = place(ua, s0, [sh[0], sh[1] - lift], -dA(a[0], R[k][0]));
@@ -350,6 +408,17 @@ export function poseHuman(man, pose0, o = {}) {
   };
   const hN = arm('armN', B.uaN, B.faN, B.hN, pose.armN, o.wrist ?? 0);
   const hF = arm('armF', B.uaF, B.faF, B.hF, pose.armF, o.wristF ?? 0);
+  // the hands: curl 0 open .. 1 a fist, spread (fingers fanned), thumb 0 out .. 1 across the palm
+  const poseHand = (hk, hm, hp = {}) => {
+    const hr = hk.palm.rot, c = hp.curl ?? 0.35, sp = hp.spread ?? 0, th = hp.thumb ?? 0.3;
+    for (const F of hk.fingers) {
+      const a1 = hr + f * (c * 1.35 * F.cf + sp * F.spread), pm = place(F.prox, F.K, hm(F.K), a1);
+      place(F.dist, F.M, pm(F.M), a1 + f * c * 1.6 * F.cf);
+    }
+    const T = hk.thumb, b1 = hr + f * th * 0.9, tm = place(T.prox, T.K, hm(T.K), b1);
+    place(T.dist, T.M, tm(T.M), b1 + f * th * 0.7);
+  };
+  if (man.hands) { poseHand(man.hands.N, hN, o.handN); poseHand(man.hands.F, hF, o.handF); }
   // legs: two-bone IK from the moved hip joints to the planted ankles
   const ang = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
   const rots = [], knees = [];
@@ -382,7 +451,7 @@ export const poseMan = poseHuman;
 // lips, `gap` head units in front of them) in a given pose. Grid search, then refine; the elbow
 // stays below the shoulder (a protective arm, not a wave). Returns [upper, fore] for pose.armF.
 export function reachMouth(man, pose, o = {}) {
-  const u = man.J.u, f = man.J.face, gap = (o.gap ?? 0.12) * u;
+  const u = man.J.u, f = man.J.face, gap = (o.gap ?? 0.03) * u;
   const err = (a) => {
     const r = poseHuman(man, { ...pose, armF: a }, o), m = o.to === 'sternum' ? r.chest(man.sternum) : r.head(man.mouth), k = r.handF(man.knuckF);
     return Math.hypot(k[0] - (m[0] + f * gap), k[1] - m[1]) + (a[0] > 1.5 ? (a[0] - 1.5) * u : 0);

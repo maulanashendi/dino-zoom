@@ -164,7 +164,7 @@ const unflat = (v) => ({ spine: v.slice(0, 3), neck: v[3], head: v[4], armN: v.s
 function acting(mn, pg, L) {
   // the far hand goes to the mouth: solved, not eyeballed (knuckles at the lips in each pose)
   for (const [k, hip] of [['take', [-0.26, -0.02]], ['recoil', [-0.2, 0.08]], ['cower', [-0.12, 0.42]], ['flinch', [-0.16, 0.36]]]) {
-    MP[k].armF = K.reachMouth(mn, { ...MP[k], legN: MP.wary.legN, legF: MP.wary.legF }, { hip });
+    MP[k].armF = K.reachMouth(mn, { ...MP[k], legN: MP.wary.legN, legF: MP.wary.legF }, { hip, gap: 0.03 });
   }
   // the breakdowns: body most of the way, the far hand pulled in to the sternum on its way up
   for (const [k, a, b, hip] of [['takeB', 'dip', 'take', [-0.1, 0.12]], ['recoilB', 'crouch', 'recoil', [-0.06, 0.22]]]) {
@@ -223,7 +223,27 @@ function acting(mn, pg, L) {
     return { p: unflat(v), b: br(t), fr };
   };
   const shrug = keys([[0, 0], [8.8, 0], [9.25, 0.18], [12, 0.18]]);   // cowering: shoulders up to the ears
-  const at = (t) => { const m = manPose(t); return K.poseHuman(mn, m.p, { hip: m.p.hip, breath: m.b, shrug: shrug(t) }); };
+  // the face acts too (K.EXPR as keys): watchful with blinks, a gasp, the held breath (lips pressed),
+  // a scream choked at the second gasp, eyes squeezed shut in the flinch, then wide and staring
+  const E = (n, g) => ({ ...K.exprOf(n), ...(g ? { gaze: g } : {}) });
+  const fk = [[0, E('wary', [0.6, 0])], [1.2, E('wary', [0.4, -0.8])], [1.8, E('wary', [0.6, 0.7])], [2.5, E('wary', [0.5, -0.6])], [4.16, E('wary', [0.8, -0.2])],
+    [4.3, E('fear')], [4.42, { ...E('terror'), jaw: 0.2 }, 'out'], [4.6, E('held'), 'io'], [6.3, E('held')], [6.45, E('fear'), 'io'], [7.26, E('fear')],
+    [7.36, { ...E('terror'), jaw: 0.18 }, 'out'], [7.6, E('terror'), 'io'], [8.1, E('terror')], [8.9, { ...E('fear'), jaw: 0.08 }, 'io'],
+    [10.08, E('fear')], [10.14, E('shut'), 'out'], [10.4, E('shut')], [10.6, { ...E('fear'), lid: -1, gaze: [0.9, 0] }, 'io']];
+  for (const t0 of [0.95, 2.25, 3.55]) {                       // blinks while still calm
+    const i = fk.findIndex(([t]) => t > t0), base = fk[i - 1][1];
+    fk.splice(i, 0, [t0 - 0.06, base], [t0 + 0.02, { ...base, lid: 1 }, 'in'], [t0 + 0.13, base, 'out']);
+  }
+  const faceK = keys(fk);
+  // hands: the near one grips the lantern; the far one hangs loose, clutches on its way up, covers the mouth
+  const H3 = (curl, spread = 0, thumb = 0.3) => ({ curl, spread, thumb });
+  const handFK = keys([[0, H3(0.4)], [4.34, H3(0.45)], [4.6, H3(0.75, 0, 0.7)], [5.0, H3(0.15, 0.3, 0.2), 'cr'], [6.2, H3(0.15, 0.3, 0.2)], [6.5, H3(0.55), 'io'],
+    [7.46, H3(0.6)], [7.7, H3(0.8, 0, 0.7)], [8.08, H3(0.15, 0.3, 0.2), 'cr'], [10.08, H3(0.15, 0.3, 0.2)], [10.16, H3(0.05, 0.6, 0), 'out'], [10.7, H3(0.15, 0.35, 0.2), 'io']]);
+  const at = (t) => {
+    const m = manPose(t), fc = faceK(t);
+    const face = { ...fc, jaw: fc.jaw + m.fr * 0.012 * (1 + tremor(t, 9, 5)) * (fc.lid < 0.5 ? 1 : 0) };   // the jaw trembles in fear
+    return K.poseHuman(mn, m.p, { hip: m.p.hip, breath: m.b, shrug: shrug(t), face, handN: { curl: 0.85 + 0.05 * m.fr, thumb: 0.8 }, handF: handFK(t) });
+  };
   const grip0 = mn.hand;
   const swing = pendulum((t) => at(t).grip, { L: L.glass[1] - grip0[1], damp: 3.2, dampAt: (t) => (t > 10.1 && t < 10.7 ? 2 : (t > 4.4 && t < 6.3) || (t > 7.5 && t < 9.2) ? 1.6 : 1), limit: 0.42, t1: T1 });
   return (t) => {
