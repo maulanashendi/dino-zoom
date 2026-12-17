@@ -114,7 +114,7 @@ function row3() {
 
 // ------------------------------------------------------------------ row 4 (night)
 export function night() {
-  const pic = new Picture({ seed: 404, bg: '#163a4d', haze: '#3b6f80', hazeAmt: 0.75, key: [-0.2, -1], bloom: 1.25, bloomTint: '#ffcf8a', lightWarm: 0.22, scatter: 0.4, airGlow: 0.05, vignette: 0.32 });
+  const pic = new Picture({ seed: 404, bg: '#163a4d', haze: '#3b6f80', hazeAmt: 0.75, key: [-0.2, -1], bloom: 1.25, bloomTint: '#ffcf8a', lightWarm: 0.22, scatter: 0.4, airGlow: 0.05, vignette: 0.32, boil: q.get('boil') === '0' ? 0 : 1 });
   const r = rng(404, 2);
   const W = 1888, H = 700;
   // sky wash
@@ -151,9 +151,9 @@ export function night() {
     }
   }
   // the head-like blob (skin shade + cheek blush test)
-  pic.shape({ points: SH.blob(1185, 455, 72, 78, { seed: 6, n: 9, irregular: 0.05 }), color: '#c98f78', cast: true,
+  pic.shape({ points: SH.blob(1185, 455, 72, 78, { seed: 6, n: 9, irregular: 0.05 }), color: '#b27a68', cast: true, receive: 0.6,
     family: { shadeCool: 0.1 }, shade: { mode: 'soft', at: 0.1, soft: 0.6 }, round: 1.0,
-    spot: { x: 1162, y: 478, r: 24, amount: 0.7, color: '#e0685c' }, texture: { amount: 0.35 }, strokes: { flow: 'contour', contrast: 0.35, accent: 0.05, density: 1.3 }, edge: { rough: 0.9, pool: 0.6 } });
+    spot: { x: 1160, y: 482, r: 32, amount: 0.55, color: '#d8505a' }, texture: { amount: 0.35 }, strokes: { flow: 'contour', contrast: 0.2, accent: 0.05, density: 1.3 }, edge: { rough: 0.45, pool: 0.5 } });
   // lantern standing on the ground
   const lx = 990, ly = 600;
   pic.shape({ points: SH.arcBand(lx, ly - 196, 46, 7, Math.PI * 1.05, Math.PI * 1.95, 10), color: '#3d3f38', receive: 0.3, shade: null, texture: { amount: 0.5 }, edge: { rough: 0.6, inner: 2 } });

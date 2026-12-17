@@ -42,7 +42,10 @@ void main() {
   vec2 wp = mix(L0 * aLocal + T0, L1 * aLocal + T1, w);
   // a stroke is ONE loaded brush: its shading is evaluated once, at its center
   bool isStroke = aSt.z > 0.5;
-  vec2 shp = isStroke ? aCt.xy : aLocal;
+  // ...unless the shape asks for low stroke contrast (skin): then shading moves toward the
+  // fragment, so the strokes blend into a smooth painted gradient instead of a patchwork
+  float sc = texelFetch(uShapes, ivec2(10, sid), 0).w;
+  vec2 shp = isStroke ? mix(aLocal, aCt.xy, clamp(sc * 1.6, 0.0, 1.0)) : aLocal;
   vUV = aSt.xy; vStroke = vec4(aSt.z, aSt.w, aCt.z, aCt.w); vCenter = aCt.xy;
   float ca = cos(t5.x), sa = sin(t5.x);
   mat2 R = mat2(ca, sa, -sa, ca);                     // frame -> local
@@ -83,6 +86,7 @@ uniform vec4 uLightPos[${MAX_LIGHTS}];   // xyz, range
 uniform vec4 uLightCol[${MAX_LIGHTS}];   // rgb * intensity, rim
 uniform float uLightFloor[${MAX_LIGHTS}]; // picture y of the ground under the light (0 = none)
 uniform float uLightWarm;
+uniform float uBoil;                      // boil frame (0, 1, 2) x amount: shifts only the edge's noise
 layout(location=0) out vec4 oColor;
 layout(location=1) out vec4 oEmit;
 
@@ -115,14 +119,16 @@ void main() {
   float blot = N(lpS * (64.0 / 170.0) + 37.0).b;                     // broad loading of the brush
   if (isStroke) { strA = N(lpS * (32.0 / 40.0) + 7.0).r; strB = 0.5; }
   float speck = N(lp * (2.0 / 1.6) + 211.0).g;
-  float eN = N(lp * (16.0 / 7.0) + 53.0).a;
-  float eF = N(lp * (2.0 / 1.3) + 17.0).g;
+  vec2 boilOff = uBoil * vec2(41.3, 23.7);            // a new hand-drawn edge every boil frame
+  float eN = N(lp * (16.0 / 7.0) + 53.0 + boilOff).a;
+  float eF = N(lp * (2.0 / 1.3) + 17.0 + boilOff).g;
 
   // ---- 1. silhouette: ragged, thinning, pooling edge
   float rough = T7.x;
   float wob = (eN - 0.5) * 2.2 * rough + (eF - 0.5) * 0.9 * rough;
   float de = vD - wob;                               // signed distance to the ragged edge
-  float aa = max(fwidth(vD), 1e-3) * 0.8 + T9.a;
+  // far layers were painted wet-in-wet: their edges melt into what is behind
+  float aa = max(fwidth(vD), 1e-3) * 0.8 + T9.a + depth * depth * 5.0;
   float cov = 1.0 - smoothstep(-aa, aa, de);
   float thin = smoothstep(-3.5 - T9.a * 2.0, 0.0, de);           // 1 at the edge
   float edgeProx = smoothstep(-10.0, 0.0, vD);
@@ -130,8 +136,8 @@ void main() {
   cov *= 1.0 - gap * 0.6;
   // dry edge: where the paint thins at the silhouette, it catches only the peaks of the
   // paper's tooth (shape-local, so it sticks). A ranked tooth makes this a percentile cut.
-  float toothL = TP(lp * 0.8 + 333.0).r;
-  if (rough > 0.0) {
+  float toothL = TP(lp * 0.8 + 333.0 + boilOff).r;
+  if (rough > 0.0 && T9.a < 1.5) {   // a soft (wet) edge stays soft: no dry break
     float load = 1.0 - smoothstep(-2.6 * rough * (1.0 - depth * 0.7), 0.3, de);       // paint left on the brush
     cov *= smoothstep(-0.08, 0.08, load - (1.0 - toothL) * 0.85);
   }
@@ -150,7 +156,7 @@ void main() {
     // along the tail. Where the load runs out, paint holds only on the paper's tooth peaks
     // and in bristle lanes, so the stroke's sides and tail break up instead of ending in a
     // clean vector edge (the crayon lesson from dino-zoom: tooth decides which grains take it).
-    float dry = blade ? 0.1 + 0.3 * u : 0.12 + 0.8 * smoothstep(0.3, 1.0, u);
+    float dry = (blade ? 0.1 + 0.3 * u : 0.12 + 0.8 * smoothstep(0.3, 1.0, u)) * clamp(T5.z, 0.15, 1.2);
     float lane = N(vec2(across * (32.0 / 1.4) + sd * 5.3, along * (32.0 / 400.0) + sd)).r;
     float load = clamp((0.95 - r) * 4.5, 0.0, 1.0);
     load *= 1.0 - smoothstep(0.62, 0.92, lane) * dry * 0.9;
@@ -273,8 +279,9 @@ void main() {
     col = mix(col, T2.rgb, l * T2.a * (1.0 - m));
   }
   if (T8.w > 0.0) {       // a soft painted spot (cheek blush)
-    float r = length((isStroke ? vCenter : vLocal) - T8.xy) / T8.z + (blot - 0.5) * 0.35;
-    col = mix(col, T9.rgb, (1.0 - smoothstep(0.25, 1.0, r)) * T8.w);
+    // a wet, soft wash: per fragment (not per stroke) and only a little broken, or it reads as a rash
+    float r = length(vLocal - T8.xy) / T8.z + (N(vLocal * (64.0 / 90.0) + 71.0).b - 0.5) * 0.12;
+    col = mix(col, T9.rgb, (1.0 - smoothstep(0.0, 1.0, r)) * T8.w);
   }
 
   // ---- colour drift: the brush picks up a second paint in places (value kept)
@@ -339,6 +346,9 @@ void main() {
   float scatL = 1.0 - exp(-dot(scat, vec3(0.3, 0.5, 0.2)) * 1.4);
   vec3 hazeLit = mix(uHaze, uHaze * scatHue * 1.9 + scatHue * 0.12, scatL * uScatter);
   col = mix(col, hazeLit, clamp(depth * uHazeAmt, 0.0, 1.0));
+  // ...and the haze is not an even film: a broad, cloudy wash (picture-locked, very low frequency)
+  float cloud = N(vWorldF * (64.0 / 420.0) + 900.0).b - 0.5 + (N(vWorldF * (64.0 / 140.0) + 950.0).b - 0.5) * 0.5;
+  col *= 1.0 + cloud * 0.16 * smoothstep(0.2, 0.9, depth);
   // a thin veil of lit air between the viewer and everything (stronger for far layers)
   col = mix(col, uHaze * scatHue * 2.0 + scatHue * 0.15, scatL * uAirGlow * (0.35 + 0.65 * depth));
 
@@ -464,9 +474,9 @@ void main() {
   float fine = smoothstep(1.5, 4.0, uZoom);
   float g0 = texture(uNoise, vPic * (64.0 / 512.0) / 24.0).b;
   float lum = dot(c, vec3(0.3, 0.55, 0.15));
-  float grain = (g0 - 0.5) * 0.03 + (pA.b - 0.5) * 0.05
-    + ((pA.r - 0.5) * 0.065 - (pA.g - 0.5) * 0.02) * (1.0 - fine * 0.6)
-    + (pB.r - 0.5) * 0.05 * fine;
+  float grain = (g0 - 0.5) * 0.02 + (pA.b - 0.5) * 0.022
+    + ((pA.r - 0.5) * 0.05 - (pA.g - 0.5) * 0.015) * (1.0 - fine * 0.6)
+    + (pB.r - 0.5) * 0.04 * fine;
   grain *= 0.6 + 0.6 * smoothstep(0.05, 0.5, lum);    // dark paint hides the tooth a little
   c *= 1.0 + grain * uPaper;
   c += (hash12(gl_FragCoord.xy) + hash12(gl_FragCoord.xy + 17.3) - 1.0) / 255.0;   // TPDF dither

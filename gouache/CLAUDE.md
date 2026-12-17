@@ -12,12 +12,14 @@ engine/
   shaders.js    all GLSL
   geom.js       spline silhouette -> interior + edge ribbon mesh
   noise.js      the one baked, tileable noise texture (by code, seeded)
+  paper.js      the paper's tooth: laid fibres, ranked (ported from ../src/engine/paper.js)
   shapes.js     point generators: blob, leaf, blade, trunk, slab, arcBand, wedge
   color.js      hex, family() (base/shade/light/line), mix
   hash.js       hash32, hash01, rng(seed...), noise1
 lab.html/.js    test sheet (rows 1-5), ?t=2 freezes time, ?solo=4 night at full screen
 tools/shot.mjs  headless Chrome -> PNG + triangles, draw calls, frame time
 tools/round.sh  one proof round: shots/rNN.png + per-row crops
+tools/crop.py   crop/scale a shot for side-by-side reading (uv run --with pillow; no system PIL)
 refs/           reference pictures (+ refs/crops/)
 ```
 
@@ -31,6 +33,9 @@ A picture is stacked opaque painted shapes, not lines. Per shape:
 1. **Silhouette**: closed Catmull-Rom spline through points, hand-wobbled ~0.7 u at
    build time. In the shader the edge is ragged by 1-2 px (`edge.rough`), thins in a
    ~3.5 px band with bristle gaps, and pools darker (`edge.pool`). Never a vector edge.
+   Where the paint runs out it holds only on the **paper's tooth peaks** (shape-local
+   tooth, so it sticks): the edge crumbles into grain at 4x. A soft edge (`edge.soft`)
+   is wet and skips this. Far layers soften their edge with depth (wet-in-wet).
 2. **Base**: one flat opaque color.
 3. **Form shade**: darker, slightly cooler color of the *same family*, on the side
    away from the light. `cut` = hard, brush-broken edge; `soft` = painted gradient that
@@ -45,7 +50,12 @@ A picture is stacked opaque painted shapes, not lines. Per shape:
    the silhouette; near the edge the shape's own fill shows as the first wash, so the
    ragged edge stays the shape's. Long forms get long narrow strokes, round forms shorter
    broader ones. A **colour drift** field lets the brush pick up a second paint in places
-   (blue -> teal -> green) at constant value. Fill texture (streaks, mottle, rare grains)
+   (blue -> teal -> green) at constant value. A stroke's sides and dry tail end on the
+   tooth too (paint load vs ranked tooth, plus bristle lanes), never on a smooth outline;
+   its dryness scales with `texture.amount` (skin wet, bark dry). `strokes.flow: 'blades'`
+   paints grass: thin upright strokes pressed at the root, flicked to a point, each its
+   own value, dark root, light tip. `strokes.contrast` below ~0.6 moves the shading point
+   from the stroke's center toward the fragment (smooth skin instead of patchwork). Fill texture (streaks, mottle, rare grains)
    remains underneath, stronger where paint is thin. Far layers (depth >= 0.6) get no
    strokes; per-stroke variation fades as (1 - depth)^2.
 5. **Line** (optional): shade-family color, broken, varying width, never black.
@@ -66,8 +76,11 @@ A picture is stacked opaque painted shapes, not lines. Per shape:
 7. **Atmosphere**: per-shape `depth` 0..1 -> toward the haze color, less texture.
 8. **Sparkles**: four-point astroid stars, fireflies (dot + halo, drifting), twinkle
    from a hashed phase.
-9. **Paper**: one grain over everything in picture coordinates; finer octaves fade in
-   as the camera zooms in. TPDF dither on output (and in the paint pass).
+9. **Paper**: one grain over everything in picture coordinates, from the fibre tooth
+   (peaks catch light, valleys hold paint, faint cockle); a finer copy fades in as the
+   camera zooms in. TPDF dither on output (and in the paint pass).
+10. **Boil** (from dino-zoom: the line trembles on twos): `boil: 1` re-draws every edge
+   at 12 fps from 3 variants. Only the edge noise moves; fill and strokes stay stuck.
 
 Determinism: every random value is a hash of a seed (`hash.js`). Never `Math.random`,
 never the clock. Time is an input to `render(views, t)` only for animation.
@@ -81,7 +94,8 @@ const pic = new Picture({ bg: '#163a4d', haze: '#3b6f80', hazeAmt: 0.75,
   key: [-0.2, -1] /* toward the key light */, bloom: 1.25, bloomTint: '#ffcf8a',
   lightWarm: 0.22 /* how much light hue a glaze adds */, paper: 1,
   scatter: 0.65 /* lamp light caught by the haze */, airGlow: 0.12 /* lit air veil */,
-  vignette: 0.32, shadows: true, shadowSamples: 12 /* 8 on phones */ });
+  vignette: 0.32, shadows: true, shadowSamples: 12 /* 8 on phones */,
+  boil: 0 /* 1 = edges tremble on twos */, boilFps: 12 });
 
 const b = pic.bone({ x: 300, y: 200, rot: 0, s: 1 });          // bones may have a parent
 pic.shape({
@@ -102,7 +116,7 @@ pic.shape({
   cast: false,                 // casts 2D shadows and contact shadows from point lights
   spot: { x, y, r, amount, color },  // soft painted spot, e.g. cheek blush
   drift: { color: '#3f8a6a', amount: 0.35 },  // second paint picked up in places
-  strokes: { size, len /* x size */, density: 1, flow: 'axis' | 'contour', jitter,
+  strokes: { size, len /* x size */, density: 1, flow: 'axis' | 'contour' | 'blades', jitter,
              accent: 0.18, contrast: 1 },     // false = no strokes; defaults adapt to shape
   step,                        // spline sample step; default adapts to size
 });
@@ -152,8 +166,9 @@ lamp light the trunk and ground, or only glow? Does texture stick when shapes mo
 (compare `--t 0` and `--t 3` of row 5)? Any banding? When a pixel looks wrong, measure
 it (sample PIL pixels, or temporarily write a debug value to `oColor`) instead of guessing.
 
-Budget: 60 fps at 1920x1080 on a mid laptop, 30 on a phone. Night at 1080p is ~21k
-strokes, ~113k triangles, 12 draw calls. Strokes roughly double fragment overdraw and
+Budget: 60 fps at 1920x1080 on a mid laptop, 30 on a phone. Night at 1080p is ~42k
+strokes (half of them grass blades: small quads), ~155k triangles, 12 draw calls;
+SwiftShader frame time was 2740 ms vs 2690 ms before the blades (2026-12-17). Strokes roughly double fragment overdraw and
 the shadow march adds `shadowSamples` + 8 texel fetches per lit ground/caster-adjacent
 fragment: if a device misses the budget, lower `shadowSamples` (8), then
 `strokes.density` on big shapes. Headless here uses SwiftShader (software GL): its frame time
@@ -210,3 +225,16 @@ is for comparing rounds, not a GPU number; check real fps with the HUD in a brow
     make the light read. Keep lit air close to the lamp.
 31. **Ever-more-saturated paint near a lamp**: strong light is painted as the pale light
     colour itself (hot core).
+32. **A stroke with a smooth side edge** reads as a cut-out sausage, however good its
+    colour. Let the paint load meet the paper's tooth (and bristle lanes) instead.
+33. **Accents pulled 30% toward the light colour** read as pale dabs all over a trunk.
+    Long forms get few accents (auto: `0.18 - 0.12 * elongation`), mixed at most ~16%.
+34. **Tooth-breaking a soft edge** turns it grainy; a soft edge is wet: skip the tooth.
+35. **Strong paper cockle** reads as stucco. The sheet's grain is barely there in gouache.
+36. **Per-stroke shading on skin** makes a felt ball. Low `strokes.contrast` shades per
+    fragment. Skin also takes less lamp (`receive`) or the glaze burns it to orange.
+37. **A blush sampled per stroke, or broken by strong noise**, reads as a rash: per
+    fragment, only lightly broken.
+38. **The light glaze multiplies paint variation** (x1.5-2.5): a textured shape near a
+    lamp mottles. Lower texture/stroke contrast on what sits in the light.
+39. **No PIL on this machine**: `tools/crop.py` and `round.sh` run through `uv run --with pillow`.
