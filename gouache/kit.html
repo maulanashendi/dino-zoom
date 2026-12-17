@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gouache kit — objects</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg: #1b1c1e; --ink: #d9d4c7; --dim: #8b877d; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.4 ui-sans-serif, system-ui, sans-serif; }
+  #gl { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; }
+  main { position: relative; z-index: 1; width: 1888px; padding: 16px; }
+  h1 { font-size: 20px; font-weight: 600; margin: 4px 0 12px; letter-spacing: .02em; }
+  h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); margin: 18px 0 8px; }
+  .row { display: flex; gap: 12px; }
+  .cell { position: relative; flex: none; }
+  .cell span { position: absolute; left: 6px; bottom: -20px; font-size: 12px; color: var(--dim); white-space: nowrap; }
+  .gap { height: 22px; }
+  #hud { position: fixed; right: 12px; top: 10px; z-index: 2; font: 12px ui-monospace, monospace; color: var(--dim); }
+  body.solo main { display: none; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="hud"></div>
+<main>
+  <h1>Gouache kit — objects</h1>
+
+  <h2>1 · plants: tufts, bush, leaf spray, flowers (each under its own small lamp)</h2>
+  <div class="row" id="k1"></div>
+  <div class="gap"></div>
+
+  <h2>2 · trees at depth 0 · 0.3 · 0.6 · 0.9, a mossy rock, the lantern</h2>
+  <div class="row" id="k2"></div>
+  <div class="gap"></div>
+
+  <h2>3 · the night scene, built from the kit only, at 2× (meadow, bush, flowers, rock)</h2>
+  <div class="row" id="k3"></div>
+  <div class="gap"></div>
+</main>
+<script type="module" src="./kit-lab.js"></script>
+</body>
+</html>

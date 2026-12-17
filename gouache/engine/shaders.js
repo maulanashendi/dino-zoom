@@ -124,7 +124,10 @@ void main() {
   float eF = N(lp * (2.0 / 1.3) + 17.0 + boilOff).g;
 
   // ---- 1. silhouette: ragged, thinning, pooling edge
-  float rough = T7.x;
+  // the edge may wander only a fraction of the local half-thickness: on a thin shape a full
+  // 1-2 px wander eats through it. Strokes carry no thickness (they use their own stamp).
+  float thk = isStroke ? 99.0 : vUV.x;
+  float rough = T7.x * clamp((thk - 0.6) / 4.0, 0.12, 1.0);
   float wob = (eN - 0.5) * 2.2 * rough + (eF - 0.5) * 0.9 * rough;
   float de = vD - wob;                               // signed distance to the ragged edge
   // far layers were painted wet-in-wet: their edges melt into what is behind
@@ -139,7 +142,8 @@ void main() {
   float toothL = TP(lp * 0.8 + 333.0 + boilOff).r;
   if (rough > 0.0 && T9.a < 1.5) {   // a soft (wet) edge stays soft: no dry break
     float load = 1.0 - smoothstep(-2.6 * rough * (1.0 - depth * 0.7), 0.3, de);       // paint left on the brush
-    cov *= smoothstep(-0.08, 0.08, load - (1.0 - toothL) * 0.85);
+    float x = load - (1.0 - toothL) * 0.85, wx = max(0.08, fwidth(x));   // wider than a pixel: no 1x jaggies
+    cov *= smoothstep(-wx, wx, x);
   }
   // ---- 4a. brush stroke stamp: round loaded start, tapering dry tail, bristle gaps
   float bristle = 0.5;
@@ -164,7 +168,8 @@ void main() {
     load *= 1.0 - smoothstep(0.86, 1.0, u + (bristle - 0.5) * 0.2);
     float th = TP(vec2(along, across) * 0.85 + vec2(sd * 17.0, sd * 29.0)).r;
     float need = (1.0 - th) * (0.35 + 0.6 * dry);
-    float sa = smoothstep(need - 0.07, need + 0.07, load);
+    float wn = max(0.07, fwidth(load - need));
+    float sa = smoothstep(need - wn, need + wn, load);
     cov *= sa * 0.96;
   }
   if (cov < 0.002) discard;
@@ -332,11 +337,16 @@ void main() {
     // brightened, mixed in by a compressed amount. Adding light keeps the hue: wrong.
     float kk = 1.0 - exp(-litL * 1.6);
     vec3 lhue = lit / max(max(lit.r, max(lit.g, lit.b)), 1e-4);
-    vec3 glaze = col * lhue * (1.5 + kk) + lhue * uLightWarm;
+    // most of the brightening is an even lift (lhue * kk), not a gain on the paint: a gain
+    // multiplies every brush mark's variation and a textured shape near a lamp mottles
+    vec3 glaze = col * lhue * (1.25 + 0.35 * kk) + lhue * (uLightWarm + 0.22 * kk);
     col = mix(col, glaze, kk);
     // hot core: where light is very strong a painter paints the light itself (pale, warm),
     // not ever-more-saturated paint
-    col = mix(col, mix(lhue, vec3(1.0), 0.2) * 0.97, smoothstep(0.7, 0.98, kk) * 0.5);
+    // ...but it keeps the paint's own value: a constant hot colour makes a lit blade identical
+    // to the lit ground behind it, and the blade vanishes in pieces (kit round K6)
+    float lcol = dot(col, vec3(0.3, 0.55, 0.15));
+    col = mix(col, mix(lhue, vec3(1.0), 0.2) * 0.97 * clamp(0.45 + 0.7 * lcol, 0.5, 1.0), smoothstep(0.7, 0.98, kk) * 0.5);
     col += rim * (0.3 + col * 0.7) / (1.0 + litL * 0.6);
   }
 

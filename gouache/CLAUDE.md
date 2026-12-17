@@ -16,9 +16,16 @@ engine/
   shapes.js     point generators: blob, leaf, blade, trunk, slab, arcBand, wedge
   color.js      hex, family() (base/shade/light/line), mix
   hash.js       hash32, hash01, rng(seed...), noise1
-lab.html/.js    test sheet (rows 1-5), ?t=2 freezes time, ?solo=4 night at full screen
+kit/            reusable objects built on the engine (like ../src/kit/): palette (sampled from the
+                reference), rig (wind sway), plants, props, land. Scenes import kit/index.js
+night.js        the night test picture, composed only from the kit (+ the skin test blob)
+sheet.js        shared harness of the sheets: cells, layout, frame loop, shot hooks
+lab.html/.js    medium test sheet (rows 1-5), ?t=2 freezes time, ?solo=4 night at full screen,
+                ?cam=x,y,zoom (solo) looks closely at one spot
+kit.html/kit-lab.js  kit test sheet: every object alone under a small lamp, then the scene at 2x
 tools/shot.mjs  headless Chrome -> PNG + triangles, draw calls, frame time
 tools/round.sh  one proof round: shots/rNN.png + per-row crops
+tools/meshcheck.mjs  geometry check without a browser (holes, spill); exit 1 on failure
 tools/crop.py   crop/scale a shot for side-by-side reading (uv run --with pillow; no system PIL)
 refs/           reference pictures (+ refs/crops/)
 ```
@@ -36,6 +43,10 @@ A picture is stacked opaque painted shapes, not lines. Per shape:
    Where the paint runs out it holds only on the **paper's tooth peaks** (shape-local
    tooth, so it sticks): the edge crumbles into grain at 4x. A soft edge (`edge.soft`)
    is wet and skips this. Far layers soften their edge with depth (wet-in-wet).
+   Geometry invariants (`tools/meshcheck.mjs` proves them): the inside triangles stay inside
+   the silhouette, and every inner-ring point lies inside it. The local thickness of each vertex
+   (minimum over its neighbours) caps the inner band and how far the ragged edge may wander, so
+   thin shapes (blades, stems) stay whole. A cusp's normal points along its incoming edge.
 2. **Base**: one flat opaque color.
 3. **Form shade**: darker, slightly cooler color of the *same family*, on the side
    away from the light. `cut` = hard, brush-broken edge; `soft` = painted gradient that
@@ -120,6 +131,9 @@ pic.shape({
              accent: 0.18, contrast: 1 },     // false = no strokes; defaults adapt to shape
   step,                        // spline sample step; default adapts to size
 });
+SH.ribbon(path, width | (t) => width, { cap: { start, end: 'round' | 'point' | 'flat' }, step })
+  // a band along an open path (stems, branches, handles, blades); returns a raw outline that
+  // is not splined again
 pic.light({ x, y, z: 46, color: '#ffbf66', intensity: 2.2, range: 640, rim: 1,
   bloom: 46 /* core size */, floor: 600 /* y of ground under the light */ });
 pic.sparkle({ x, y, size: 20, kind: 'star' | 'firefly', color, intensity });
@@ -129,6 +143,23 @@ r.resize(w * dpr, h * dpr);
 r.render([{ picture: pic, rect: { x, y, w, h } /* CSS px */, cam: { x, y, zoom } }], t);
 r.stats  // { drawCalls, triangles }
 ```
+
+### Kit
+
+```js
+import * as K from './kit/index.js';        // every function: (pic, x, y, size, o), (x, y) = root on the ground
+K.sky(pic, W, H); K.forest(pic, W, { n, depth, width, color, y, cast }); K.bank(pic, W, y);
+K.meadow(pic, W, H, top, { tufts });       // grass-blade floor + tufts, back to front
+K.tree(pic, x, y, h, w, { depth, color, shade, cast, stubs, marks });
+K.grassTuft(pic, x, y, h); K.bush(pic, x, y, r); K.leafSpray(pic, x, y, len, angle, { curl });
+K.flower(pic, x, y, h, { color }); K.rock(pic, x, y, r, { moss }); K.lantern(pic, x, y, scale) // -> light index
+K.fireflies(pic, n, [x0, y0, x1, y1]); K.stars(pic, n, box);
+K.animate(pic, t, wind = 1);               // per frame: every plant sways (o.still: no sway)
+K.NIGHT                                     // the paints, sampled from refs/night-lantern.png
+```
+
+Plants sway on a second bone that pivots at the root; vertices blend to it by distance from
+the root (so hanging sprays bend too). Paint the ground first, then what stands on it.
 
 Strokes are quads in the **same vertex buffer** as their shape, right after its
 triangles (vertex `kind` 1/2), so painter order holds and it is still one draw call.
@@ -156,6 +187,8 @@ downsamples + 4 blurs for bloom, 1 composite per view.
 node tools/shot.mjs lab.html --t 2 --out shots/lab.png          # full sheet
 node tools/shot.mjs lab.html --crop 0,1245,1920,715 --out shots/night.png
 node tools/shot.mjs "lab.html?solo=4" --w 1920 --h 1080 --bench 20   # budget check
+node tools/shot.mjs kit.html --t 2 --out shots/kit.png              # the kit sheet
+node tools/meshcheck.mjs                                            # geometry, run after any geom/kit change
 tools/round.sh 22                                               # round + row crops
 ```
 
@@ -166,9 +199,11 @@ lamp light the trunk and ground, or only glow? Does texture stick when shapes mo
 (compare `--t 0` and `--t 3` of row 5)? Any banding? When a pixel looks wrong, measure
 it (sample PIL pixels, or temporarily write a debug value to `oColor`) instead of guessing.
 
-Budget: 60 fps at 1920x1080 on a mid laptop, 30 on a phone. Night at 1080p is ~42k
-strokes (half of them grass blades: small quads), ~155k triangles, 12 draw calls;
-SwiftShader frame time was 2740 ms vs 2690 ms before the blades (2026-12-17). Strokes roughly double fragment overdraw and
+Budget: 60 fps at 1920x1080 on a mid laptop, 30 on a phone. Night at 1080p (kit-built,
+~580 shapes) is ~42k strokes (most are grass blades: small quads), ~212k triangles, 12 draw
+calls; SwiftShader frame time 2855 ms (2690 ms for the first, emptier night) (2026-12-17).
+Building the night's geometry takes ~0.2 s in node; stroke placement uses a distance grid
+(the ground's 37k blades: 325 ms -> 45 ms). Strokes roughly double fragment overdraw and
 the shadow march adds `shadowSamples` + 8 texel fetches per lit ground/caster-adjacent
 fragment: if a device misses the budget, lower `shadowSamples` (8), then
 `strokes.density` on big shapes. Headless here uses SwiftShader (software GL): its frame time
@@ -238,3 +273,21 @@ is for comparing rounds, not a GPU number; check real fps with the HUD in a brow
 38. **The light glaze multiplies paint variation** (x1.5-2.5): a textured shape near a
     lamp mottles. Lower texture/stroke contrast on what sits in the light.
 39. **No PIL on this machine**: `tools/crop.py` and `round.sh` run through `uv run --with pillow`.
+40. **Edge noise wider than the shape**: a 1-2 px ragged wander ate through 3 px grass blades
+    and left floating pieces. The wander is capped by the vertex's local half-thickness.
+41. **A folded inner ring at a pointed tip** ear-clips into triangles outside the silhouette
+    (a dark flag on every blade tip). Thickness is the minimum over neighbours, inner points
+    must be inside, cusp normals follow the incoming edge, and a spilling triangulation falls
+    back to the silhouette. `tools/meshcheck.mjs` fails on it.
+42. **Checking coverage by summing triangle areas** hides both holes and spill (overlaps make
+    up the area). Sample points inside the silhouette, test centroids of inside triangles.
+43. **When part of a shape vanishes, paint it flat red with `receive: 0`, no shade, no
+    texture first**: that separates geometry from shading. We spent rounds on a lighting
+    theory (the hot core) while the triangles were wrong.
+44. **Splining an already dense outline** doubles its vertices (2 samples per segment minimum)
+    and overshoots at sharp tips. Ribbons are raw; one sample per short segment.
+45. **All leaves pointing straight out of a bush** read as a sea urchin; leaves reach up toward
+    the light and only partly outward. **Leaves perpendicular along a stem** read as a comb.
+46. **Objects drawn before the ground** are covered by it. Ground first, then what stands on it.
+47. **Mesh step from area alone** gives a long thin stem the minimum step everywhere (400+
+    vertices). Step also from the perimeter.

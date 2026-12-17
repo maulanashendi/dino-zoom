@@ -17,7 +17,7 @@ export function splineClosed(pts, step = 3) {
     const d = (a, b) => Math.pow(Math.hypot(b[0] - a[0], b[1] - a[1]) + 1e-6, 0.5);
     const t0 = 0, t1 = t0 + d(p0, p1), t2 = t1 + d(p1, p2), t3 = t2 + d(p2, p3);
     const len = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
-    const segs = Math.max(2, Math.ceil(len / step));
+    const segs = Math.max(1, Math.ceil(len / step));   // 1, not 2: dense control points (ribbons) would double
     for (let k = 0; k < segs; k++) {
       const t = t1 + ((t2 - t1) * k) / segs;
       const L = (a, b, ta, tb) => {
@@ -29,6 +29,65 @@ export function splineClosed(pts, step = 3) {
       out.push(L(B1, B2, t1, t2));
     }
   }
+  return out;
+}
+
+// centripetal Catmull-Rom through an OPEN path (end points repeated), every ~`step` units
+export function splineOpen(pts, step = 3) {
+  if (pts.length < 3) {
+    const out = [], [a, b] = [pts[0], pts.at(-1)], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+    for (let k = 0; k <= n; k++) out.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
+    return out;
+  }
+  const first = pts[0], last = pts.at(-1);
+  const ext = [[2 * first[0] - pts[1][0], 2 * first[1] - pts[1][1]], ...pts, [2 * last[0] - pts.at(-2)[0], 2 * last[1] - pts.at(-2)[1]]];
+  const out = splineClosed(ext, step);
+  // splineClosed walks every segment of the (closed) ring: keep only the real ones
+  const seg = [];
+  for (let i = 0, n = ext.length; i < n; i++) {
+    const p1 = ext[i], p2 = ext[(i + 1) % n];
+    seg.push(Math.max(1, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / step)));
+  }
+  let start = seg[0], count = 0;
+  for (let i = 1; i < pts.length; i++) count += seg[i];
+  const res = out.slice(start, start + count);
+  res.push([last[0], last[1]]);
+  return res;
+}
+
+// A painted band along an open path: stems, branches, handles, blades, tails.
+// width: number, or (t in 0..1) => width. o.cap: 'round' (default) | 'point' | 'flat' at each end
+// ({ start, end }). Returns closed control points for Picture.shape({ points }).
+export function ribbon(path, width, o = {}) {
+  const step = o.step ?? 4;
+  const P = splineOpen(path, step);
+  const n = P.length, wf = typeof width === 'function' ? width : () => width;
+  const L = [], R = [];
+  for (let i = 0; i < n; i++) {
+    const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)];
+    let tx = b[0] - a[0], ty = b[1] - a[1]; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l;
+    const hw = Math.max(0.3, wf(i / (n - 1)) / 2);
+    L.push([P[i][0] - ty * hw, P[i][1] + tx * hw]); R.push([P[i][0] + ty * hw, P[i][1] - tx * hw]);
+  }
+  const cap = (c, end) => {               // points between the two sides at one end
+    const i = end ? n - 1 : 0, p = P[i], q = P[end ? n - 2 : 1];
+    let tx = p[0] - q[0], ty = p[1] - q[1]; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l;
+    const hw = Math.max(0.3, wf(end ? 1 : 0) / 2), kind = c ?? 'round';
+    if (kind === 'flat') return [];
+    if (kind === 'point') return [[p[0] + tx * hw * 1.6, p[1] + ty * hw * 1.6]];
+    const out = [];
+    for (let k = 1; k < 4; k++) {         // half circle from L side over the tip to R side
+      const a = Math.PI / 2 - (k / 4) * Math.PI, ca = Math.cos(a), sa = Math.sin(a);
+      out.push([p[0] + (tx * ca - ty * sa) * hw, p[1] + (ty * ca + tx * sa) * hw]);
+    }
+    return end ? out : out.reverse();
+  };
+  const c = o.cap ?? {};
+  const startCap = cap(c.start, false).reverse();
+  // already a dense outline: marked raw so buildShapeMesh does not spline it again (a spline
+  // through the sharp turn at a pointed tip overshoots into a dark little loop: a flag)
+  const out = [...L, ...cap(c.end, true).reverse(), ...R.reverse(), ...startCap];
+  out.raw = true;
   return out;
 }
 
@@ -59,7 +118,10 @@ export function normals(poly) {
     const l1 = Math.hypot(e1x, e1y) || 1, l2 = Math.hypot(e2x, e2y) || 1;
     // CCW (positive area): outward normal of edge (dx,dy) is (dy,-dx)
     let nx = e1y / l1 + e2y / l2, ny = -e1x / l1 - e2x / l2;
-    const l = Math.hypot(nx, ny) || 1;
+    const l = Math.hypot(nx, ny);
+    // a cusp (the outline turns back on itself, as at a pointed tip): the two edge normals
+    // cancel and the sum is noise. The outward normal there points along the incoming edge.
+    if (l < 0.35) { out.push([e1x / l1, e1y / l1]); continue; }
     out.push([nx / l, ny / l]);
   }
   return out;
@@ -153,10 +215,14 @@ export function buildShapeMesh(points, o = {}) {
   // needs enough vertices for its curvature. Big shapes get long steps.
   let step = o.step;
   if (step === undefined) {
+    // ...and long thin ones (stems, ribbons) by their length: ~160 vertices along a long
+    // outline is plenty, area alone would give a 400 px stem the minimum step everywhere
     const a = Math.abs(area(points));
-    step = Math.min(10, Math.max(2.5, Math.sqrt(a) / 16));
+    let per = 0;
+    for (let i = 0; i < points.length; i++) { const p = points[i], q = points[(i + 1) % points.length]; per += Math.hypot(q[0] - p[0], q[1] - p[1]); }
+    step = Math.min(10, Math.max(2.5, Math.sqrt(a) / 16, per / 160));
   }
-  let poly = splineClosed(points, step);
+  let poly = points.raw ? points.map((p) => [p[0], p[1]]) : splineClosed(points, step);
   // hand wobble: a painted silhouette is never the ideal curve
   const wob = o.wobble ?? 0.7;
   if (wob > 0) {
@@ -176,23 +242,34 @@ export function buildShapeMesh(points, o = {}) {
   }
   poly = dedupe(poly);
   if (area(poly) < 0) poly.reverse();
-  const N = normals(poly);
+  const N = normals(poly), n0 = poly.length;
   const inW = o.inner ?? 10, outW = o.outer ?? 4;
   const n = poly.length;
-  const wIn = poly.map((p, i) => {
-    const t = rayHit(p, [-N[i][0], -N[i][1]], poly, i);
-    return Math.max(0.15, Math.min(inW, 0.42 * t));
+  // local thickness: the inward ray's hit distance, then the minimum over a few neighbours.
+  // At a pointed tip the tip vertex's ray runs down the whole blade while its neighbours'
+  // cross it; without the minimum the inner ring folds over itself there and ear clipping
+  // spills triangles outside the silhouette (flags on every grass blade, kit round K6).
+  const ray = poly.map((p, i) => rayHit(p, [-N[i][0], -N[i][1]], poly, i));
+  const tMin = ray.map((_, i) => { let m = Infinity; for (let k = -3; k <= 3; k++) m = Math.min(m, ray[(i + k + n0) % n0]); return m; });
+  const thick = tMin.map((t) => Math.min(t * 0.5, 1e4));   // local half-thickness
+  const wIn = tMin.map((t) => Math.max(0.15, Math.min(inW, 0.42 * t)));
+  // every inner point must lie inside: one outside makes the band ring stick out of the shape
+  const inner = poly.map((p, i) => {
+    let q = [p[0] - N[i][0] * wIn[i], p[1] - N[i][1] * wIn[i]];
+    if (!pointInPoly(q, poly)) { wIn[i] = 0.15; q = [p[0] - N[i][0] * 0.15, p[1] - N[i][1] * 0.15]; }
+    return q;
   });
-  const inner = poly.map((p, i) => [p[0] - N[i][0] * wIn[i], p[1] - N[i][1] * wIn[i]]);
   const outer = poly.map((p, i) => [p[0] + N[i][0] * outW, p[1] + N[i][1] * outW]);
 
-  const pos = [], d = [], nrm = [], tris = [];
-  const push = (p, dd, nn) => { pos.push(p[0], p[1]); d.push(dd); nrm.push(nn[0], nn[1]); return d.length - 1; };
+  // thk per vertex: the fragment shader limits the ragged edge by it, or the edge noise eats
+  // through a thin shape (a grass blade fell apart into floating pieces, kit round K6)
+  const pos = [], d = [], nrm = [], tris = [], thk = [];
+  const push = (p, dd, nn, th) => { pos.push(p[0], p[1]); d.push(dd); nrm.push(nn[0], nn[1]); thk.push(th); return d.length - 1; };
   const I = [], S = [], O = [];
   for (let i = 0; i < n; i++) {
-    I.push(push(inner[i], -wIn[i], N[i]));
-    S.push(push(poly[i], 0, N[i]));
-    O.push(push(outer[i], outW, N[i]));
+    I.push(push(inner[i], -wIn[i], N[i], thick[i]));
+    S.push(push(poly[i], 0, N[i], thick[i]));
+    O.push(push(outer[i], outW, N[i], thick[i]));
   }
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
@@ -202,11 +279,25 @@ export function buildShapeMesh(points, o = {}) {
   // interior: ear clip inner ring (orientation may flip on degenerate rings; fix)
   let ring = inner, map = I;
   if (area(ring) < 0) { ring = inner.slice().reverse(); map = I.slice().reverse(); }
-  const it = earClip(ring);
+  let it = earClip(ring);
+  // a folded inner ring (sharp tips, tight bends) ear-clips into triangles outside the
+  // silhouette. Then triangulate the silhouette itself: always simple, and its vertices
+  // keep the inner depth -wIn so the fill stays solid (only the band ring makes the edge).
+  let spill = false, triA = 0;
+  for (let k = 0; k < it.length && !spill; k += 3) {
+    const a = ring[it[k]], b = ring[it[k + 1]], c = ring[it[k + 2]];
+    triA += Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2;
+    if (!pointInPoly([(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3], poly)) spill = true;
+  }
+  if (spill || triA > Math.abs(area(ring)) * 1.02 + 1) {
+    const C = poly.map((p, i) => push(p, -wIn[i], [0, 0], thick[i]));
+    for (const k of earClip(poly)) tris.push(C[k]);
+    return { pos, d, nrm, tris, thk, poly, frame: frameOf(poly, o.angle) };
+  }
   // interior vertices: own copies with zero normal so rim/edge terms vanish inside
-  const C = ring.map((p, k) => push(p, -wIn[I.indexOf(map[k])], [0, 0]));
+  const C = ring.map((p, k) => { const j = I.indexOf(map[k]); return push(p, -wIn[j], [0, 0], thick[j]); });
   for (const k of it) tris.push(C[k]);
-  return { pos, d, nrm, tris, poly, frame: frameOf(poly, o.angle) };
+  return { pos, d, nrm, tris, thk, poly, frame: frameOf(poly, o.angle) };
 }
 
 // ------------------------------------------------------------------ brush strokes
@@ -234,6 +325,49 @@ export function distToPoly(p, poly) {
   return Math.sqrt(best);
 }
 
+// Signed distance to the polygon (inside > 0) on a grid, exact within `band` of the edge
+// and clamped beyond it. Built once per shape: placing thousands of strokes then costs one
+// lookup each instead of a point-in-polygon and a distance against every edge.
+export function distanceGrid(poly, band, cell) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of poly) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+  x0 -= cell; y0 -= cell;
+  const nx = Math.ceil((x1 - x0) / cell) + 2, ny = Math.ceil((y1 - y0) / cell) + 2;
+  const g = new Float32Array(nx * ny).fill(band);
+  const n = poly.length;
+  for (let i = 0; i < n; i++) {           // distance near each edge
+    const a = poly[i], b = poly[(i + 1) % n], ex = b[0] - a[0], ey = b[1] - a[1], ee = ex * ex + ey * ey + 1e-12;
+    const ia = Math.max(0, Math.floor((Math.min(a[0], b[0]) - band - x0) / cell)), ib = Math.min(nx - 1, Math.ceil((Math.max(a[0], b[0]) + band - x0) / cell));
+    const ja = Math.max(0, Math.floor((Math.min(a[1], b[1]) - band - y0) / cell)), jb = Math.min(ny - 1, Math.ceil((Math.max(a[1], b[1]) + band - y0) / cell));
+    for (let j = ja; j <= jb; j++) for (let k = ia; k <= ib; k++) {
+      const px = x0 + k * cell, py = y0 + j * cell;
+      const t = Math.max(0, Math.min(1, ((px - a[0]) * ex + (py - a[1]) * ey) / ee));
+      const d = Math.hypot(px - a[0] - ex * t, py - a[1] - ey * t), o = j * nx + k;
+      if (d < g[o]) g[o] = d;
+    }
+  }
+  for (let j = 0; j < ny; j++) {          // sign: scanline crossings per row
+    const py = y0 + j * cell, xs = [];
+    for (let i = 0; i < n; i++) {
+      const a = poly[i], b = poly[(i + 1) % n];
+      if ((a[1] > py) !== (b[1] > py)) xs.push(a[0] + ((py - a[1]) * (b[0] - a[0])) / (b[1] - a[1]));
+    }
+    xs.sort((p, q) => p - q);
+    for (let k = 0; k < nx; k++) {
+      const px = x0 + k * cell; let c = 0;
+      for (const x of xs) { if (x < px) c++; else break; }
+      if (!(c & 1)) g[j * nx + k] = -g[j * nx + k];
+    }
+  }
+  // nearest-cell lookup, made conservative by half a cell diagonal
+  const slack = cell * 0.71;
+  return (x, y) => {
+    const k = Math.round((x - x0) / cell), j = Math.round((y - y0) / cell);
+    if (k < 0 || j < 0 || k >= nx || j >= ny) return -band;
+    return g[j * nx + k] - slack;
+  };
+}
+
 // returns [{x,y,angle,len,wid,kind,seed}] in shape-local space, in draw order
 export function buildStrokes(poly, frame, o, rnd) {
   // Stroke size follows the shape's proportions: long forms (trunks, blades) are painted
@@ -254,7 +388,8 @@ export function buildStrokes(poly, frame, o, rnd) {
     u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
   }
   const du = (L0 * 0.45) / dens, dv = (W0 * 0.5) / dens;
-  const ok = (q, m) => pointInPoly(q, poly) && distToPoly(q, poly) >= m;
+  const sd = distanceGrid(poly, W0 * 1.2 + 4, Math.max(0.75, Math.min(4, W0 * 0.2)));
+  const ok = (q, m) => sd(q[0], q[1]) >= m;
   const make = (Wb, Lb, kind) => {
     const out = [];
     // jittered rows with a random phase per row: a regular stagger reads as bricks/scales

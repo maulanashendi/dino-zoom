@@ -128,7 +128,7 @@ export class Picture {
 
   // flatten for the GPU. Per vertex (17 floats):
   //   local.xy, d, n.xy, bone0, bone1, w1, shapeId | st: u, v, kind, seed | ct: cx, cy, len, wid
-  // kind 0 = shape fill, 1 = brush stroke, 2 = accent stroke. Strokes follow their shape's
+  // kind 0 = shape fill (st.u = local half-thickness), 1 = brush stroke, 2 = accent, 3 = blade. Strokes follow their shape's
   // triangles in the same buffer, so painter order holds inside one draw call.
   pack() {
     const F = 17;
@@ -143,6 +143,7 @@ export class Picture {
         vb[o] = m.pos[k * 2]; vb[o + 1] = m.pos[k * 2 + 1]; vb[o + 2] = m.d[k];
         vb[o + 3] = m.nrm[k * 2]; vb[o + 4] = m.nrm[k * 2 + 1];
         vb[o + 5] = s.bw[k * 3]; vb[o + 6] = s.bw[k * 3 + 1]; vb[o + 7] = s.bw[k * 3 + 2]; vb[o + 8] = s.id;
+        vb[o + 9] = m.thk[k];   // fills: local half-thickness in the (unused) stroke-u slot
       }
       for (const t of m.tris) ib[i++] = base + t;
       v += n;

@@ -2,6 +2,9 @@
 // for Picture.shape({points}). They are deterministic given their seed.
 
 import { rng } from './hash.js';
+import { ribbon } from './geom.js';
+
+export { ribbon };
 
 export function blob(cx, cy, rx, ry = rx, o = {}) {
   const r = rng(o.seed ?? 1, 11), n = o.n ?? 9, irr = o.irregular ?? 0.12, rot = o.rot ?? 0;
@@ -26,19 +29,13 @@ export function leaf(x, y, len, wid, angle, o = {}) {
   return local.map(([u, v]) => { v += bend * (u / len) * (u / len) * wid * 2; return [x + u * c - v * s, y + u * s + v * c]; });
 }
 
-// grass blade from base (x,y) with height h, base width w, lean in radians
+// grass blade from base (x,y) with height h, base width w, lean in radians: a ribbon that
+// tapers to a point and curls toward its tip
 export function blade(x, y, h, w, lean, o = {}) {
   const r = rng(o.seed ?? 1, 31), curl = o.curl ?? r.signed(0.4);
-  const pts = [];
-  const path = (t) => {
-    const a = lean + curl * t * t;
-    return [x + Math.sin(a) * h * t, y - Math.cos(a) * h * t];
-  };
-  const steps = 4;
-  for (let i = 0; i <= steps; i++) { const t = i / steps, [px, py] = path(t), hw = (w / 2) * (1 - t) ** 0.9; pts.push([px - hw, py]); }
-  for (let i = steps - 1; i >= 0; i--) { const t = i / steps, [px, py] = path(t), hw = (w / 2) * (1 - t) ** 0.9; pts.push([px + hw, py]); }
-  pts.splice(steps + 1, 0, path(1.03));
-  return pts;
+  const path = [];
+  for (let i = 0; i <= 4; i++) { const t = i / 4, a = lean + curl * t * t; path.push([x + Math.sin(a) * h * t, y - Math.cos(a) * h * t]); }
+  return ribbon(path, (t) => w * Math.pow(1 - t, 0.8) + 0.6, { step: Math.max(2, h / 14), cap: { start: 'flat', end: 'point' } });
 }
 
 // tapered trunk with root flare, from ground (x,y) up to height h

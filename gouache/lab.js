@@ -1,20 +1,9 @@
 // Test sheet for the gouache medium. No story: every part of the medium, row by row.
-import { Renderer, Picture, rng, shapes as SH } from './engine/index.js';
+import { Picture, rng, shapes as SH } from './engine/index.js';
+import { q, cells, run } from './sheet.js';
+import { night as nightScene } from './night.js';
 
-const q = new URLSearchParams(location.search);
-const FIXED_T = q.has('t') ? parseFloat(q.get('t')) : null;
-const SOLO = q.get('solo');
-
-// ------------------------------------------------------------------ helpers
-function cells(rowId, list) {
-  const row = document.getElementById(rowId);
-  return list.map(([w, h, label]) => {
-    const d = document.createElement('div'); d.className = 'cell';
-    d.style.width = w + 'px'; d.style.height = h + 'px';
-    if (label) { const s = document.createElement('span'); s.textContent = label; d.appendChild(s); }
-    row.appendChild(d); return d;
-  });
-}
+const night = () => nightScene({ boil: q.get('boil') === '0' ? 0 : 1 });
 
 const DAY = { bg: '#e9e0c9', haze: '#c9d6cf', key: [-0.65, -0.75], lightWarm: 0.05 };
 
@@ -113,67 +102,10 @@ function row3() {
 }
 
 // ------------------------------------------------------------------ row 4 (night)
-export function night() {
-  const pic = new Picture({ seed: 404, bg: '#163a4d', haze: '#3b6f80', hazeAmt: 0.75, key: [-0.2, -1], bloom: 1.25, bloomTint: '#ffcf8a', lightWarm: 0.22, scatter: 0.4, airGlow: 0.05, vignette: 0.32, boil: q.get('boil') === '0' ? 0 : 1 });
-  const r = rng(404, 2);
-  const W = 1888, H = 700;
-  // sky wash
-  pic.shape({ points: [[-40, -40], [W + 40, -40], [W + 40, H * 0.75], [-40, H * 0.8]], color: '#1c465b', shade: { mode: 'soft', at: 0.2, soft: 0.9, color: '#133346' }, round: 0, texture: { amount: 0.6, angle: 1.4 }, depth: 0.4 });
-  const layer = (n, depth, wb, color, seed, y0, cast = false) => {
-    for (let i = 0; i < n; i++) {
-      const x = (i + 0.5) * (W / n) + r.signed(W / n * 0.3), w = wb * r.range(0.8, 1.2);
-      pic.shape({ points: SH.trunk(x, y0, y0 + 120, w, w * 0.75, { seed: seed + i, lean: r.signed(0.06), flare: 0.3 }), color, depth, cast,
-        shade: { mode: 'cut', at: 0.1 }, texture: { amount: 1 }, edge: { rough: 1.0 } });
-    }
-  };
-  layer(9, 0.9, 50, '#285a6e', 10, 520);       // haze 1 (far)
-  layer(6, 0.6, 80, '#22536a', 30, 560);       // haze 2
-  pic.shape({ points: [[-40, 520], [W * 0.3, 505], [W * 0.7, 515], [W + 40, 500], [W + 40, 580], [-40, 585]], color: '#2f6a6a', shade: null, texture: { amount: 1, angle: 0 }, depth: 0.45, round: 0, ground: true });
-  layer(4, 0.3, 120, '#1f4e66', 50, 600, true);      // haze 3 (near-ish)
-  // ground, near
-  pic.shape({ points: [[-40, 560], [W * 0.25, 548], [W * 0.5, 556], [W * 0.75, 545], [W + 40, 556], [W + 40, H + 40], [-40, H + 40]],
-    color: '#245553', shade: { mode: 'soft', at: 0.5, soft: 0.8, color: '#1a4143' }, round: 0.05, ground: true, texture: { amount: 1.1, angle: 0.05 }, edge: { rough: 1.5 },
-    strokes: { flow: 'blades', size: 4, len: 7, accent: 0, jitter: 0.22, density: 1.3, contrast: 1 } });
-  // near trunk next to the lantern
-  pic.shape({ points: SH.trunk(800, 612, 760, 170, 120, { seed: 77, lean: -0.04, flare: 0.5 }), color: '#2a6380', cast: true,
-    shade: { mode: 'cut', at: 0.25, color: '#1d4a63' }, texture: { amount: 1.3 }, round: 0.95, edge: { rough: 1.4, pool: 0.5 } });
-  pic.shape({ points: SH.wedge(870, 240, 70, 18, -0.45), color: '#1b4257', shade: null, texture: { amount: 0.5 } });
-  pic.shape({ points: SH.wedge(745, 380, 52, 14, Math.PI + 0.4), color: '#1b4257', shade: null, texture: { amount: 0.5 } });
-  // grass: clumps of soft blades, back rows darker and hazier, front rows lighter
-  for (let c = 0; c < 46; c++) {
-    const cx = r.range(-20, W + 20), cy = r.range(570, 700), back = (700 - cy) / 130;
-    const nb = 5 + Math.floor(r() * 5);
-    for (let i = 0; i < nb; i++) {
-      const x = cx + r.signed(26), y = cy + r.range(0, 10), h = r.range(26, 64) * (1.15 - back * 0.45);
-      const col = r.pick(back > 0.5 ? ['#2b6159', '#2f685d', '#336f61'] : ['#3c7a63', '#468468', '#55916d', '#3a735e']);
-      pic.shape({ points: SH.blade(x, y, h, r.range(5, 9), r.signed(0.45), { seed: 900 + c * 13 + i }), color: col, depth: back * 0.25,
-        shade: { mode: 'soft', at: 0.2, soft: 0.6 }, texture: { amount: 0.6 }, edge: { rough: 0.6, inner: 3, pool: 0.2 }, step: 4.5, round: 0.5 });
-    }
-  }
-  // the head-like blob (skin shade + cheek blush test)
-  pic.shape({ points: SH.blob(1185, 455, 72, 78, { seed: 6, n: 9, irregular: 0.05 }), color: '#b27a68', cast: true, receive: 0.6,
-    family: { shadeCool: 0.1 }, shade: { mode: 'soft', at: 0.1, soft: 0.6 }, round: 1.0,
-    spot: { x: 1160, y: 482, r: 32, amount: 0.55, color: '#d8505a' }, texture: { amount: 0.35 }, strokes: { flow: 'contour', contrast: 0.2, accent: 0.05, density: 1.3 }, edge: { rough: 0.45, pool: 0.5 } });
-  // lantern standing on the ground
-  const lx = 990, ly = 600;
-  pic.shape({ points: SH.arcBand(lx, ly - 196, 46, 7, Math.PI * 1.05, Math.PI * 1.95, 10), color: '#3d3f38', receive: 0.3, shade: null, texture: { amount: 0.5 }, edge: { rough: 0.6, inner: 2 } });
-  pic.shape({ points: SH.slab(lx, ly - 14, 112, 26, 0.3), color: '#454a40', receive: 0.3, shade: { mode: 'cut', at: 0.1 }, texture: { amount: 0.8 } });
-  pic.shape({ points: SH.slab(lx, ly - 100, 92, 140, 0.45), color: '#f08a3a', emissive: 0.85, shade: null, round: 0, texture: { amount: 1.6, angle: 0.8, speckle: 0.6 }, edge: { rough: 0.8 } });
-  pic.shape({ points: SH.blob(lx, ly - 100, 32, 42, { seed: 2, n: 7 }), color: '#fff0b0', emissive: 1.5, shade: null, round: 0, texture: { amount: 0.6, angle: 0.8 }, edge: { soft: 6, rough: 2.5 } });
-  pic.shape({ points: [[lx - 50, ly - 170], [lx + 50, ly - 170], [lx + 40, ly - 190], [lx - 40, ly - 190]], color: '#3f443b', receive: 0.3, shade: { mode: 'cut', at: 0.1 }, texture: { amount: 0.8 } });
-  pic.shape({ points: SH.slab(lx, ly - 172, 116, 16, 0.4), color: '#4a4f44', receive: 0.3, shade: { mode: 'cut', at: 0.1 }, texture: { amount: 0.8 } });
-  for (const s of [-1, 1]) pic.shape({ points: SH.slab(lx + s * 54, ly - 100, 9, 150, 0.4), color: '#3a3e36', receive: 0.3, shade: null, texture: { amount: 0.5 }, edge: { inner: 3 } });
-  pic.light({ x: lx, y: ly - 100, z: 46, color: '#ffbf66', intensity: 2.2, range: 640, rim: 1.0, bloom: 46, floor: ly });
-  // fireflies and sparkles
-  for (let i = 0; i < 30; i++) pic.sparkle({ x: r.range(40, W - 40), y: r.range(120, 660), size: r.range(10, 15), kind: 'firefly', color: '#eaf58a', intensity: 0.9 });
-  for (let i = 0; i < 11; i++) pic.sparkle({ x: r.range(60, W - 60), y: r.range(40, 640), size: r.range(16, 30), kind: 'star', color: '#ffe39a', intensity: 1.3 });
-  return { pic, W, H };
-}
-
 function row4() {
-  const { pic, W, H } = night();
+  const { pic, W, H, update } = night();
   const [el] = cells('r4', [[W, H, 'lantern lights trunk, ground and head; fireflies; sparkles; far / mid / near haze']]);
-  return { views: [{ picture: pic, el, cam: { x: W / 2, y: H / 2, zoom: 1 } }], update() {} };
+  return { views: [{ picture: pic, el, cam: { x: W / 2, y: H / 2, zoom: 1 } }], update };
 }
 
 // ------------------------------------------------------------------ row 5
@@ -211,59 +143,4 @@ function row5() {
 }
 
 // ------------------------------------------------------------------ main
-const canvas = document.getElementById('gl');
-const renderer = new Renderer(canvas, { pageBg: [0.106, 0.11, 0.118], seed: 7 });
-let rows;
-if (SOLO === '4') {
-  document.body.classList.add('solo');
-  const { pic, W, H } = night();
-  const el = document.createElement('div');
-  el.style.cssText = 'position:absolute;left:0;top:0;width:100vw;height:100vh';
-  document.body.appendChild(el);
-  const view = { picture: pic, el, cam: { x: W / 2, y: H / 2, zoom: 1 } };
-  rows = [{ views: [view], update() { view.cam.zoom = Math.max(innerWidth / W, innerHeight / H); } }];
-} else {
-  rows = [row1(), row2(), row3(), row4(), row5()];
-}
-const views = rows.flatMap((r) => r.views);
-
-function layout() {
-  const w = SOLO ? innerWidth : document.documentElement.scrollWidth;
-  const h = SOLO ? innerHeight : document.documentElement.scrollHeight;
-  canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
-  renderer.dpr = Math.min(window.devicePixelRatio || 1, 2);
-  renderer.resize(w * renderer.dpr, h * renderer.dpr);
-  for (const v of views) { const b = v.el.getBoundingClientRect(); v.rect = { x: b.left + scrollX, y: b.top + scrollY, w: b.width, h: b.height }; }
-}
-
-function frame(t) {
-  for (const r of rows) r.update(t);
-  renderer.render(views, t);
-}
-
-layout();
-addEventListener('resize', layout);
-const hud = document.getElementById('hud');
-window.__stats = () => ({ ...renderer.stats, width: renderer.size[0], height: renderer.size[1], float16: renderer.floatOK });
-window.__bench = (n = 30, t0 = 1) => {
-  const gl = renderer.gl, px = new Uint8Array(4);
-  frame(t0); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-  const s = performance.now();
-  for (let i = 0; i < n; i++) { frame(t0 + i / 60); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
-  return (performance.now() - s) / n;
-};
-window.__redraw = () => { layout(); if (FIXED_T !== null) frame(FIXED_T); };
-if (FIXED_T !== null) {
-  layout(); frame(FIXED_T);
-  requestAnimationFrame(() => { window.__ready = true; });
-} else {
-  let last = performance.now(), acc = 0, cnt = 0;
-  const loop = (now) => {
-    acc += now - last; last = now; cnt++;
-    if (acc > 500) { hud.textContent = `${(acc / cnt).toFixed(1)} ms · ${renderer.stats.triangles} tris · ${renderer.stats.drawCalls} draws`; acc = 0; cnt = 0; }
-    frame(now / 1000);
-    requestAnimationFrame(loop);
-  };
-  requestAnimationFrame(loop);
-  window.__ready = true;
-}
+run(() => [row1(), row2(), row3(), row4(), row5()], { solo: q.get('solo') === '4' ? night : null });
