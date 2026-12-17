@@ -19,13 +19,14 @@ engine/
 kit/            reusable objects built on the engine (like ../src/kit/): palette (sampled from the
                 reference), wind (one travelling wind field + per-kind response), rig (bones that
                 the wind moves), plants, trees (species grown from numbers), props, land,
-                figure (people and a pocong built from a posed skeleton and tubes, rigged: a bone per
-                joint, planted-foot IK), motion (principles of animation as pure functions of t),
+                figure (tube, the pocong), human (the standard human: one rig, personas as data),
+                motion (principles of animation as pure functions of t),
                 breath (the breathing kit). Scenes import kit/index.js
 night.js        the night test picture, composed only from the kit (+ the skin test blob)
 horror.js/.html a 12 s horror film: a graveyard at night, a man with a lantern and a pocong that hops
                 (kit/figure.js), dark DREAD paints; acting() is the timeline (solo page; ?t=7.3 one frame,
-                ?cam=x,y,zoom looks closely, ?notan=1 the silhouette check)
+                ?cam=x,y,zoom looks closely, ?notan=1 the silhouette check, ?persona=kakek who acts)
+people.html/.js the persona sheet: every persona at ease and crouched in fear (?t=0..2 the crouch)
 sheet.js        shared harness of the sheets: cells, layout, frame loop, shot hooks
 lab.html/.js    medium test sheet (rows 1-5), ?t=2 freezes time, ?solo=4 night at full screen,
                 ?cam=x,y,zoom (solo) looks closely at one spot
@@ -37,7 +38,8 @@ tools/crop.py   crop/scale a shot for side-by-side reading (uv run --with pillow
 tools/film.mjs  many frames in one Chrome session (window.__seek): --times or --from/--to/--fps,
                 --crop, --sheet (contact sheet), --mp4 (ffmpeg)
 tools/motion.mjs  the film's motion measured in node: pops (velocity change per 24 fps frame), dead
-                holds, planted-foot slide, lantern swing, pocong squash/stretch
+                holds, planted-foot slide, lantern swing, pocong squash/stretch; fails (exit 1) on a
+                joint gap between separate parts, a knee bent backward or a sliding foot (--persona)
 tools/loop.sh   one judged acting round: motion.json + sheet/hop/take/recoil contact sheets
 refs/           reference pictures (+ refs/crops/)
 ```
@@ -139,6 +141,7 @@ pic.shape({
   ground: false,               // receding floor plane (light pools on it)
   receive: 1,                  // how much point light it takes (lamp parts: 0.3)
   emissive: 0,                 // >0 writes to the emissive mask (bloom source)
+  skin: (x, y) => [boneA, boneB, w],  // per vertex: its own bone pair (a limb bending at 2 joints)
   cast: false,                 // casts 2D shadows and contact shadows from point lights
   spot: { x, y, r, amount, color },  // soft painted spot, e.g. cheek blush
   drift: { color: '#3f8a6a', amount: 0.35 },  // second paint picked up in places
@@ -177,8 +180,10 @@ K.animate(pic, t, k = 1);                  // per frame: everything moves in the
 K.NIGHT                                     // the paints, sampled from refs/night-lantern.png
 K.tube(J, { capStart, capEnd })            // J = [[x, y, rLeft, rRight]]: raw outline + pointAt(t, v)
 K.skeleton(x, y, h, K.POSES.recoil, face)  // posed joints in head units (8.5 heads), feet on (x, y)
-K.man(pic, x, y, h, { P, pose, face, notan }) // -> { J, B (bones), hand, mouth, knuckF, sternum }; K.pocong(pic, x, y, h, { P, lean, bow, tilt, notan })
-K.poseMan(man, pose, { hip: [dx, dy] /* u */, breath, shrug, wrist })  // per frame -> { grip, head, chest, handF }
+K.human(pic, x, y, h, { persona: 'kakek' | {...}, P, pose, face, expr: 'fear' | 'calm', notan }) // -> { J, B (bones), hand, mouth, knuckF, sternum, skirt }
+K.PERSONAS                                  // villager kakek ibu pemuda anak; K.man = human with 'villager'
+K.poseHuman(man, pose, { hip: [dx, dy] /* u */, breath, shrug, wrist, headTurn })  // per frame -> { grip, head, chest, handF, knees }
+K.pocong(pic, x, y, h, { P, lean, bow, tilt, notan })
 K.posePocong(pg, { x, y, sq /* height factor */, rot, lag, bend, head, nod, headLag, swell })
 K.reachMouth(man, pose, { hip, to: 'mouth' | 'sternum', gap })        // IK: far-arm angles for a contact
 K.M.keys([[t, value, 'io' | 'cr' | 'in' | 'out' | 'back' | 'linear']]) // value: number, array or object
@@ -200,7 +205,18 @@ for the scene's light (under-lit by a lamp, the lit planes are the undersides). 
 thin broken line in the shade family. (6) Judge `notan: true` (flat dark) at thumbnail before
 any colour: if the silhouette does not read, colour will not save it.
 
-**Acting** (`kit/motion.js`, `kit/breath.js`, `poseMan`/`posePocong`/`reachMouth` in figure.js)
+**The standard human** (`kit/human.js`) (owner, 2026-12-17: one standard human reused for other
+stories; personas swap who acts). The body is one rig: every limb is ONE tube through hip -> knee ->
+ankle (shoulder -> elbow -> wrist) skinned per vertex over its bones (`skin`, blends round each
+joint), so it bends and never comes apart; hands and feet sit on bones pivoting at the wrist and
+ankle. Knees bend forward only (IK). Clothes are layers on the same skin (sleeve and trouser cut
+along the limb's profile), or a skirt/sarong on the pelvis that turns with the thighs and is
+widened every frame to cover both knees (and bunched so its hem stays off the ground). A persona
+is data: heads tall (limbs scale by (heads - 1) / 7.5), tall, build, hunch, stoop (posture added
+to every pose, so the same pose keys drive everyone), belly/bust/hips, nose, soft, age, hair,
+cap, veil, beard, top, bottom, paints. A new person = a new PERSONAS entry, never a new body.
+
+**Acting** (`kit/motion.js`, `kit/breath.js`, `poseHuman`/`reachMouth` in human.js, `posePocong` in figure.js)
 (owner, 2026-12-17: animation is judged by an LLM judge each round, at least 10 rounds). Meshes are
 built once in a build pose (`POSES.wary`, the middle of the acting range); every frame only bones
 move. The stack, in order: (1) **keys** of poses (absolute angles, as POSES) with an ease per
@@ -401,3 +417,9 @@ is for comparing rounds, not a GPU number; check real fps with the HUD in a brow
     is a small jolt inside the held pose.
 61. **A tight crop shown small** hides squash and stretch from the judge; measure it
     (`motion.mjs` pocongHeight) and crop the evidence so the subject fills the frame.
+62. **The man had no thighs and unboned feet; his shins were loose tubes with round caps**, hidden by a
+    rigid sarong: in a crouch the knee caps stuck out as floating stumps ("kakinya lepas"). And the
+    IK bent each knee "the way the build pose bends it", but the build pose had the far knee
+    hyperextended (shin angle forward of the thigh), so that knee folded backward in every crouch.
+    Build every limb whole and skinned, knees bend forward only, and `motion.mjs` fails on a gap
+    or a backward knee.

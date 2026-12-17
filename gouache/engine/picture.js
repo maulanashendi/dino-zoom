@@ -94,20 +94,21 @@ export class Picture {
     const b0 = bones[0].index, b1 = (bones[1] ?? bones[0]).index;
     const nv = mesh.d.length;
     const bw = new Float32Array(nv * 3);
-    for (let i = 0; i < nv; i++) {
-      const w = o.weight && bones[1] ? o.weight(mesh.pos[i * 2], mesh.pos[i * 2 + 1]) : 0;
-      bw[i * 3] = b0; bw[i * 3 + 1] = b1; bw[i * 3 + 2] = w;
-    }
+    // o.skin(x, y) -> [boneA, boneB, weight of B]: every vertex picks its own pair (a limb that
+    // bends at several joints in one shape); else one pair for the shape, blended by o.weight
+    const skin = o.skin ? (x, y) => { const [a, b, w] = o.skin(x, y); return [a.index, b.index, w]; }
+      : (x, y) => [b0, b1, o.weight && bones[1] ? o.weight(x, y) : 0];
+    for (let i = 0; i < nv; i++) bw.set(skin(mesh.pos[i * 2], mesh.pos[i * 2 + 1]), i * 3);
     // far layers get no strokes: their per-stroke variation is ~0 after haze, so they would
     // only cost fragments (overdraw) for nothing. Pass strokes:{} to force them.
     const far = (o.depth ?? 0) >= 0.6 && !o.strokes;
     const st = o.strokes === false || !tx || far ? [] :
       buildStrokes(mesh.poly, f, { angle: tx.angle, ...(o.strokes || {}) }, rng(seed, 4242));
-    const wfn = o.weight && bones[1] ? o.weight : null;
+
     p[12 * 4] = o.cast ? 1 : 0;                               // casts 2D shadows
     p[10 * 4 + 2] = st.length ? 1 : 0;
     p[10 * 4 + 3] = (o.strokes && o.strokes.contrast) ?? 1;   // how much strokes differ from each other
-    this.shapes.push({ id, mesh, params: p, bw, b0, b1, wfn, strokes: st });
+    this.shapes.push({ id, mesh, params: p, bw, skin, strokes: st });
     this.dirty = true;
     return id;
   }
@@ -172,7 +173,7 @@ export class Picture {
           const x = st.x + dx * hl * a - dy * hw * b, y = st.y + dy * hl * a + dx * hw * b;
           const o = (v + k) * F;
           vb[o] = x; vb[o + 1] = y; vb[o + 2] = -100;
-          vb[o + 5] = s.b0; vb[o + 6] = s.b1; vb[o + 7] = s.wfn ? s.wfn(x, y) : 0; vb[o + 8] = s.id;
+          const sk = s.skin(x, y); vb[o + 5] = sk[0]; vb[o + 6] = sk[1]; vb[o + 7] = sk[2]; vb[o + 8] = s.id;
           vb[o + 9] = (a + 1) / 2; vb[o + 10] = b; vb[o + 11] = st.kind; vb[o + 12] = st.seed;
           vb[o + 13] = st.x; vb[o + 14] = st.y; vb[o + 15] = st.len; vb[o + 16] = st.wid;
         });

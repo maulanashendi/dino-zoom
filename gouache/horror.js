@@ -108,9 +108,10 @@ export function horror(o = {}) {
   const pg = K.pocong(pic, 1110, 712, 450, { P, notan, bow: 0.12, tilt: -0.28 });
   pic.light({ x: 1270, y: 150, z: 260, color: '#9fb4c8', intensity: 0.35, range: 900, rim: 2.2, floor: 712 });   // the moon: a cold rim
   pic.light({ x: 1180, y: 380, z: 140, color: P.sick, intensity: 0.38, range: 480, rim: 1.2, floor: 712 });
-  const mn = K.man(pic, 300, 880, 610, { P, notan, pose: K.POSES.wary });
-  // the lantern hangs from his fist on its own bone: a pendulum driven by the hand
-  const ls = 0.42 * 610 / 560, lb = pic.bone({});
+  const ps = K.personaOf(o.persona ?? 'villager'), mh = 610 * (ps.tall ?? 1);
+  const mn = K.human(pic, 300, 880, mh, { P, notan, persona: ps, pose: K.POSES.wary });
+  // the lantern hangs from the fist on its own bone: a pendulum driven by the hand
+  const ls = 0.42 * mh / 560, lb = pic.bone({});
   const lx = mn.hand[0], ly = mn.hand[1] + 242 * ls;
   const lamp = K.lantern(pic, lx, ly, ls, { light: P.lamp, glass: '#d8662a', intensity: 1.7, range: 560, floor: 880, bone: lb });
   const glass = [lx, ly - 100 * ls];
@@ -141,14 +142,14 @@ export const MP = {
   look: { ...K.POSES.wary, spine: [-0.04, 0.1, 0.46], neck: 0.95, head: 0.45, armN: [0.38, 0.98] },
   look2: { ...K.POSES.wary, spine: [-0.05, 0.07, 0.42], neck: 0.85, head: 0.3, armN: [0.22, 0.85] },                                         // eyes on the ground ahead
   up: { ...K.POSES.wary, neck: 0.55, head: -0.12 },                                           // looks up, toward the graves
-  dip: { spine: [0.06, 0.22, 0.56], neck: 0.9, head: 0.32, armN: [0.26, 0.86], armF: [0.12, 0.95], legN: [0.16, -0.02], legF: [-0.22, -0.14] }, // anticipation: a duck
-  take: { spine: [-0.38, -0.3, 0.02], neck: 0.3, head: -0.05, armN: [-0.7, -0.4], armF: [1.2, 3.5], legN: [0.16, -0.02], legF: [-0.22, -0.14] }, // the startle: up and back, hand to the mouth
-  peer: { spine: [-0.12, 0.0, 0.4], neck: 0.9, head: 0.12, armN: [1.05, 1.5], armF: [0.25, 2.15], legN: [0.16, -0.02], legF: [-0.22, -0.14] }, // lantern out, straining to see
-  crouch: { spine: [0.04, 0.18, 0.55], neck: 1.0, head: 0.38, armN: [0.55, 1.15], armF: [0.15, 1.2], legN: [0.16, -0.02], legF: [-0.22, -0.14] },  // anticipation of the recoil
-  recoil: { spine: [-0.46, -0.38, -0.04], neck: 0.36, head: 0.04, armN: [-0.75, -0.45], armF: [1.25, 3.45], legN: [0.16, -0.02], legF: [-0.22, -0.14] }, // flinch back, arm up to the face
+  dip: { spine: [0.06, 0.22, 0.56], neck: 0.9, head: 0.32, armN: [0.26, 0.86], armF: [0.12, 0.95], legN: [0.16, -0.02], legF: [-0.2, -0.28] }, // anticipation: a duck
+  take: { spine: [-0.38, -0.3, 0.02], neck: 0.3, head: -0.05, armN: [-0.7, -0.4], armF: [1.2, 3.5], legN: [0.16, -0.02], legF: [-0.2, -0.28] }, // the startle: up and back, hand to the mouth
+  peer: { spine: [-0.12, 0.0, 0.4], neck: 0.9, head: 0.12, armN: [1.05, 1.5], armF: [0.25, 2.15], legN: [0.16, -0.02], legF: [-0.2, -0.28] }, // lantern out, straining to see
+  crouch: { spine: [0.04, 0.18, 0.55], neck: 1.0, head: 0.38, armN: [0.55, 1.15], armF: [0.15, 1.2], legN: [0.16, -0.02], legF: [-0.2, -0.28] },  // anticipation of the recoil
+  recoil: { spine: [-0.46, -0.38, -0.04], neck: 0.36, head: 0.04, armN: [-0.75, -0.45], armF: [1.25, 3.45], legN: [0.16, -0.02], legF: [-0.2, -0.28] }, // flinch back, arm up to the face
   // flinch: a jolt inside the cower (head jerks back, chest pulls away), never a new pose
-  flinch: { spine: [-0.38, -0.22, 0.18], neck: 0.45, head: -0.08, armN: [-0.9, -0.55], armF: [1.2, 3.45], legN: [0.16, -0.02], legF: [-0.22, -0.14] },
-  cower: { spine: [-0.26, -0.08, 0.32], neck: 0.62, head: 0.5, armN: [-0.85, -0.5], armF: [1.1, 3.35], legN: [0.16, -0.02], legF: [-0.22, -0.14] },     // shrinking behind the lantern
+  flinch: { spine: [-0.38, -0.22, 0.18], neck: 0.45, head: -0.08, armN: [-0.9, -0.55], armF: [1.2, 3.45], legN: [0.16, -0.02], legF: [-0.2, -0.28] },
+  cower: { spine: [-0.26, -0.08, 0.32], neck: 0.62, head: 0.5, armN: [-0.85, -0.5], armF: [1.1, 3.35], legN: [0.16, -0.02], legF: [-0.2, -0.28] },     // shrinking behind the lantern
 };
 const flat = (p, hip) => [...p.spine, p.neck, p.head, ...p.armN, ...p.armF, ...hip];
 // a breakdown between two keys: the body (spine, head) is `kb` of the way, the arms only `ka` (the
@@ -222,7 +223,7 @@ function acting(mn, pg, L) {
     return { p: unflat(v), b: br(t), fr };
   };
   const shrug = keys([[0, 0], [8.8, 0], [9.25, 0.18], [12, 0.18]]);   // cowering: shoulders up to the ears
-  const at = (t) => { const m = manPose(t); return K.poseMan(mn, m.p, { hip: m.p.hip, breath: m.b, shrug: shrug(t) }); };
+  const at = (t) => { const m = manPose(t); return K.poseHuman(mn, m.p, { hip: m.p.hip, breath: m.b, shrug: shrug(t) }); };
   const grip0 = mn.hand;
   const swing = pendulum((t) => at(t).grip, { L: L.glass[1] - grip0[1], damp: 3.2, dampAt: (t) => (t > 10.1 && t < 10.7 ? 2 : (t > 4.4 && t < 6.3) || (t > 7.5 && t < 9.2) ? 1.6 : 1), limit: 0.42, t1: T1 });
   return (t) => {

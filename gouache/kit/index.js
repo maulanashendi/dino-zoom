@@ -6,6 +6,7 @@ export { plant, grove, pickSpecies, SPECIES, MIX, RAMPS } from './trees.js';
 export { grassTuft, bush, leafSpray, flower, tree } from './plants.js';
 export { lantern, rock } from './props.js';
 export { sky, forest, bank, meadow, fireflies, stars } from './land.js';
-export { tube, skeleton, man, pocong, poseMan, posePocong, reachMouth, HUMAN, POSES } from './figure.js';
+export { tube, pocong, posePocong } from './figure.js';
+export { human, man, poseHuman, poseMan, reachMouth, skeleton, posture, lengths, personaOf, HUMAN, POSES, PERSONAS } from './human.js';
 export * as M from './motion.js';
 export { breath } from './breath.js';

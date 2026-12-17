@@ -16,7 +16,7 @@
 <script type="module">
   import { run, q } from './sheet.js';
   import { horror } from './horror.js';
-  run(null, { solo: () => horror({ boil: q.get('boil') === '0' ? 0 : 1, notan: q.get('notan') === '1' }) });
+  run(null, { solo: () => horror({ boil: q.get('boil') === '0' ? 0 : 1, notan: q.get('notan') === '1', persona: q.get('persona') || undefined }) });
 </script>
 </body>
 </html>
