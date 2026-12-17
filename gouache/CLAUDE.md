@@ -179,7 +179,9 @@ lengths in head units (semi-real, elongated: 8.5 heads, thin limbs, because it f
 than a storybook figure). (2) Every part a tube through its joints, a radius per side, so back and
 belly, calf and shin differ. (3) The tube is the body's map: ties, folds and colour zones are put on
 it with `pointAt(t, v)`; folds at constant v converge by themselves at every pinch (a tie).
-(4) Faces are value shapes on planes (socket, hollow cheek, cheekbone, jaw underside), designed
+(4) Faces are constructed (Loomis thirds: hairline, brow, nose base, chin; in profile a nose
+wing, lips round the mouth, an eye wedge, an ear under the brow line, the neck entering under the
+ear) with value shapes on planes (socket, hollow cheek, cheekbone, jaw underside), designed
 for the scene's light (under-lit by a lamp, the lit planes are the undersides). (5) Figures get a
 thin broken line in the shade family. (6) Judge `notan: true` (flat dark) at thumbnail before
 any colour: if the silhouette does not read, colour will not save it.
