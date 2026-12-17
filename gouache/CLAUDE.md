@@ -21,6 +21,8 @@ kit/            reusable objects built on the engine (like ../src/kit/): palette
                 the wind moves), plants, trees (species grown from numbers), props, land.
                 Scenes import kit/index.js
 night.js        the night test picture, composed only from the kit (+ the skin test blob)
+horror.js/.html a graveyard at night, a man with a lantern and a pocong: figures painted shape by
+                shape on bones, dark DREAD paints (solo page; ?cam=x,y,zoom looks closely)
 sheet.js        shared harness of the sheets: cells, layout, frame loop, shot hooks
 lab.html/.js    medium test sheet (rows 1-5), ?t=2 freezes time, ?solo=4 night at full screen,
                 ?cam=x,y,zoom (solo) looks closely at one spot
