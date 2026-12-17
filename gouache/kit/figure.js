@@ -440,6 +440,6 @@ export function posePocong(pg, o = {}) {
   // nod (0..1): a head bowed toward us drops on the neck and foreshortens (a turn out of the picture plane)
   const nod = o.nod ?? 0;
   const hl = o.headLag ?? [0, 0];
-  const hM = place(pg.hb, pg.neck, [nk[0] + hl[0], nk[1] + hl[1] + nod * 0.6 * pg.u], rot + (o.bend ?? 0) + (o.head ?? 0), Math.sqrt(sx), Math.sqrt(sy) * (1 - 0.3 * nod));
+  const hM = place(pg.hb, pg.neck, [nk[0] + hl[0], nk[1] + hl[1] + nod * 0.3 * pg.u], rot + (o.bend ?? 0) + (o.head ?? 0), Math.sqrt(sx), Math.sqrt(sy) * (1 - 0.2 * nod));
   return { feet, neck: nk, head: hM, chest: uM(pg.chest) };
 }
