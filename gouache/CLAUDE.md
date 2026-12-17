@@ -18,11 +18,12 @@ engine/
   hash.js       hash32, hash01, rng(seed...), noise1
 kit/            reusable objects built on the engine (like ../src/kit/): palette (sampled from the
                 reference), wind (one travelling wind field + per-kind response), rig (bones that
-                the wind moves), plants, trees (species grown from numbers), props, land.
+                the wind moves), plants, trees (species grown from numbers), props, land,
+                figure (people and a pocong built from a posed skeleton and tubes).
                 Scenes import kit/index.js
 night.js        the night test picture, composed only from the kit (+ the skin test blob)
-horror.js/.html a graveyard at night, a man with a lantern and a pocong: figures painted shape by
-                shape on bones, dark DREAD paints (solo page; ?cam=x,y,zoom looks closely)
+horror.js/.html a graveyard at night, a man with a lantern and a pocong (kit/figure.js), dark DREAD
+                paints (solo page; ?cam=x,y,zoom looks closely, ?notan=1 the silhouette check)
 sheet.js        shared harness of the sheets: cells, layout, frame loop, shot hooks
 lab.html/.js    medium test sheet (rows 1-5), ?t=2 freezes time, ?solo=4 night at full screen,
                 ?cam=x,y,zoom (solo) looks closely at one spot
@@ -167,7 +168,21 @@ K.SPECIES                                   // oak linden spread poplar birch fa
 K.setWind(pic, K.makeWind({ seed, width, travel, period, breeze, gusts, strength }));  // optional
 K.animate(pic, t, k = 1);                  // per frame: everything moves in the one wind (o.still: no sway)
 K.NIGHT                                     // the paints, sampled from refs/night-lantern.png
+K.tube(J, { capStart, capEnd })            // J = [[x, y, rLeft, rRight]]: raw outline + pointAt(t, v)
+K.skeleton(x, y, h, K.POSES.recoil, face)  // posed joints in head units (8.5 heads), feet on (x, y)
+K.man(pic, x, y, h, { P, pose, face, notan }) // -> { J, hb, hand, neck }; K.pocong(pic, x, y, h, { P, lean, bow, tilt, notan })
 ```
+
+**Figures** (`kit/figure.js`, after dino-zoom's `src/kit/beast.js`) (owner, 2026-12-17): never a
+figure from hand-typed polygons per part. (1) A skeleton posed by angles on a line of action,
+lengths in head units (semi-real, elongated: 8.5 heads, thin limbs, because it frightens more
+than a storybook figure). (2) Every part a tube through its joints, a radius per side, so back and
+belly, calf and shin differ. (3) The tube is the body's map: ties, folds and colour zones are put on
+it with `pointAt(t, v)`; folds at constant v converge by themselves at every pinch (a tie).
+(4) Faces are value shapes on planes (socket, hollow cheek, cheekbone, jaw underside), designed
+for the scene's light (under-lit by a lamp, the lit planes are the undersides). (5) Figures get a
+thin broken line in the shade family. (6) Judge `notan: true` (flat dark) at thumbnail before
+any colour: if the silhouette does not read, colour will not save it.
 
 **Wind** (after code-frames/codeframes-anime-scenes, MIT): one field per picture
 (`kit/wind.js`): a breeze that breathes plus gusts that rise fast, fade slowly and travel
@@ -332,4 +347,8 @@ is for comparing rounds, not a GPU number; check real fps with the HUD in a brow
 52. **A broad almond leaf with a cut shade down its middle** in the darkest paint reads as a
     black pill against a night sky. Narrow leaves, soft shade, never the darkest tone on a
     spray; small at the base, fullest past the middle.
-
+53. **Figures as hand-typed polygons per part** (a slab torso, a 3-point ribbon arm, a blob
+    head) read as a paper doll: pipe arms, no joints, every part shaded as its own dome, a
+    face like an emoji. Build them from a posed skeleton and tubes (kit/figure.js).
+54. **Folds at even spacing, each with a lit ridge** read as pinstripe pyjamas. Two or three
+    per section, irregular, broad and soft; ridges only sometimes.

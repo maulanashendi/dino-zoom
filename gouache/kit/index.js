@@ -6,3 +6,4 @@ export { plant, grove, pickSpecies, SPECIES, MIX, RAMPS } from './trees.js';
 export { grassTuft, bush, leafSpray, flower, tree } from './plants.js';
 export { lantern, rock } from './props.js';
 export { sky, forest, bank, meadow, fireflies, stars } from './land.js';
+export { tube, skeleton, man, pocong, HUMAN, POSES } from './figure.js';
