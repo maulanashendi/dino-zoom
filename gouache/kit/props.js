@@ -8,25 +8,26 @@ import { NIGHT as P } from './palette.js';
 // emissive (the bloom source), and it adds the point light that falls on everything near.
 // Returns the light's index.
 export function lantern(pic, x, y, s = 1, o = {}) {
+  const sh = (o2) => pic.shape({ bone: o.bone, ...o2 });   // o.bone: the lantern swings on it
   const metal = { receive: 0.3, texture: { amount: 0.8 }, strokes: false };
   const cut = { mode: 'cut', at: 0.1 };
   const gy = y - 100 * s;                                    // glass center
   // handle: one ribbon over the cap
   const hr = 46 * s, hy = y - 196 * s, arc = [];
   for (let i = 0; i <= 8; i++) { const a = Math.PI * (1.05 + 0.9 * (i / 8)); arc.push([x + Math.cos(a) * hr, hy + Math.sin(a) * hr]); }
-  pic.shape({ points: SH.ribbon(arc, 7 * s), color: o.metal ?? P.metal, ...metal, shade: null, edge: { rough: 0.6, inner: 2 } });
+  sh({ points: SH.ribbon(arc, 7 * s), color: o.metal ?? P.metal, ...metal, shade: null, edge: { rough: 0.6, inner: 2 } });
   // base plate
-  pic.shape({ points: SH.slab(x, y - 14 * s, 112 * s, 26 * s, 0.3), color: o.metal ?? P.metal, ...metal, shade: cut });
+  sh({ points: SH.slab(x, y - 14 * s, 112 * s, 26 * s, 0.3), color: o.metal ?? P.metal, ...metal, shade: cut });
   // glass and flame
-  pic.shape({ points: SH.slab(x, gy, 92 * s, 140 * s, 0.45), color: o.glass ?? P.glass, emissive: 0.85, shade: null, round: 0, strokes: false,
+  sh({ points: SH.slab(x, gy, 92 * s, 140 * s, 0.45), color: o.glass ?? P.glass, emissive: 0.85, shade: null, round: 0, strokes: false,
     texture: { amount: 1.6, angle: 0.8, speckle: 0.6 }, edge: { rough: 0.8 } });
-  pic.shape({ points: SH.blob(x, gy + 6 * s, 20 * s, 28 * s, { seed: 2, n: 7 }), color: o.flame ?? P.flame, emissive: 1.2, shade: null, round: 0, strokes: false,
+  sh({ points: SH.blob(x, gy + 6 * s, 20 * s, 28 * s, { seed: 2, n: 7 }), color: o.flame ?? P.flame, emissive: 1.2, shade: null, round: 0, strokes: false,
     texture: { amount: 0.6, angle: 0.8 }, edge: { soft: 6, rough: 2.5 } });
   // cap: a trapezoid hood and a rim
-  pic.shape({ points: [[x - 50 * s, y - 170 * s], [x + 50 * s, y - 170 * s], [x + 40 * s, y - 190 * s], [x - 40 * s, y - 190 * s]], color: o.metal ?? P.metal, ...metal, shade: cut });
-  pic.shape({ points: SH.slab(x, y - 172 * s, 116 * s, 16 * s, 0.4), color: o.metal ?? P.metal, ...metal, shade: cut });
+  sh({ points: [[x - 50 * s, y - 170 * s], [x + 50 * s, y - 170 * s], [x + 40 * s, y - 190 * s], [x - 40 * s, y - 190 * s]], color: o.metal ?? P.metal, ...metal, shade: cut });
+  sh({ points: SH.slab(x, y - 172 * s, 116 * s, 16 * s, 0.4), color: o.metal ?? P.metal, ...metal, shade: cut });
   // two side bars of the frame
-  for (const side of [-1, 1]) pic.shape({ points: SH.slab(x + side * 54 * s, gy, 9 * s, 150 * s, 0.4), color: o.frame ?? P.metalDark, ...metal, shade: null, edge: { inner: 3 } });
+  for (const side of [-1, 1]) sh({ points: SH.slab(x + side * 54 * s, gy, 9 * s, 150 * s, 0.4), color: o.frame ?? P.metalDark, ...metal, shade: null, edge: { inner: 3 } });
   return pic.light({ x, y: gy, z: 46 * s, color: o.light ?? P.lamp, intensity: o.intensity ?? 2.2, range: o.range ?? 640 * s, rim: 1.0, bloom: 46 * s, floor: o.floor ?? y });
 }
 

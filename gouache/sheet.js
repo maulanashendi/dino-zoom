@@ -55,6 +55,7 @@ export function run(makeRows, o = {}) {
     for (let i = 0; i < n; i++) { frame(t0 + i / 60); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
     return (performance.now() - s) / n;
   };
+  window.__seek = (t) => { frame(t); return renderer.stats; };   // tools/film.mjs: render any frame
   window.__redraw = () => { layout(); if (FIXED_T !== null) frame(FIXED_T); };
   if (FIXED_T !== null) {
     layout(); frame(FIXED_T);

@@ -11,6 +11,7 @@ import { rng } from '../engine/hash.js';
 import * as SH from '../engine/shapes.js';
 import { mix } from '../engine/color.js';
 import { pivot } from './rig.js';
+import { place } from './motion.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const cr = (a, b, c, d, t) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
@@ -80,6 +81,9 @@ export const POSES = {
   // frozen in fear: weight back on the far leg, chest caved, head pushed forward to see,
   // the lantern held out at arm's length, the other hand clutched at the chest
   recoil: { spine: [-0.16, -0.04, 0.42], neck: 0.85, head: 0.24, armN: [0.5, 1.62], armF: [0.15, 2.2], legN: [0.22, -0.02], legF: [-0.3, -0.2] },
+  // wary: the build pose of the acting rig, in the middle of the range it will act in (every limb
+  // a moderate turn away from any pose): a stoop, the lantern held low in front, the far arm loose
+  wary: { spine: [-0.06, 0.04, 0.36], neck: 0.7, head: 0.12, armN: [0.3, 0.9], armF: [0.1, 0.9], legN: [0.16, -0.02], legF: [-0.22, -0.14] },
 };
 
 const down = (a, f) => [Math.sin(a) * f, Math.cos(a)];
@@ -130,20 +134,25 @@ export function man(pic, x, y, h, o = {}) {
     return tube([[...heel, r(0.11)], [...[ank[0] + f * r(0.3), J.ground - r(0.12)], r(0.12)], [...toe, r(0.06)]], { step: 3 }).poly;
   };
   // a hand: a fist (clutching) as a squarish knot with the thumb over it
-  const fist = (w, dir, c) => {
+  const fist = (w, dir, c, bone) => {
     const a = Math.atan2(dir[1], dir[0]), pts = SH.blob(w[0] + Math.cos(a) * r(0.14), w[1] + Math.sin(a) * r(0.14), r(0.17), r(0.13), { seed: R() * 1e6, n: 8, irregular: 0.14, rot: a });
-    paint({ points: pts, ...skin(c) });
+    paint({ points: pts, ...skin(c), bone });
   };
-  const hb = pic.bone({});           // head bone: trembles about the neck
+  // one bone per jointed part; poseMan() places them every frame (legs by IK, feet planted)
+  const B = {}; for (const k of ['pelvis', 'skirt', 'chest', 'neck', 'head', 'uaN', 'faN', 'hN', 'uaF', 'faF', 'hF', 'thN', 'shN', 'thF', 'shF']) B[k] = pic.bone({});
+  const hb = B.head;
+  const sstep = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+  const torsoW = { bones: [B.pelvis, B.chest], weight: (px, py) => sstep(J.waist[1] + 0.35 * u, J.waist[1] - 0.45 * u, py) };
+  const skirtW = { bones: [B.pelvis, B.skirt], weight: (px, py) => sstep(J.hip[1] - 0.1 * u, (J.legN[1][1] + J.legF[1][1]) / 2, py) };
   // 1. the far arm, darker, its hand clutched at the chest
   const [sF, eF, wF] = J.armF;
-  paint({ points: seg(sF, eF, 0.17, 0.14, 0.12), ...skin(far(P.skin)), receive: 0.35 });
-  paint({ points: seg(sF, [sF[0] + (eF[0] - sF[0]) * 0.55, sF[1] + (eF[1] - sF[1]) * 0.55], 0.25, 0.23, 0.2, 0), ...cloth(far(P.shirt), far(P.shirtShade)) });
-  paint({ points: seg(eF, wF, 0.14, 0.15, 0.1), ...skin(far(P.skin)), receive: 0.35 });
-  fist(wF, [wF[0] - eF[0], wF[1] - eF[1]], far(P.skin));
+  paint({ points: seg(sF, eF, 0.17, 0.14, 0.12), ...skin(far(P.skin)), receive: 0.35, bone: B.uaF });
+  paint({ points: seg(sF, [sF[0] + (eF[0] - sF[0]) * 0.55, sF[1] + (eF[1] - sF[1]) * 0.55], 0.25, 0.23, 0.2, 0), ...cloth(far(P.shirt), far(P.shirtShade)), bone: B.uaF });
+  paint({ points: seg(eF, wF, 0.14, 0.15, 0.1), ...skin(far(P.skin)), receive: 0.35, bone: B.faF });
+  fist(wF, [wF[0] - eF[0], wF[1] - eF[1]], far(P.skin), B.hF);
   // 2. shins and feet below the sarong (far first)
-  for (const [L, c] of [[J.legF, far(P.skin)], [J.legN, P.skin]]) {
-    paint({ points: seg(L[1], L[2], 0.21, 0.24, 0.12, 0.4), ...skin(c), strokes: false });
+  for (const [L, c, sb] of [[J.legF, far(P.skin), B.shF], [J.legN, P.skin, B.shN]]) {
+    paint({ points: seg(L[1], L[2], 0.21, 0.24, 0.12, 0.4), ...skin(c), strokes: false, bone: sb });
     paint({ points: foot(L[2], c), ...skin(c), strokes: false });
   }
   // 3. the sarong: from the waist round both thighs to a hem below the knees, flaring
@@ -151,25 +160,25 @@ export function man(pic, x, y, h, o = {}) {
   const spread = Math.abs(J.legN[1][0] - J.legF[1][0]) / 2 / u;
   const hem = [knees[0], knees[1] + r(0.75)];
   const sar = tube([[...J.waist, r(0.47)], [...J.hip, r(0.62), r(0.56)], [...knees, r(0.42 + spread), r(0.42 + spread)], [...hem, r(0.5 + spread)]], { step: 4, capEnd: false, capStart: false });
-  paint({ points: sar.poly, ...cloth(P.sarong, P.sarongShade) });
+  paint({ points: sar.poly, ...cloth(P.sarong, P.sarongShade), ...skirtW });
   for (const v of [-0.55, 0.05, 0.6]) {                        // folds hang from the waist knot
     const pts = [0.08, 0.45, 0.9].map((t) => sar.pointAt(t, v + R.signed(0.12) + (t - 0.5) * 0.2).slice(0, 2));
     paint({ points: SH.ribbon(pts, (t) => r(0.045) * Math.sin(Math.PI * t) + 0.6, { cap: { start: 'point', end: 'point' } }), color: P.sarongShade, shade: null,
-      texture: { amount: 0.5 }, strokes: false, edge: { rough: 0.7, inner: 2, soft: 1.5 }, noLine: true });
+      texture: { amount: 0.5 }, strokes: false, edge: { rough: 0.7, inner: 2, soft: 1.5 }, noLine: true, ...skirtW });
   }
   // 4. the torso: a caved chest, a hunched back (left of the travel = the back when facing right)
   const back = (k) => (f > 0 ? [k[0], k[1]] : [k[1], k[0]]);   // [left, right] radii from [back, front]
   const torso = tube([[...J.hip, ...back([0.5, 0.46]).map(r)], [...J.waist, ...back([0.4, 0.36]).map(r)], [...J.chest, ...back([0.66, 0.46]).map(r)],
     [...J.neckBase, ...back([0.42, 0.2]).map(r)]], { step: 4 });
-  paint({ points: torso.poly, ...cloth(P.shirt, P.shirtShade) });
+  paint({ points: torso.poly, ...cloth(P.shirt, P.shirtShade), ...torsoW });
   paint({ points: SH.ribbon([torso.pointAt(0.55, 0.5).slice(0, 2), torso.pointAt(0.75, 0.55).slice(0, 2), torso.pointAt(0.92, 0.3).slice(0, 2)],
     (t) => r(0.035) * Math.sin(Math.PI * t) + 0.6, { cap: { start: 'point', end: 'point' } }), color: P.shirtShade, shade: null, texture: { amount: 0.5 }, strokes: false,
-    edge: { rough: 0.7, inner: 2, soft: 1.5 }, noLine: true });
+    edge: { rough: 0.7, inner: 2, soft: 1.5 }, noLine: true, ...torsoW });
   // 5. the neck, thrust forward
   const ht = J.headTilt, c = Math.cos(ht), s = Math.sin(ht);
   const H = (pts) => pts.map(([a, b]) => { const X = (a - 0.02) * f * u, Y = (b - 0.86) * u; return [J.headBase[0] + X * c - Y * s, J.headBase[1] + X * s + Y * c]; });
   const nt = H([[0.06, 0.8]])[0];
-  paint({ points: tube([[...J.neckBase, r(0.25)], [...nt, r(0.24)]], { step: 3, capStart: false }).poly, ...skin(toHex(mix(P.skin, P.skinShade, 0.4))), strokes: false, bone: hb });
+  paint({ points: tube([[...J.neckBase, r(0.25)], [...nt, r(0.24)]], { step: 3, capStart: false }).poly, ...skin(toHex(mix(P.skin, P.skinShade, 0.4))), strokes: false, bone: B.neck });
   // 6. the head in profile, built like a drawing: Loomis thirds (crown 0, hairline .14, brow .42,
   // nose base .71, chin ~1.05 with the jaw dropped), x forward from the skull's middle. Under a
   // lamp held low in front, the LIT planes are the undersides (brow, nose, lips, chin, jaw) and
@@ -226,12 +235,66 @@ export function man(pic, x, y, h, o = {}) {
   // 7. the near arm: sleeve, a sinewy forearm, the fist that holds the lantern
   const [sN, eN, wN] = J.armN;
   // a bare, thin arm, then a short sleeve over its top half (the shoulder stays round)
-  paint({ points: seg(sN, eN, 0.18, 0.15, 0.13), ...skin() });
+  paint({ points: seg(sN, eN, 0.18, 0.15, 0.13), ...skin(), bone: B.uaN });
   const sl = [sN[0] + (eN[0] - sN[0]) * 0.55, sN[1] + (eN[1] - sN[1]) * 0.55];
-  paint({ points: seg(sN, sl, 0.27, 0.25, 0.22, 0), ...cloth(P.shirt, P.shirtShade) });
-  paint({ points: seg(eN, wN, 0.14, 0.16, 0.1), ...skin() });
-  fist(wN, [wN[0] - eN[0], wN[1] - eN[1]], P.skin);
-  return { J, hb, hand: [wN[0] + f * r(0.12), wN[1] + r(0.05)], neck: J.headBase };
+  paint({ points: seg(sN, sl, 0.27, 0.25, 0.22, 0), ...cloth(P.shirt, P.shirtShade), bone: B.uaN });
+  paint({ points: seg(eN, wN, 0.14, 0.16, 0.1), ...skin(), bone: B.faN });
+  fist(wN, [wN[0] - eN[0], wN[1] - eN[1]], P.skin, B.hN);
+  const hand = [wN[0] + f * r(0.12), wN[1] + r(0.05)];
+  return { J, B, hb, hand, neck: J.headBase, pose: o.pose ?? POSES.recoil, h };
+}
+
+// Place the man's bones for a pose (absolute angles, as POSES) plus o.hip = [dx, dy] in head
+// units (dy > 0 crouches: the knees bend, the feet stay planted by two-bone IK), o.wrist
+// (extra hand turn) and o.breath (from kit/breath.js: chest swell, shoulder and head lift).
+// Returns where things went: the grip of the near hand (to hang a lantern), the head, the hip.
+export function poseMan(man, pose, o = {}) {
+  const { J, B } = man, u = J.u, f = J.face, R = man.pose, S = HUMAN;
+  const hipOff = o.hip ?? [0, 0], br = o.breath;
+  const dA = (a, b) => (a - b) * f;                  // a change of an 'up' angle as a screen rotation
+  const hip = [J.hip[0] + hipOff[0] * u * f, J.hip[1] + hipOff[1] * u];
+  let pelM = place(B.pelvis, J.hip, hip, dA(pose.spine[0], R.spine[0]));
+  // a hip pushed out of the legs' reach is lowered until both planted feet reach (never a slide)
+  let drop = 0;
+  for (const k of ['legN', 'legF']) {
+    const [h0, k0, a0] = J[k], H = pelM(h0), Lm = (Math.hypot(k0[0] - h0[0], k0[1] - h0[1]) + Math.hypot(a0[0] - k0[0], a0[1] - k0[1])) * 0.999;
+    const dx = a0[0] - H[0], dy = a0[1] - H[1];
+    if (Math.hypot(dx, dy) > Lm && Math.abs(dx) < Lm) drop = Math.max(drop, dy - Math.sqrt(Lm * Lm - dx * dx));
+  }
+  if (drop > 0) { hip[1] += drop; pelM = place(B.pelvis, J.hip, hip, dA(pose.spine[0], R.spine[0])); }
+  // the chest is rigid from the waist to the neck's base: its rotation is that of the whole run
+  const v = (sp) => { const a = up(sp[1], f), b = up(sp[2], f); return Math.atan2(a[1] * S.spine[1] + b[1] * S.spine[2], a[0] * S.spine[1] + b[0] * S.spine[2]); };
+  const waist = pelM(J.waist), cs = br ? br.chest : 1;
+  const chM = place(B.chest, J.waist, waist, v(pose.spine) - v(R.spine), cs, 1);
+  const lift = br ? br.lift * u : 0, hl = br ? br.head * u : 0;
+  const nb = chM(J.neckBase);
+  const nkM = place(B.neck, J.neckBase, [nb[0], nb[1] - hl * 0.5], dA(pose.neck, R.neck));
+  const hbP = nkM(J.headBase);
+  const hdM = place(B.head, J.headBase, [hbP[0], hbP[1] - hl * 0.5], dA(pose.head, R.head) + (o.headTurn ?? 0));
+  // arms hang from the chest; the shoulder rides up with a high breath
+  const arm = (k, ua, fa, hd, a, wrist = 0) => {
+    const [s0, e0, w0] = J[k], sh = chM(s0);
+    const uaM = place(ua, s0, [sh[0], sh[1] - lift], -dA(a[0], R[k][0]));
+    const faM = place(fa, e0, uaM(e0), -dA(a[1], R[k][1]));
+    return place(hd, w0, faM(w0), -dA(a[1], R[k][1]) + wrist * f);
+  };
+  const hN = arm('armN', B.uaN, B.faN, B.hN, pose.armN, o.wrist ?? 0);
+  arm('armF', B.uaF, B.faF, B.hF, pose.armF, o.wristF ?? 0);
+  // legs: two-bone IK from the moved hip joints to the planted ankles; the knee bends forward
+  const ang = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
+  const rots = [];
+  for (const [k, th, shb] of [['legN', B.thN, B.shN], ['legF', B.thF, B.shF]]) {
+    const [h0, k0, a0] = J[k], H = pelM(h0), L1 = Math.hypot(k0[0] - h0[0], k0[1] - h0[1]), L2 = Math.hypot(a0[0] - k0[0], a0[1] - k0[1]);
+    const d = Math.min(Math.hypot(a0[0] - H[0], a0[1] - H[1]), (L1 + L2) * 0.9995), base = ang(H, a0);
+    const ca = Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d))), al = Math.acos(ca);
+    // the knee bends to the side it bends in the build pose (forward; a locked knee stays locked)
+    const side = Math.sign((k0[0] - h0[0]) * (a0[1] - h0[1]) - (k0[1] - h0[1]) * (a0[0] - h0[0])) || -f;
+    const th0 = base - al * side, kn = [H[0] + Math.cos(th0) * L1, H[1] + Math.sin(th0) * L1];
+    const rT = ang(H, kn) - ang(h0, k0), rS = ang(kn, a0) - ang(k0, a0);
+    place(th, h0, H, rT); place(shb, k0, kn, rS); rots.push(rT);
+  }
+  place(B.skirt, J.hip, hip, (rots[0] + rots[1]) / 2);
+  return { grip: hN(man.hand), hand: hN, head: hdM, hip };
 }
 
 // ------------------------------------------------------------------ the pocong
@@ -244,14 +307,18 @@ export function man(pic, x, y, h, o = {}) {
 export function pocong(pic, x, y, h, o = {}) {
   const u = h / 8.4, P = o.P, paint = painter(pic, o), R = rng(pic.seed, 'pocong', x, y);
   const lean = o.lean ?? 0.04, bow = o.bow ?? 0.12, tilt = o.tilt ?? -0.28;
-  const b = pic.bone({}), hb = pic.bone({ parent: b });
+  // three bones: the base (the bound feet: hops, squash and stretch about the ground), the upper
+  // body (blended in by height, so it can lag behind the base: overlapping action) and the head
+  const b = pic.bone({}), up = pic.bone({}), hb = pic.bone({});
+  const sstep = (a, c, v) => { const k = Math.max(0, Math.min(1, (v - a) / (c - a))); return k * k * (3 - 2 * k); };
+  const bodyW = { bones: [b, up], weight: (px, py) => sstep(y - 1.4 * u, y - 5.0 * u, py) };
   const spineAt = (k) => [x + (lean * k + bow * Math.sin((Math.PI * k) / 6.8)) * u, y - k * u];
   // [height, left, right] half-widths in u: bound feet, calves, knees, thighs, hips, folded hands, chest, shoulders, neck
   const W = [[0.0, 0.2, 0.2], [0.45, 0.34, 0.33], [1.5, 0.44, 0.42], [2.2, 0.38, 0.38], [3.1, 0.5, 0.49], [3.9, 0.62, 0.6], [4.8, 0.68, 0.72], [5.6, 0.7, 0.68],
     [6.05, 0.66, 0.68], [6.45, 0.48, 0.5], [6.78, 0.27, 0.27]];
   const body = tube(W.map(([k, l, rr]) => [...spineAt(k), l * u, rr * u]), { step: 4, capStart: false, capEnd: false });
   const tAt = (k) => k / 6.78;                                          // body height -> t (near enough on a gentle bow)
-  const cloth = { bone: b, color: P.shroud, shade: { mode: 'soft', at: 0.05, soft: 0.75, color: P.shroudShade }, round: 0.9,
+  const cloth = { ...bodyW, color: P.shroud, shade: { mode: 'soft', at: 0.05, soft: 0.75, color: P.shroudShade }, round: 0.9,
     texture: { amount: 0.75 }, drift: { color: P.stain, amount: 0.5 }, edge: { rough: 1.1, pool: 0.45 }, receive: 0.85,
     strokes: { flow: 'axis', contrast: 0.5, accent: 0.05 } };
   // the spare cloth below the foot tie: a flared fan of lobes on the ground
@@ -261,11 +328,11 @@ export function pocong(pic, x, y, h, o = {}) {
     fan.push([ft[0] + Math.cos(a) * rr * 1.15, Math.min(y + 0.04 * u, ft[1] + Math.sin(a) * rr * 0.55 + 0.08 * u)]);
   }
   fan.push([ft[0] + 0.16 * u, ft[1]]);
-  paint({ ...cloth, points: fan });
+  paint({ ...cloth, bones: null, bone: b, points: fan });
   paint({ ...cloth, points: body.poly });
   if (!o.notan) {
     const line = (pts, w, color, soft = 1.5) => pic.shape({ points: SH.ribbon(pts, (t) => w * Math.sin(Math.PI * t) + 0.6, { cap: { start: 'point', end: 'point' } }),
-      bone: b, color, shade: null, texture: { amount: 0.4 }, strokes: false, edge: { rough: 0.7, inner: 2, soft }, receive: 0.7 });
+      ...bodyW, color, shade: null, texture: { amount: 0.4 }, strokes: false, edge: { rough: 0.7, inner: 2, soft }, receive: 0.7 });
     const ties = [0.12, 2.2, 4.75, 6.72];
     // folds tie to tie: a dark trough with a lit ridge beside it
     for (let i = 0; i < ties.length - 1; i++) {
@@ -289,20 +356,20 @@ export function pocong(pic, x, y, h, o = {}) {
     // the ties: bands that wrap round (sag in the middle), each with its loose ends
     for (const k of ties) {
       const t = tAt(k), pts = [-0.97, -0.5, 0, 0.5, 0.97].map((v) => { const p = body.pointAt(t, v); return [p[0], p[1] + (1 - v * v) * 0.06 * u]; });
-      pic.shape({ points: SH.ribbon(pts, u * 0.075), bone: b, color: P.tie, shade: { mode: 'cut', at: 0.2, color: P.shroudShade }, round: 0.7, texture: { amount: 0.9, angle: 0 },
+      pic.shape({ points: SH.ribbon(pts, u * 0.075), ...bodyW, color: P.tie, shade: { mode: 'cut', at: 0.2, color: P.shroudShade }, round: 0.7, texture: { amount: 0.9, angle: 0 },
         strokes: false, edge: { rough: 0.9, inner: 3 }, receive: 0.85, line: { width: 1 } });
     }
   }
   // the head: wrapped, lolling on the neck. Head units about the neck tie.
   const nk = spineAt(6.78), c = Math.cos(tilt), s = Math.sin(tilt);
-  pivot(hb, nk[0], nk[1], 0);
   const H = ([a, bb]) => [nk[0] + (a * c - bb * s) * u, nk[1] + (a * s + bb * c) * u];
   const HP = (pts) => pts.map(H), HB = (cx, cy, rx, ry, seed, o2 = {}) => SH.blob(...H([cx, cy]), rx * u, ry * u, { seed, n: o2.n ?? 9, irregular: o2.irr ?? 0.06, rot: (o2.rot ?? 0) + tilt });
-  const hc = { ...cloth, bone: hb, strokes: { flow: 'contour', contrast: 0.45, accent: 0.05 }, round: 1 };
+  const hc = { ...cloth, bones: null, bone: hb, strokes: { flow: 'contour', contrast: 0.45, accent: 0.05 }, round: 1 };
   // the knot: spare cloth gathered and tied, its ends falling to the sides
   paint({ ...hc, points: HP([[-0.11, -1.3], [-0.14, -1.48], [-0.3, -1.66], [-0.48, -1.72], [-0.36, -1.8], [-0.12, -1.78], [0.02, -1.88], [0.14, -1.72], [0.32, -1.68], [0.2, -1.52], [0.13, -1.3]]) });
   paint({ ...hc, points: HB(0, -0.68, 0.64, 0.7, 31) });
-  if (o.notan) return { b, hb, neck: nk };
+  const rig = { b, up, hb, neck: nk, u, feet: [x, y], chest: spineAt(4.6) };
+  if (o.notan) return rig;
   pic.shape({ points: SH.ribbon(HP([[-0.15, -1.33], [0, -1.3], [0.15, -1.33]]), u * 0.09), bone: hb, color: P.tie, shade: null, texture: { amount: 0.8 }, strokes: false, edge: { inner: 2 } });
   for (const pts of [[[-0.42, -1.0], [-0.55, -0.6], [-0.44, -0.2]], [[0.4, -1.05], [0.56, -0.66], [0.46, -0.24]], [[-0.1, -1.2], [-0.3, -1.08], [-0.42, -0.98]]])
     pic.shape({ points: SH.ribbon(HP(pts), (t) => u * 0.035 * Math.sin(Math.PI * t) + 0.6, { cap: { start: 'point', end: 'point' } }), bone: hb, color: P.shroudShade,
@@ -331,5 +398,19 @@ export function pocong(pic, x, y, h, o = {}) {
   face([[-0.26, 0.38], [0, 0.34], [0.22, 0.4], [0.26, 0.7], [0.06, 0.9], [-0.18, 0.84], [-0.3, 0.6]], P.mouth, 1.5, 0);                          // the jaw hangs open
   for (const tx of [-0.16, -0.05, 0.06, 0.15]) face([[tx - 0.035, 0.38], [tx + 0.035, 0.38], [tx + 0.02, 0.47], [tx - 0.02, 0.47]], '#8c8a70', 0.6, 0.4); // teeth
   face([[-0.5, -0.12], [-0.42, -0.1], [-0.38, 0.45], [-0.44, 0.7], [-0.5, 0.4]], '#24130f', 1.2, 0.2);                                         // a dark run from the eye
-  return { b, hb, neck: nk };
+  return rig;
+}
+
+// Place the pocong's bones. o: x, y (feet offset, px), rot (lean about the feet), sq (stretch
+// along its height: < 1 squash, > 1 stretch, area kept), lag = [dx, dy] px the upper body trails
+// the base by (follow-through), bend (extra upper rotation), head (head rotation on the neck).
+export function posePocong(pg, o = {}) {
+  const sq = o.sq ?? 1, sx = 1 / Math.sqrt(sq), sy = Math.sqrt(sq), rot = o.rot ?? 0;
+  const feet = [pg.feet[0] + (o.x ?? 0), pg.feet[1] + (o.y ?? 0)];
+  const bM = place(pg.b, pg.feet, feet, rot, sx, sy);
+  const lag = o.lag ?? [0, 0], ch = bM(pg.chest);
+  const uM = place(pg.up, pg.chest, [ch[0] + lag[0], ch[1] + lag[1]], rot + (o.bend ?? 0), sx * (o.swell ?? 1), sy);   // swell: a breath
+  const nk = uM(pg.neck);
+  const hM = place(pg.hb, pg.neck, nk, rot + (o.bend ?? 0) + (o.head ?? 0), Math.sqrt(sx), Math.sqrt(sy));
+  return { feet, neck: nk, head: hM, chest: uM(pg.chest) };
 }

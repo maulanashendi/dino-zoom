@@ -117,8 +117,23 @@ export class Picture {
       x: o.x, y: o.y, z: o.z ?? 60, color: hex(o.color ?? '#ffc46b'), intensity: o.intensity ?? 1,
       range: o.range ?? 400, rim: o.rim ?? 1.0, floor: o.floor ?? 0,
     });
-    if (o.bloom) this.sparkle({ x: o.x, y: o.y, size: o.bloom, kind: 'core', color: o.color ?? '#ffc46b' });
+    if (o.bloom) this.lights[this.lights.length - 1].spark = this.sparkle({ x: o.x, y: o.y, size: o.bloom, kind: 'core', color: o.color ?? '#ffc46b' });
     return this.lights.length - 1;
+  }
+
+  // animate a light (and its bloom core): position, and intensity as a factor of the built one
+  moveLight(i, x, y, k = 1) {
+    const L = this.lights[i];
+    L.base ??= L.intensity; L.x = x; L.y = y; L.intensity = L.base * k;
+    if (L.spark != null) this.moveSparkle(L.spark, x, y, k);
+  }
+
+  // sparkles are static unless moved: this re-uploads only their small instance buffer
+  moveSparkle(i, x, y, k = 1) {
+    const s = this.sparkles[i];
+    s.base ??= s.slice(4, 7);
+    s[0] = x; s[1] = y; s[4] = s.base[0] * k; s[5] = s.base[1] * k; s[6] = s.base[2] * k;
+    this.sparksDirty = true;
   }
 
   sparkle(o) {
@@ -126,6 +141,7 @@ export class Picture {
     this.sparkles.push([o.x, o.y, o.size ?? 10, kinds[o.kind ?? 'star'], ...hex(o.color ?? '#fff3b0').map((v) => v * (o.intensity ?? 1)),
       hash01(this.seed, this.sparkles.length, 991) * 1000]);
     this.dirty = true;
+    return this.sparkles.length - 1;
   }
 
   // flatten for the GPU. Per vertex (17 floats):

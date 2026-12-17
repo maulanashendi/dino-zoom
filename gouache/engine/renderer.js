@@ -124,7 +124,11 @@ export class Renderer {
       gl.bindTexture(gl.TEXTURE_2D, g.shapes);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, S.SHAPE_TEXELS, Math.max(1, pic.shapes.length), 0, gl.RGBA, gl.FLOAT, pk.sp.length ? pk.sp : new Float32Array(S.SHAPE_TEXELS * 4));
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-      pic.dirty = false; pic.bonesDirty = true;
+      pic.dirty = false; pic.bonesDirty = true; pic.sparksDirty = false;
+    }
+    if (pic.sparksDirty && g.nSpark) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, g.sbo); gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(pic.sparkles.flat()));
+      pic.sparksDirty = false;
     }
     if (pic.bonesDirty) {
       const b = pic.packBones();
