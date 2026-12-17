@@ -42,6 +42,8 @@ export class Picture {
     this.lightWarm = o.lightWarm ?? 0.08;
     // boil: edges re-drawn on twos (12 fps, 3 variants), as hand-drawn animation trembles. 0 = still, 1 = on
     this.boil = o.boil ?? 0; this.boilFps = o.boilFps ?? 12;
+    // sky fill: soft light from above on everything ({ color, amount }), lifts the unlit sides
+    this.fill = o.fill ? [...hex(o.fill.color ?? o.fill), o.fill.amount ?? 0.2] : [0, 0, 0, 0];
     this.scatter = o.scatter ?? 0.0;      // how much lamp light the haze catches
     this.airGlow = o.airGlow ?? 0.0;      // lit air in front of everything
     this.shadows = o.shadows ?? true;

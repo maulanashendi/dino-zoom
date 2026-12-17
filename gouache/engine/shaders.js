@@ -86,7 +86,8 @@ uniform vec4 uLightPos[${MAX_LIGHTS}];   // xyz, range
 uniform vec4 uLightCol[${MAX_LIGHTS}];   // rgb * intensity, rim
 uniform float uLightFloor[${MAX_LIGHTS}]; // picture y of the ground under the light (0 = none)
 uniform float uLightWarm;
-uniform float uBoil;                      // boil frame (0, 1, 2) x amount: shifts only the edge's noise
+uniform float uBoil;
+uniform vec4 uFill;                       // sky fill: colour, amount (soft light from above on everything)                      // boil frame (0, 1, 2) x amount: shifts only the edge's noise
 layout(location=0) out vec4 oColor;
 layout(location=1) out vec4 oEmit;
 
@@ -181,7 +182,7 @@ void main() {
   float gnd = T10.x;                                  // ground: faces up the picture, recedes in y
   // strokes: light mostly per fragment (smooth, like the reference), a little per stroke
   vec2 wpos = isStroke ? mix(vWorld, vWorldF, 0.7) : vWorldF;
-  vec3 lit = vec3(0.0), rim = vec3(0.0), scat = vec3(0.0); vec2 ldir = vec2(0.0);
+  vec3 lit = vec3(0.0), rim = vec3(0.0), scat = vec3(0.0), bnc = vec3(0.0); vec2 ldir = vec2(0.0);
   float myId = float(vShape + 1);
   float jit = hash12(gl_FragCoord.xy);
   for (int i = 0; i < ${MAX_LIGHTS}; i++) {
@@ -195,9 +196,11 @@ void main() {
     }
     float dist = length(Lv);
     vec3 ld = Lv / dist;
-    // falloff: a bright core plus a long soft tail (a painter's pool of light, not a disc)
-    float x = clamp(1.0 - dist / (uLightPos[i].w * (1.0 + gnd * 0.3)), 0.0, 1.0);   // pools spread wider on the floor
-    float fall = x * x * (0.55 + 0.45 * x) + 0.18 * x;
+    // falloff: a soft inverse square (gentle core, long tail) that reaches zero at the range
+    // softly. The old cubic peaked hard at the lamp and read as one hot spot.
+    float Rr = uLightPos[i].w * (1.0 + gnd * 0.3);                       // pools spread wider on the floor
+    float qd = dist / (Rr * 0.3);
+    float fall = 1.1 / (1.0 + qd * qd) * (1.0 - smoothstep(0.45, 1.0, dist / Rr));
     // ---- 2D occlusion: march toward the light (or its floor point, for the ground) through
     // the caster mask. Only casters painted AFTER this shape (in front of it) can block it.
     float vis = 1.0;
@@ -222,11 +225,20 @@ void main() {
       }
       vis = exp(-occ * 0.65 * 20.0 / ns);
     }
-    float diff = clamp((dot(nn, ld) + 0.3) / 1.3, 0.0, 1.0);
+    // wrapped diffuse: the light turns round the form gradually (a painter's soft terminator)
+    float diff = pow(clamp((dot(nn, ld) + 0.6) / 1.6, 0.0, 1.0), 1.4);
     lit += uLightCol[i].rgb * diff * fall * vis;
     ldir += normalize(uLightPos[i].xy - wpos + 1e-4) * fall * dot(uLightCol[i].rgb, vec3(0.33)) * (0.3 + 0.7 * vis);
     float face = max(dot(vEdgeNw, normalize(Lv.xy + 1e-4)), 0.0);
-    rim += uLightCol[i].rgb * uLightCol[i].a * pow(face, 0.7) * fall * vis * smoothstep(-9.0, -0.5, de);
+    // rim: a THIN line on the facing edge (~3 px); a 9 px band read as a glowing outline
+    rim += uLightCol[i].rgb * uLightCol[i].a * 0.55 * pow(face, 1.5) * fall * vis * smoothstep(-3.5, -0.4, de);
+    // bounce: the lit floor under the lamp throws warm light back up onto the undersides and
+    // shade sides of what stands near it, so a lamp lights more than one side of a thing
+    if (gnd < 0.5 && fl > 0.0) {
+      float db = length((wpos - vec2(uLightPos[i].x, fl)) * vec2(1.0, 1.4)) / (uLightPos[i].w * 0.5);
+      float upw = clamp(0.5 + 0.6 * n.y, 0.0, 1.0);                     // faces down (picture +y): takes more
+      bnc += uLightCol[i].rgb * exp(-db * db * 1.6) * upw * smoothstep(-30.0, 60.0, fl - wpos.y + 40.0);
+    }
     // light scattered in the air: depends on distance in the picture, not on surfaces
     // tight: lit air hugs the lamp; a wide scatter washes the whole picture green
     float d2 = length(uLightPos[i].xy - vWorldF) / (uLightPos[i].w * 0.7);
@@ -247,6 +259,7 @@ void main() {
     ao = smoothstep(0.0, 3.2, ao);
     lit *= 1.0 - ao * 0.6;
   }
+  lit += bnc * 0.3;
   lit *= T10.y; rim *= mix(1.0, T10.y, 0.5);           // receive: parts of the lamp itself take little of its light
   float litL = dot(lit, vec3(0.3, 0.5, 0.2));
 
@@ -275,7 +288,7 @@ void main() {
     m = max(m, edgeProx * 0.55 * smoothstep(-0.3, 0.7, s));
   }
   m *= 1.0 - smoothstep(0.05, 0.9, litL) * 0.85;        // lamp light fills the key shade
-  if (lw > 0.0 && mode != 0 && T6.w <= 0.0) m = max(m, smoothstep(-0.25, 0.55, sL - T6.x + (blot - 0.5) * 0.2) * lw);
+  if (lw > 0.0 && mode != 0 && T6.w <= 0.0) m = max(m, smoothstep(-0.7, 0.95, sL - T6.x + (blot - 0.5) * 0.2) * lw * 0.88);
   col = mix(col, T1.rgb, m);
   if (T2.a > 0.0) {
     float j = (blot - 0.5) * 0.3 + (strA - 0.5) * 0.25;
@@ -331,6 +344,12 @@ void main() {
   }
 
   float emis = T6.w;
+  // sky fill: a cool, soft light from above lifts the side away from the key and the lamp
+  // (more on up-facing parts and in the shade), so no side of a form is dead flat
+  if (emis <= 0.0 && uFill.a > 0.0) {
+    float upF = gnd > 0.5 ? 0.8 : clamp(0.5 - 0.5 * n.y, 0.0, 1.0);
+    col += col * uFill.rgb * uFill.a * (0.35 + 0.65 * upF) * (0.55 + 0.45 * m) * (1.0 - depth * 0.6);
+  }
   if (emis <= 0.0) {
     lit *= 1.0 - (strB - 0.5) * 0.25 * T5.z;         // light catches the bristle ridges
     // Light on paint is a subtractive glaze: paint x light hue (warm on blue -> yellow-green),

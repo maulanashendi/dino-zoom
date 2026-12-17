@@ -20,7 +20,7 @@ export function lantern(pic, x, y, s = 1, o = {}) {
   // glass and flame
   pic.shape({ points: SH.slab(x, gy, 92 * s, 140 * s, 0.45), color: o.glass ?? P.glass, emissive: 0.85, shade: null, round: 0, strokes: false,
     texture: { amount: 1.6, angle: 0.8, speckle: 0.6 }, edge: { rough: 0.8 } });
-  pic.shape({ points: SH.blob(x, gy, 32 * s, 42 * s, { seed: 2, n: 7 }), color: o.flame ?? P.flame, emissive: 1.5, shade: null, round: 0, strokes: false,
+  pic.shape({ points: SH.blob(x, gy + 6 * s, 20 * s, 28 * s, { seed: 2, n: 7 }), color: o.flame ?? P.flame, emissive: 1.2, shade: null, round: 0, strokes: false,
     texture: { amount: 0.6, angle: 0.8 }, edge: { soft: 6, rough: 2.5 } });
   // cap: a trapezoid hood and a rim
   pic.shape({ points: [[x - 50 * s, y - 170 * s], [x + 50 * s, y - 170 * s], [x + 40 * s, y - 190 * s], [x - 40 * s, y - 190 * s]], color: o.metal ?? P.metal, ...metal, shade: cut });

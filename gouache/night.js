@@ -5,7 +5,7 @@ import * as K from './kit/index.js';
 
 export function night(o = {}) {
   const pic = new Picture({ seed: 404, bg: '#163a4d', haze: '#3b6f80', hazeAmt: 0.75, key: [-0.2, -1], bloom: 1.25, bloomTint: '#ffcf8a',
-    lightWarm: 0.22, scatter: 0.4, airGlow: 0.05, vignette: 0.32, boil: o.boil ?? 1 });
+    lightWarm: 0.22, scatter: 0.4, airGlow: 0.05, vignette: 0.32, fill: { color: '#7fb0d0', amount: 0.22 }, boil: o.boil ?? 1 });
   const W = 1888, H = 700, P = K.NIGHT;
   K.sky(pic, W, H);
   K.forest(pic, W, { n: 9, depth: 0.9, width: 50, color: '#285a6e', y: 520, seed: 1 });
