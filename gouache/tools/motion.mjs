@@ -30,11 +30,12 @@ const tracks = {
 };
 const fps = 24, sub = 10, n = Math.round(dur * fps * sub);
 const S = {}; for (const k in tracks) S[k] = [];
-const swing = [];
+const swing = [], pgH = [];
 for (let i = 0; i <= n; i++) {
   const t = i / (fps * sub); h.update(t);
   for (const k in tracks) S[k].push(tracks[k]());
   swing.push((lb.rot * 180) / Math.PI);
+  { const f = map(pg.b)(pg.feet), hd = tracks['pocong.head'](); pgH.push([t, f[1] - hd[1]]); }
 }
 const rep = { dur, tracks: {} }, csv = ['t,' + Object.keys(tracks).join(',')];
 const frames = Math.floor(n / sub);
@@ -53,6 +54,8 @@ for (const k in S) {
 }
 for (let f = 0; f < frames; f++) csv.push([(f / fps).toFixed(3), ...Object.keys(tracks).map((k) => (speedF[k][f] ?? 0).toFixed(3))].join(','));
 rep.slide = { ankleN: rep.tracks.ankleN.range, ankleF: rep.tracks.ankleF.range };
+{ const h0 = pgH[0][1], lo = pgH.reduce((a, b) => (b[1] < a[1] ? b : a)), hi = pgH.reduce((a, b) => (b[1] > a[1] ? b : a));
+  rep.pocongHeight = { rest: +h0.toFixed(0), squash: `${(100 * (lo[1] / h0 - 1)).toFixed(0)}% @${lo[0].toFixed(2)}`, stretch: `+${(100 * (hi[1] / h0 - 1)).toFixed(0)}% @${hi[0].toFixed(2)}` }; }
 rep.lampSwingDeg = [+Math.min(...swing).toFixed(1), +Math.max(...swing).toFixed(1)];
 delete rep.tracks.ankleN; delete rep.tracks.ankleF;
 const out = JSON.stringify(rep, null, 1);

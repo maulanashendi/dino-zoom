@@ -118,7 +118,7 @@ export function pendulum(pivot, o = {}) {
       let acc = (-(g - ay) * Math.sin(th) + ax * Math.cos(th)) / L - damp * 2 * w + (o.kick ? o.kick(t) : 0);
       // a stop (a handle in a fist): past `limit` a stiff, damped spring pushes it back
       const lim = o.limit ?? 1.2, over = Math.abs(th) - lim;
-      if (over > 0) acc -= Math.sign(th) * over * 900 + w * 30;
+      if (over > 0) acc -= Math.sign(th) * over * 260 + w * 10;   // soft: a hard stop is itself a pop
       w += acc * dt; th += w * dt;
     }
     out[i] = th;

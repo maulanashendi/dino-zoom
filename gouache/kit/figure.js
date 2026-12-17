@@ -266,7 +266,7 @@ export function poseMan(man, pose, o = {}) {
   const v = (sp) => { const a = up(sp[1], f), b = up(sp[2], f); return Math.atan2(a[1] * S.spine[1] + b[1] * S.spine[2], a[0] * S.spine[1] + b[0] * S.spine[2]); };
   const waist = pelM(J.waist), cs = br ? br.chest : 1;
   const chM = place(B.chest, J.waist, waist, v(pose.spine) - v(R.spine), cs, 1);
-  const lift = br ? br.lift * u : 0, hl = br ? br.head * u : 0;
+  const lift = (br ? br.lift * u : 0) + (o.shrug ?? 0) * u, hl = br ? br.head * u : 0;   // shrug: shoulders up to the ears
   const nb = chM(J.neckBase);
   const nkM = place(B.neck, J.neckBase, [nb[0], nb[1] - hl * 0.5], dA(pose.neck, R.neck));
   const hbP = nkM(J.headBase);
@@ -282,7 +282,7 @@ export function poseMan(man, pose, o = {}) {
   arm('armF', B.uaF, B.faF, B.hF, pose.armF, o.wristF ?? 0);
   // legs: two-bone IK from the moved hip joints to the planted ankles; the knee bends forward
   const ang = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
-  const rots = [];
+  const rots = [], knees = [];
   for (const [k, th, shb] of [['legN', B.thN, B.shN], ['legF', B.thF, B.shF]]) {
     const [h0, k0, a0] = J[k], H = pelM(h0), L1 = Math.hypot(k0[0] - h0[0], k0[1] - h0[1]), L2 = Math.hypot(a0[0] - k0[0], a0[1] - k0[1]);
     const d = Math.min(Math.hypot(a0[0] - H[0], a0[1] - H[1]), (L1 + L2) * 0.9995), base = ang(H, a0);
@@ -291,9 +291,11 @@ export function poseMan(man, pose, o = {}) {
     const side = Math.sign((k0[0] - h0[0]) * (a0[1] - h0[1]) - (k0[1] - h0[1]) * (a0[0] - h0[0])) || -f;
     const th0 = base - al * side, kn = [H[0] + Math.cos(th0) * L1, H[1] + Math.sin(th0) * L1];
     const rT = ang(H, kn) - ang(h0, k0), rS = ang(kn, a0) - ang(k0, a0);
-    place(th, h0, H, rT); place(shb, k0, kn, rS); rots.push(rT);
+    place(th, h0, H, rT); place(shb, k0, kn, rS); rots.push(rT); knees.push(kn);
   }
-  place(B.skirt, J.hip, hip, (rots[0] + rots[1]) / 2);
+  // the sarong turns with the thighs and widens when the knees part, so neither knee pokes through
+  const span0 = Math.abs(J.legN[1][0] - J.legF[1][0]) + 0.9 * u, span = Math.abs(knees[0][0] - knees[1][0]) + 0.9 * u;
+  place(B.skirt, J.hip, hip, (rots[0] + rots[1]) / 2, Math.min(1.3, Math.max(1, span / span0)), 1);
   return { grip: hN(man.hand), hand: hN, head: hdM, hip };
 }
 
@@ -387,16 +389,19 @@ export function pocong(pic, x, y, h, o = {}) {
     strokes: { flow: 'contour', contrast: 0.2, accent: 0.02, density: 1.2 }, edge: { rough: 0.6, pool: 0.7 }, receive: 0.6 });
   face([[-1, -1.05], [1, -1.05], [0.9, -0.55], [0.3, -0.62], [0, -0.5], [-0.3, -0.62], [-0.9, -0.55]], mix(P.corpse, P.corpseShade, 0.7), 8, 0.3);            // the hood shades the brow
   for (const sx of [-1, 1]) {
-    face([[0.14 * sx, -0.44], [0.5 * sx, -0.5], [0.7 * sx, -0.36], [0.64 * sx, -0.14], [0.4 * sx, -0.08], [0.16 * sx, -0.18]], P.socket, 2.5, 0.05); // sockets
+    const dy = sx > 0 ? 0.06 : 0;                                                                                  // one eye sits lower
+    face([[0.12 * sx, -0.32 + dy], [0.44 * sx, -0.37 + dy], [0.7 * sx, -0.28 + dy], [0.58 * sx, -0.22 + dy], [0.34 * sx, -0.21 + dy], [0.15 * sx, -0.25 + dy]], P.socket, 2, 0.05);
+    face([[0.1 * sx, -0.42 + dy], [0.5 * sx, -0.5 + dy], [0.74 * sx, -0.36 + dy], [0.6 * sx, -0.3 + dy], [0.3 * sx, -0.36 + dy]], mix(P.corpse, P.socket, 0.55), 6, 0.1); // the sunken lid above the slit // sunken, drooping sockets
     face([[0.46 * sx, -0.02], [0.8 * sx, -0.08], [0.8 * sx, 0.08], [0.56 * sx, 0.12]], mix(P.corpse, P.corpseLit, 0.5), 6, 0.6);                                       // cheekbone
     face([[0.48 * sx, 0.22], [0.8 * sx, 0.18], [0.7 * sx, 0.55], [0.46 * sx, 0.5]], mix(P.corpse, P.socket, 0.35), 8, 0.4);                     // hollow
-    pic.shape({ points: HB(...F(0.44 * sx, -0.27), 0.022, 0.02, 60 + sx), bone: hb, color: P.ember, emissive: 0.9, shade: null, round: 0, texture: null, strokes: false,
+    pic.shape({ points: HB(...F(0.42 * sx, -0.27 + (sx > 0 ? 0.06 : 0)), 0.016, 0.014, 60 + sx), bone: hb, color: P.ember, emissive: 0.9, shade: null, round: 0, texture: null, strokes: false,
       edge: { soft: 1, rough: 0.3, inner: 1 }, receive: 0 });
   }
   face([[-0.06, -0.1], [0.06, -0.1], [0.1, 0.16], [-0.1, 0.16]], P.corpseLit, 2, 0.8);                                                         // the nose ridge
   for (const sx of [-1, 1]) face([[0.04 * sx, 0.18], [0.14 * sx, 0.16], [0.12 * sx, 0.24]], P.socket, 0.8, 0);                                // nostrils
-  face([[-0.26, 0.38], [0, 0.34], [0.22, 0.4], [0.26, 0.7], [0.06, 0.9], [-0.18, 0.84], [-0.3, 0.6]], P.mouth, 1.5, 0);                          // the jaw hangs open
-  for (const tx of [-0.16, -0.05, 0.06, 0.15]) face([[tx - 0.035, 0.38], [tx + 0.035, 0.38], [tx + 0.02, 0.47], [tx - 0.02, 0.47]], '#8c8a70', 0.6, 0.4); // teeth
+  // the jaw hangs slack and crooked (dropped further on one side), not a round cartoon 'O'
+  face([[-0.3, 0.44], [-0.05, 0.42], [0.22, 0.47], [0.24, 0.53], [0.02, 0.56], [-0.26, 0.52]], P.mouth, 1.0, 0);   // lips barely parted, crooked
+  face([[-0.26, 0.58], [0.2, 0.6], [0.12, 0.66], [-0.18, 0.64]], mix(P.corpse, P.corpseLit, 0.4), 3, 0.5);           // a pale lower lip
   face([[-0.5, -0.12], [-0.42, -0.1], [-0.38, 0.45], [-0.44, 0.7], [-0.5, 0.4]], '#24130f', 1.2, 0.2);                                         // a dark run from the eye
   return rig;
 }
@@ -405,12 +410,15 @@ export function pocong(pic, x, y, h, o = {}) {
 // along its height: < 1 squash, > 1 stretch, area kept), lag = [dx, dy] px the upper body trails
 // the base by (follow-through), bend (extra upper rotation), head (head rotation on the neck).
 export function posePocong(pg, o = {}) {
-  const sq = o.sq ?? 1, sx = 1 / Math.sqrt(sq), sy = Math.sqrt(sq), rot = o.rot ?? 0;
+  // sq is the height factor; the width answers so the bound body keeps its volume (a cylinder)
+  const sq = o.sq ?? 1, sx = sq ** -0.75, sy = sq, rot = o.rot ?? 0;
   const feet = [pg.feet[0] + (o.x ?? 0), pg.feet[1] + (o.y ?? 0)];
   const bM = place(pg.b, pg.feet, feet, rot, sx, sy);
   const lag = o.lag ?? [0, 0], ch = bM(pg.chest);
   const uM = place(pg.up, pg.chest, [ch[0] + lag[0], ch[1] + lag[1]], rot + (o.bend ?? 0), sx * (o.swell ?? 1), sy);   // swell: a breath
   const nk = uM(pg.neck);
-  const hM = place(pg.hb, pg.neck, nk, rot + (o.bend ?? 0) + (o.head ?? 0), Math.sqrt(sx), Math.sqrt(sy));
+  // nod (0..1): a head bowed toward us drops on the neck and foreshortens (a turn out of the picture plane)
+  const nod = o.nod ?? 0;
+  const hM = place(pg.hb, pg.neck, [nk[0], nk[1] + nod * 0.22 * pg.u], rot + (o.bend ?? 0) + (o.head ?? 0), Math.sqrt(sx), Math.sqrt(sy) * (1 - 0.22 * nod));
   return { feet, neck: nk, head: hM, chest: uM(pg.chest) };
 }

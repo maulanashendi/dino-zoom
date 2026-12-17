@@ -44,12 +44,14 @@ export function breath(o = {}) {
   return (t) => {
     const fr = fear(t), sh = smooth(t);
     // a shaky breath: a tremble that rides the exhale (and any held breath), stronger with fear
-    const shake = fr * (held(t) ? 0.02 : 0.035) * tremor(t, 8, 3);
+    // a held breath is not still: the chest strains (creeps up) and quivers, and swallows once a second or so
+    const strain = held(t) ? 0.06 * fr * (0.5 + 0.5 * Math.sin(t * 1.7)) - 0.05 * fr * Math.max(0, Math.sin(t * 5.3)) ** 12 : 0;
+    const shake = fr * (held(t) ? 0.05 : 0.035) * tremor(t, 8, 3) + strain;
     const fill = Math.max(0, Math.min(1.1, sh + shake));
     return {
       fill,
       chest: 1 + fill * (0.035 - 0.012 * fr),          // chest scale across the spine (belly breath: more)
-      lift: fill * (0.010 + 0.022 * fr),               // shoulders rise (u), more in fear (a high, shallow breath)
+      lift: fill * (0.010 + 0.045 * fr),               // shoulders rise (u), more in fear (a high, shallow breath)
       head: fill * (0.006 + 0.008 * fr),               // the head rides up a little
       held: held(t),
     };
