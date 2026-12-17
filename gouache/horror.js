@@ -135,7 +135,7 @@ export const FILM = 12;
 const { keys, follow, pendulum, tremor, noise1, place } = K.M;
 
 // man poses (absolute angles, as K.POSES): see kit/figure.js
-const MP = {
+export const MP = {
   wary: K.POSES.wary,
   look: { ...K.POSES.wary, spine: [-0.04, 0.1, 0.46], neck: 0.95, head: 0.45, armN: [0.38, 0.98] },
   look2: { ...K.POSES.wary, spine: [-0.05, 0.07, 0.42], neck: 0.85, head: 0.3, armN: [0.22, 0.85] },                                         // eyes on the ground ahead
@@ -143,22 +143,27 @@ const MP = {
   dip: { spine: [0.06, 0.22, 0.56], neck: 0.9, head: 0.32, armN: [0.26, 0.86], armF: [0.12, 0.95], legN: [0.16, -0.02], legF: [-0.22, -0.14] }, // anticipation: a duck
   take: { spine: [-0.38, -0.3, 0.02], neck: 0.3, head: -0.05, armN: [-0.25, 0.95], armF: [1.2, 3.5], legN: [0.16, -0.02], legF: [-0.22, -0.14] }, // the startle: up and back, hand to the mouth
   peer: { spine: [-0.12, 0.0, 0.4], neck: 0.9, head: 0.12, armN: [1.05, 1.5], armF: [0.25, 2.15], legN: [0.16, -0.02], legF: [-0.22, -0.14] }, // lantern out, straining to see
-  crouch: { spine: [0.04, 0.18, 0.55], neck: 1.0, head: 0.38, armN: [0.9, 1.4], armF: [0.3, 2.1], legN: [0.16, -0.02], legF: [-0.22, -0.14] },  // anticipation of the recoil
-  recoil: { spine: [-0.46, -0.38, -0.04], neck: 0.36, head: 0.04, armN: [-0.3, 0.9], armF: [1.25, 3.45], legN: [0.16, -0.02], legF: [-0.22, -0.14] }, // flinch back, arm up to the face
+  crouch: { spine: [0.04, 0.18, 0.55], neck: 1.0, head: 0.38, armN: [0.55, 1.15], armF: [0.3, 2.1], legN: [0.16, -0.02], legF: [-0.22, -0.14] },  // anticipation of the recoil
+  recoil: { spine: [-0.46, -0.38, -0.04], neck: 0.36, head: 0.04, armN: [-0.42, 0.72], armF: [1.25, 3.45], legN: [0.16, -0.02], legF: [-0.22, -0.14] }, // flinch back, arm up to the face
   // flinch: a jolt inside the cower (head jerks back, chest pulls away), never a new pose
-  flinch: { spine: [-0.18, 0.08, 0.5], neck: 0.6, head: 0.08, armN: [-0.2, 0.95], armF: [1.2, 3.45], legN: [0.16, -0.02], legF: [-0.22, -0.14] },
-  cower: { spine: [-0.02, 0.32, 0.75], neck: 0.85, head: 0.36, armN: [-0.1, 1.0], armF: [1.1, 3.35], legN: [0.16, -0.02], legF: [-0.22, -0.14] },     // shrinking behind the lantern
+  flinch: { spine: [-0.18, 0.08, 0.5], neck: 0.6, head: 0.08, armN: [-0.35, 0.78], armF: [1.2, 3.45], legN: [0.16, -0.02], legF: [-0.22, -0.14] },
+  cower: { spine: [-0.02, 0.32, 0.75], neck: 0.85, head: 0.36, armN: [-0.3, 0.8], armF: [1.1, 3.35], legN: [0.16, -0.02], legF: [-0.22, -0.14] },     // shrinking behind the lantern
 };
 const flat = (p, hip) => [...p.spine, p.neck, p.head, ...p.armN, ...p.armF, ...hip];
 // a breakdown between two keys: the body (spine, head) is `kb` of the way, the arms only `ka` (the
 // elbows lead, the hands trail): the drawing an animator adds so a fast move does not pop
 const breakdown = (a, b, kb, ka, hip) => {
   const A = flat(a, [0, 0]), B = flat(b, [0, 0]);
-  return A.map((v, i) => (i >= 9 ? hip[i - 9] : v + (B[i] - v) * (i >= 5 ? ka : kb)));
+  // far arm: the forearm folds first (index 8), the upper arm lags (7): the hand rises along the chest
+  return A.map((v, i) => (i >= 9 ? hip[i - 9] : v + (B[i] - v) * (i === 8 ? 0.8 : i === 7 ? 0.25 : i >= 5 ? ka : kb)));
 };
 const unflat = (v) => ({ spine: v.slice(0, 3), neck: v[3], head: v[4], armN: v.slice(5, 7), armF: v.slice(7, 9), legN: MP.wary.legN, legF: MP.wary.legF, hip: v.slice(9, 11) });
 
 function acting(mn, pg, L) {
+  // the far hand goes to the mouth: solved, not eyeballed (knuckles at the lips in each pose)
+  for (const [k, hip] of [['take', [-0.26, -0.02]], ['recoil', [-0.2, 0.08]], ['cower', [-0.1, 0.3]], ['flinch', [-0.14, 0.26]]]) {
+    MP[k].armF = K.reachMouth(mn, { ...MP[k], legN: MP.wary.legN, legF: MP.wary.legF }, { hip });
+  }
   const T1 = FILM + 2;
   // ---- the pocong: three hops, each anticipation (squash) -> launch (stretch) -> air -> land (squash) -> settle
   // [t0, dx px, height (u)]; a hop: squash 0..0.34, push-off (stretch, feet still down) ..0.46, air ..0.86, land
@@ -189,9 +194,9 @@ function acting(mn, pg, L) {
     [0, flat(W, z)], [0.7, flat(MP.look, z), 'io'], [1.35, flat(MP.up, [0, -0.01]), 'cr'], [1.95, flat(MP.look2, [0.02, 0.02]), 'cr'], [2.6, flat(MP.up, z), 'io'],
     [4.16, flat(MP.up, z)], [4.38, flat(MP.dip, [0.03, 0.28]), 'io'], [4.6, breakdown(MP.dip, MP.take, 0.6, 0.45, [-0.06, 0.1]), 'cr'], [4.86, flat(MP.take, [-0.26, -0.02]), 'cr'],
     [5.25, flat(MP.take, [-0.24, 0.01]), 'io'], [6.2, flat(MP.peer, [0.02, 0.04]), 'io'], [7.26, flat(MP.peer, [0.03, 0.05]), 'io'],
-    [7.5, flat(MP.crouch, [0.08, 0.32]), 'io'], [7.68, breakdown(MP.crouch, MP.recoil, 0.65, 0.3, [-0.05, 0.2]), 'cr'], [7.92, flat(MP.recoil, [-0.2, 0.08]), 'cr'],
-    [8.5, flat(MP.recoil, [-0.2, 0.1]), 'io'], [8.8, flat(MP.recoil, [-0.2, 0.1]), 'io'], [9.25, flat(MP.cower, [-0.12, 0.55]), 'io'], [10.08, flat(MP.cower, [-0.12, 0.55]), 'io'],
-    [10.16, flat(MP.flinch, [-0.16, 0.48]), 'out'], [10.7, flat(MP.cower, [-0.13, 0.56]), 'io'],
+    [7.46, flat(MP.crouch, [0.08, 0.3]), 'io'], [7.9, flat(MP.recoil, [-0.2, 0.08]), 'io'],
+    [8.5, flat(MP.recoil, [-0.2, 0.1]), 'io'], [8.8, flat(MP.recoil, [-0.2, 0.1]), 'io'], [9.25, flat(MP.cower, [-0.1, 0.3]), 'io'], [10.08, flat(MP.cower, [-0.1, 0.3]), 'io'],
+    [10.16, flat(MP.flinch, [-0.14, 0.26]), 'out'], [10.7, flat(MP.cower, [-0.1, 0.31]), 'io'],
   ]);
   // overlapping action: the hips lead, the spine follows, then the head, then the heavy arms
   const pick = (ix, lag = 0) => (t) => { const v = mk(t - lag); return ix.map((i) => v[i]); };
@@ -218,7 +223,7 @@ function acting(mn, pg, L) {
     const bx = pX(t), by = pY(t), tr = trail(t), ht = headTrail(t), pb = pBr(t);
     K.posePocong(pg, { x: bx, y: by, sq: pSq(t) * (1 + 0.012 * pb.fill), swell: 1 + 0.025 * pb.fill, rot: pRot(t) + 0.008 * noise1(t * 0.35, 7),
       lag: [(tr[0] - bx) * 0.9, (tr[1] - by) * 0.9],
-      bend: (tr[0] - bx) * -0.0012, nod: pNod(t), head: pHead(t) + (ht[0] - bx) * -0.003 + (t < 10 ? 0.035 * noise1(t * 0.6, 9) + 0.02 * noise1(t * 0.25, 19) : 0), headLag: [0, Math.max(0, ht[1] - by) * 1.2 + Math.min(0, ht[1] - by) * 0.2] });   // sinks past rest after landing   // after the snap: dead still
+      bend: (tr[0] - bx) * -0.0012, nod: pNod(t), head: pHead(t) + (ht[0] - bx) * -0.0015 + (t < 10 ? 0.035 * noise1(t * 0.6, 9) + 0.02 * noise1(t * 0.25, 19) : 0), headLag: [0, by === 0 ? Math.max(0, ht[1] - by) * 1.2 : 0] });   // sinks past rest after landing   // after the snap: dead still
     // man and lantern
     const r = at(t), lm = place(mn.lantern, grip0, r.grip, swing(t));
     return { lamp: lm(L.glass), flicker: 1 + 0.07 * noise1(t * 9, 2) + 0.04 * noise1(t * 23, 3) };
