@@ -1,0 +1,212 @@
+# Gouache medium renderer
+
+WebGL2, plain ES modules, no build step, no dependencies, no image files. Every mark is
+made by code so every mark can move. This repo is only the **medium** (paint, texture,
+light). Characters and scenes come later.
+
+```
+engine/
+  index.js      exports
+  renderer.js   Renderer: paint pass -> light pass (bloom) -> composite
+  picture.js    Picture (shapes, bones, lights, sparkles), Bone
+  shaders.js    all GLSL
+  geom.js       spline silhouette -> interior + edge ribbon mesh
+  noise.js      the one baked, tileable noise texture (by code, seeded)
+  shapes.js     point generators: blob, leaf, blade, trunk, slab, arcBand, wedge
+  color.js      hex, family() (base/shade/light/line), mix
+  hash.js       hash32, hash01, rng(seed...), noise1
+lab.html/.js    test sheet (rows 1-5), ?t=2 freezes time, ?solo=4 night at full screen
+tools/shot.mjs  headless Chrome -> PNG + triangles, draw calls, frame time
+tools/round.sh  one proof round: shots/rNN.png + per-row crops
+refs/           reference pictures (+ refs/crops/)
+```
+
+Run: `node tools/shot.mjs --serve` then open http://localhost:8123/lab.html
+(ES modules do not load from `file://`).
+
+## The medium's rules
+
+A picture is stacked opaque painted shapes, not lines. Per shape:
+
+1. **Silhouette**: closed Catmull-Rom spline through points, hand-wobbled ~0.7 u at
+   build time. In the shader the edge is ragged by 1-2 px (`edge.rough`), thins in a
+   ~3.5 px band with bristle gaps, and pools darker (`edge.pool`). Never a vector edge.
+2. **Base**: one flat opaque color.
+3. **Form shade**: darker, slightly cooler color of the *same family*, on the side
+   away from the light. `cut` = hard, brush-broken edge; `soft` = painted gradient that
+   wraps the edge. Optional warm light side (`light`). Elongated shapes (aspect > ~2.5)
+   are cylinders: shade runs along the long side, never across.
+4. **Brush strokes + texture**, all in shape-local coordinates (they move, rotate, scale
+   and bend with the bones; never swim). The interior is painted with **instanced brush
+   strokes**: each one a loaded brush with a round start, a tapering dry tail, bristle
+   gaps and ridges, laid along the shape's flow (`axis` or `contour`), shuffled, plus a
+   few smaller accent strokes. Each stroke takes **one colour**, evaluated at its center
+   (base/shade/light/lamp light), then nudged in value and warm/cool. Strokes stay inside
+   the silhouette; near the edge the shape's own fill shows as the first wash, so the
+   ragged edge stays the shape's. Long forms get long narrow strokes, round forms shorter
+   broader ones. A **colour drift** field lets the brush pick up a second paint in places
+   (blue -> teal -> green) at constant value. Fill texture (streaks, mottle, rare grains)
+   remains underneath, stronger where paint is thin. Far layers (depth >= 0.6) get no
+   strokes; per-stroke variation fades as (1 - depth)^2.
+5. **Line** (optional): shade-family color, broken, varying width, never black.
+6. **Light**: one key direction per picture + up to 8 point lights. A point light lights
+   the facing side (diffuse on a pseudo-normal: dome, cylinder or ground plane) with a
+   bright core and a long soft tail, fills the key shade, turns the form shade away from
+   itself (soft), adds a rim on facing edges. Light on paint is a **subtractive glaze**
+   (paint x light hue): warm light on blue paint becomes yellow-green; very strong light
+   goes to the pale light colour itself (**hot core**). Ground shapes take light on the
+   floor plane under the lamp (a wide pool). **2D shadows**: shapes with `cast` are drawn
+   into a caster-id mask; every lit fragment marches toward the lamp (ground: toward the
+   lamp's floor point) and only casters painted in front of it block it; the lamp has a
+   size, so shadows get a smooth penumbra (stratified samples, not random). Ground right
+   under a caster gets a **contact shadow** (short reach, so floating things leave none).
+   **Lit air**: the haze is lit by the lamps near them (`scatter`), and a thin veil of
+   lit air sits in front of everything (`airGlow`), so the glow is in the air, not pasted.
+   Bloom is a small screen-blended glow; a `vignette` focuses value on the light.
+7. **Atmosphere**: per-shape `depth` 0..1 -> toward the haze color, less texture.
+8. **Sparkles**: four-point astroid stars, fireflies (dot + halo, drifting), twinkle
+   from a hashed phase.
+9. **Paper**: one grain over everything in picture coordinates; finer octaves fade in
+   as the camera zooms in. TPDF dither on output (and in the paint pass).
+
+Determinism: every random value is a hash of a seed (`hash.js`). Never `Math.random`,
+never the clock. Time is an input to `render(views, t)` only for animation.
+
+## API
+
+```js
+import { Renderer, Picture, shapes as SH } from './engine/index.js';
+const r = new Renderer(canvas, { seed: 7, pageBg: [0.1, 0.1, 0.1] });
+const pic = new Picture({ bg: '#163a4d', haze: '#3b6f80', hazeAmt: 0.75,
+  key: [-0.2, -1] /* toward the key light */, bloom: 1.25, bloomTint: '#ffcf8a',
+  lightWarm: 0.22 /* how much light hue a glaze adds */, paper: 1,
+  scatter: 0.65 /* lamp light caught by the haze */, airGlow: 0.12 /* lit air veil */,
+  vignette: 0.32, shadows: true, shadowSamples: 12 /* 8 on phones */ });
+
+const b = pic.bone({ x: 300, y: 200, rot: 0, s: 1 });          // bones may have a parent
+pic.shape({
+  points: SH.blob(0, 0, 70, 60, { seed: 5 }),  // bone-local control points
+  bone: b,                     // or bones: [b0, b1], weight: (x, y) => w1 in 0..1
+  color: '#4f8fb0',            // family() derives shade / light / line; override with
+                               // base, shade.color, light.color, line.color; family: {shadeDark, shadeCool, lightUp}
+  shade: { mode: 'cut' | 'soft', at: 0.05, soft: 0.6 },  // null = none
+  light: { amount: 0.8 },      // warm light-side patch (omit = none)
+  texture: { amount: 1, angle: -0.6, speckle: 1 },        // null = none; angle default = shape axis
+  line: { width: 1.6 },        // omit = none
+  edge: { rough: 1.2, pool: 0.35, soft: 0, inner: 10 },   // inner = edge band width
+  depth: 0,                    // atmosphere
+  round: 0.8,                  // 0 flat .. 1 dome, for point-light shading
+  ground: false,               // receding floor plane (light pools on it)
+  receive: 1,                  // how much point light it takes (lamp parts: 0.3)
+  emissive: 0,                 // >0 writes to the emissive mask (bloom source)
+  cast: false,                 // casts 2D shadows and contact shadows from point lights
+  spot: { x, y, r, amount, color },  // soft painted spot, e.g. cheek blush
+  drift: { color: '#3f8a6a', amount: 0.35 },  // second paint picked up in places
+  strokes: { size, len /* x size */, density: 1, flow: 'axis' | 'contour', jitter,
+             accent: 0.18, contrast: 1 },     // false = no strokes; defaults adapt to shape
+  step,                        // spline sample step; default adapts to size
+});
+pic.light({ x, y, z: 46, color: '#ffbf66', intensity: 2.2, range: 640, rim: 1,
+  bloom: 46 /* core size */, floor: 600 /* y of ground under the light */ });
+pic.sparkle({ x, y, size: 20, kind: 'star' | 'firefly', color, intensity });
+
+b.set({ rot: t * 0.5 });                          // animate bones only; mesh is built once
+r.resize(w * dpr, h * dpr);
+r.render([{ picture: pic, rect: { x, y, w, h } /* CSS px */, cam: { x, y, zoom } }], t);
+r.stats  // { drawCalls, triangles }
+```
+
+Strokes are quads in the **same vertex buffer** as their shape, right after its
+triangles (vertex `kind` 1/2), so painter order holds and it is still one draw call.
+
+With shadows on, each picture first draws its casters once more into a half-res id mask
+(1 extra draw call); the paint shader samples it.
+
+Per picture per view: 1 draw for all shapes (one VBO in painter order, shape params in a
+float texture, bones in a float texture), 1 instanced draw for sparkles. Then 4
+downsamples + 4 blurs for bloom, 1 composite per view.
+
+### Architecture notes (deviations from the brief, and why)
+
+- **Point lights are forward-shaded in the paint pass**, not in a deferred light pass.
+  Gouache edges are partial-alpha and stacked; a G-buffer can store only one normal per
+  pixel, so ragged edges would take the wrong layer's light. The light pass is bloom only.
+- Shape params are fetched in the fragment shader (11 texels) to stay under WebGL2's
+  15 varying vectors and to keep one draw call per picture.
+- One baked 512² noise texture (histogram-equalised channels, so thresholds = percentiles)
+  instead of per-pixel procedural noise: much cheaper, mipmapped (no shimmer at small sizes).
+
+## How to proof
+
+```
+node tools/shot.mjs lab.html --t 2 --out shots/lab.png          # full sheet
+node tools/shot.mjs lab.html --crop 0,1245,1920,715 --out shots/night.png
+node tools/shot.mjs "lab.html?solo=4" --w 1920 --h 1080 --bench 20   # budget check
+tools/round.sh 22                                               # round + row crops
+```
+
+Every round: render, open the PNG and the matching crop in `refs/crops/` with Read,
+write the three biggest differences **in the medium** (texture, edge, shade, light), fix
+the biggest one, render again. Judge hard: as a thumbnail, painted or vector? Does the
+lamp light the trunk and ground, or only glow? Does texture stick when shapes move
+(compare `--t 0` and `--t 3` of row 5)? Any banding? When a pixel looks wrong, measure
+it (sample PIL pixels, or temporarily write a debug value to `oColor`) instead of guessing.
+
+Budget: 60 fps at 1920x1080 on a mid laptop, 30 on a phone. Night at 1080p is ~21k
+strokes, ~113k triangles, 12 draw calls. Strokes roughly double fragment overdraw and
+the shadow march adds `shadowSamples` + 8 texel fetches per lit ground/caster-adjacent
+fragment: if a device misses the budget, lower `shadowSamples` (8), then
+`strokes.density` on big shapes. Headless here uses SwiftShader (software GL): its frame time
+is for comparing rounds, not a GPU number; check real fps with the HUD in a browser.
+
+## Things people get wrong (grows from our own mistakes)
+
+1. **Shade by hue rotation** toward blue: warm colors pass through magenta (rust became
+   crimson). Mix toward a cool pigment instead.
+2. **Shade by multiply + grey**: goes muddy (ochre and skin turned olive). Darken with
+   `pow(v, 1.45)`, which keeps saturation.
+3. **Dome shading on long shapes**: a trunk lit from above got its *bottom half* shaded
+   with a sawtooth edge. Elongated shapes are cylinders (no light along the axis).
+4. **Normalizing a weak light direction**: when the key runs along a cylinder, the cross
+   term is ~0 and `normalize()` turns noise into blotches. Clamp the length, scale jitter.
+5. **Light added on top of paint keeps the hue**: lamp light on teal read as paler teal.
+   Light is a glaze: paint x light hue, mixed in by a compressed amount.
+6. **Light multiplied onto shade stays dark**: the lamp must fill the key shade.
+7. **Lamp floating above the floor**: no pool on the ground. Ground shapes take light on
+   the floor plane under the lamp (`floor`), with depth stretched.
+8. **Hard-edged lamp shade that fades with distance** leaves sharp islands. Keep it soft.
+9. **Lamp shade on `shade: null` / emissive shapes** turned the glass red.
+10. **A lamp lighting itself**: the frame turned gold. Use `receive` on lamp parts.
+11. **Strong wide bloom = a pasted halo**: it doubled the dark frame's value. Small,
+    screen-blended bloom; the light must come from the lit surfaces, not the glow.
+12. **Dense dark speckle** reads as grime at 4x. Grains are rare; light tooth shows only
+    where paint is thin.
+13. **Streak-driven jitter on a cut** makes needle spikes. Use broad mottle for the cut,
+    streaks only a little.
+14. **Day colors in a night picture**: a day skin tone under a lamp burns out. Paint the
+    base for the scene's ambient, let lights bring it up.
+15. **Opening lab.html from file://**: ES modules are blocked. Use `shot.mjs --serve`.
+16. **Counting triangles per view**: row 1 draws one picture in 10 views, so the sheet
+    reports ~200k while each picture is far smaller. No per-view culling yet.
+17. **Noise-modulated flat fill is not paint**: it reads digital. The eye reads gouache
+    from individual strokes, each its own mix. (Why we moved to stroke instancing; the
+    language/engine was never the problem.)
+18. **Per-pixel shading on a stroke** makes it invisible: shade it once at its center.
+19. **Same stroke contrast at every depth**: the far forest turned into camouflage.
+20. **Short broad strokes on a trunk** read as fish scales; long forms need long, narrow
+    strokes along the form.
+21. **Regular staggered stroke rows** read as bricks; randomise row phase, spacing, length.
+22. **Hard cut on strokes** pops during animation (a stroke flips colour in one frame).
+23. **Strokes on hazed far layers** cost overdraw and show nothing.
+24. **Light that lives only on surfaces**: the reference glows in the AIR around the lamp.
+    Light the haze and add a thin lit veil; don't fake it with a bigger bloom.
+25. **A floor pool squashed by too much depth stretch** (x2.0 made it a thin strip).
+26. **A point lamp** draws ruled shadow edges; give it a size.
+27. **Random per-pixel shadow samples** turn the penumbra into stipple; stratify them.
+28. **Hidden casters still in the mask**: a trunk base covered by the ground darkened the
+    ground (AO box). Every mask test needs the paint-order test (only casters in front).
+29. **Contact shadow with long reach** puts a dark box under floating things.
+30. **Scatter too wide** washes the whole picture green and kills the deep blues that
+    make the light read. Keep lit air close to the lamp.
+31. **Ever-more-saturated paint near a lamp**: strong light is painted as the pale light
+    colour itself (hot core).

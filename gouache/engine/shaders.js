@@ -1,0 +1,474 @@
+// GLSL for the three passes: paint (shapes + sparkles), light (bloom), composite.
+
+export const MAX_LIGHTS = 8;
+export const SHAPE_TEXELS = 13;
+
+const common = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+`;
+
+// ---------------------------------------------------------------- paint: shapes
+export const paintVS = common + /* glsl */ `
+layout(location=0) in vec2 aLocal;
+layout(location=1) in float aD;
+layout(location=2) in vec2 aN;
+layout(location=3) in vec3 aBone;   // bone0, bone1, weight of bone1
+layout(location=4) in float aShape;
+layout(location=5) in vec4 aSt;      // stroke: u, v, kind (0 fill, 1 stroke, 2 accent), seed
+layout(location=6) in vec4 aCt;      // stroke: center (local), length, width
+uniform sampler2D uBones;            // 2 texels per bone: (a,b,c,d) (tx,ty,_,_)
+uniform sampler2D uShapes;
+uniform mat3 uView;                  // picture -> clip
+uniform vec2 uKey;                   // direction toward the key light, picture space
+out vec2 vLocal; out float vD; out vec2 vP; out vec2 vLk; out float vS; out vec2 vWorld; out vec2 vNw; out vec2 vEdgeNw;
+flat out int vShape;
+out vec2 vUV; flat out vec4 vStroke; flat out vec2 vCenter; out vec2 vWorldF;
+
+void boneOf(int i, out mat2 L, out vec2 T) {
+  ivec2 c = ivec2((i % 1024) * 2, i / 1024);
+  vec4 a = texelFetch(uBones, c, 0), b = texelFetch(uBones, c + ivec2(1, 0), 0);
+  L = mat2(a.x, a.y, a.z, a.w); T = b.xy;
+}
+void main() {
+  int sid = int(aShape + 0.5); vShape = sid;
+  vec4 t4 = texelFetch(uShapes, ivec2(4, sid), 0);   // frame center, half size
+  vec4 t5 = texelFetch(uShapes, ivec2(5, sid), 0);   // frame angle ...
+  mat2 L0, L1; vec2 T0, T1;
+  boneOf(int(aBone.x + 0.5), L0, T0); boneOf(int(aBone.y + 0.5), L1, T1);
+  float w = aBone.z;
+  mat2 L = mat2(mix(L0[0], L1[0], w), mix(L0[1], L1[1], w));
+  vec2 wp = mix(L0 * aLocal + T0, L1 * aLocal + T1, w);
+  // a stroke is ONE loaded brush: its shading is evaluated once, at its center
+  bool isStroke = aSt.z > 0.5;
+  vec2 shp = isStroke ? aCt.xy : aLocal;
+  vUV = aSt.xy; vStroke = vec4(aSt.z, aSt.w, aCt.z, aCt.w); vCenter = aCt.xy;
+  float ca = cos(t5.x), sa = sin(t5.x);
+  mat2 R = mat2(ca, sa, -sa, ca);                     // frame -> local
+  vec2 q = transpose(R) * (shp - t4.xy);
+  vP = q / t4.zw;                                     // normalised shape coords (~unit disc)
+  mat2 Li = inverse(L);
+  // elongated shapes are cylinders, not domes: no light or normal along the long axis
+  float cyl = smoothstep(1.6, 3.2, t4.z / t4.w);
+  vec2 lk = transpose(R) * (Li * uKey);
+  // not a plain normalize: when the key runs along a cylinder the cross term is ~0 and
+  // normalize() would blow noise up into blotches. Keep weak directions weak.
+  vec2 lk2 = vec2(lk.x * (1.0 - cyl) * 0.6, lk.y) / max(length(lk), 1e-6);
+  vLk = lk2 / max(length(lk2), 0.6);
+  vec2 pc = vec2(vP.x * (1.0 - cyl), vP.y);
+  vS = dot(pc, -vLk);                                // shade coordinate: across the axis only for cylinders
+  vec2 g = R * (pc / t4.zw);                          // ellipse / cylinder gradient in local space
+  vNw = normalize(transpose(Li) * g + 1e-6) * length(pc);
+  vEdgeNw = dot(aN, aN) > 0.0 ? normalize(transpose(Li) * aN) : vec2(0.0);
+  vWorld = isStroke ? mix(L0 * shp + T0, L1 * shp + T1, w) : wp; vWorldF = wp; vLocal = aLocal; vD = aD;
+  gl_Position = vec4((uView * vec3(wp, 1.0)).xy, 0.0, 1.0);
+}`;
+
+export const paintFS = common + /* glsl */ `
+in vec2 vLocal; in float vD; in vec2 vP; in vec2 vLk; in float vS; in vec2 vWorld; in vec2 vNw; in vec2 vEdgeNw;
+flat in int vShape;
+in vec2 vUV; flat in vec4 vStroke; flat in vec2 vCenter; in vec2 vWorldF;
+uniform sampler2D uShapes;
+uniform sampler2D uOcc;                   // caster ids (shape id + 1), half resolution, picture order
+uniform vec4 uLightScr[${MAX_LIGHTS}];    // light and its floor point in device px
+uniform int uShadows;
+uniform int uShadowSamples;
+uniform float uScatter, uAirGlow;
+uniform sampler2D uNoise;
+uniform sampler2D uTooth;                 // paper tooth (R), valleys (G), cockle (B); ranked
+uniform vec3 uHaze; uniform float uHazeAmt;
+uniform int uNumLights;
+uniform vec4 uLightPos[${MAX_LIGHTS}];   // xyz, range
+uniform vec4 uLightCol[${MAX_LIGHTS}];   // rgb * intensity, rim
+uniform float uLightFloor[${MAX_LIGHTS}]; // picture y of the ground under the light (0 = none)
+uniform float uLightWarm;
+layout(location=0) out vec4 oColor;
+layout(location=1) out vec4 oEmit;
+
+vec4 N(vec2 texels) { return texture(uNoise, texels * (1.0 / 512.0)); }
+vec4 TP(vec2 texels) { return texture(uTooth, texels * (1.0 / 512.0)); }
+float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+
+void main() {
+  vec4 T0 = texelFetch(uShapes, ivec2(0, vShape), 0);  // base, depth
+  vec4 T1 = texelFetch(uShapes, ivec2(1, vShape), 0);  // shade, mode
+  vec4 T2 = texelFetch(uShapes, ivec2(2, vShape), 0);  // light side, amount
+  vec4 T3 = texelFetch(uShapes, ivec2(3, vShape), 0);  // line, width
+  vec4 T5 = texelFetch(uShapes, ivec2(5, vShape), 0);  // frameAngle, streakAngle, texAmt, speckle
+  vec4 T6 = texelFetch(uShapes, ivec2(6, vShape), 0);  // shadeAt, softness, roundness, emissive
+  vec4 T7 = texelFetch(uShapes, ivec2(7, vShape), 0);  // rough, pool, texOffset
+  vec4 T8 = texelFetch(uShapes, ivec2(8, vShape), 0);  // spot center, radius, amount
+  vec4 T9 = texelFetch(uShapes, ivec2(9, vShape), 0);  // spot color, edge softness
+  vec4 T10 = texelFetch(uShapes, ivec2(10, vShape), 0); // ground, receive, hasStrokes
+  vec4 T11 = texelFetch(uShapes, ivec2(11, vShape), 0); // drift colour, amount
+  bool isStroke = vStroke.x > 0.5;
+
+  float depth = T0.a;
+  vec2 lp = vLocal + T7.zw;
+  // streak frame (shape-local): u along the brush, v across
+  vec2 sd = vec2(cos(T5.y), sin(T5.y));
+  vec2 sp = vec2(dot(lp, sd), dot(lp, vec2(-sd.y, sd.x)));
+  float strA = N(sp * vec2(32.0 / 300.0, 32.0 / 4.5)).r;            // long dry-brush streaks
+  float strB = N(sp * vec2(32.0 / 70.0, 32.0 / 1.8) + 91.0).r;      // short bristle marks
+  vec2 lpS = isStroke ? vCenter + T7.zw : lp;        // where shading decisions are sampled
+  float blot = N(lpS * (64.0 / 170.0) + 37.0).b;                     // broad loading of the brush
+  if (isStroke) { strA = N(lpS * (32.0 / 40.0) + 7.0).r; strB = 0.5; }
+  float speck = N(lp * (2.0 / 1.6) + 211.0).g;
+  float eN = N(lp * (16.0 / 7.0) + 53.0).a;
+  float eF = N(lp * (2.0 / 1.3) + 17.0).g;
+
+  // ---- 1. silhouette: ragged, thinning, pooling edge
+  float rough = T7.x;
+  float wob = (eN - 0.5) * 2.2 * rough + (eF - 0.5) * 0.9 * rough;
+  float de = vD - wob;                               // signed distance to the ragged edge
+  float aa = max(fwidth(vD), 1e-3) * 0.8 + T9.a;
+  float cov = 1.0 - smoothstep(-aa, aa, de);
+  float thin = smoothstep(-3.5 - T9.a * 2.0, 0.0, de);           // 1 at the edge
+  float edgeProx = smoothstep(-10.0, 0.0, vD);
+  float gap = smoothstep(0.6, 0.85, strB) * thin;    // bristle gaps where paint runs out
+  cov *= 1.0 - gap * 0.6;
+  // dry edge: where the paint thins at the silhouette, it catches only the peaks of the
+  // paper's tooth (shape-local, so it sticks). A ranked tooth makes this a percentile cut.
+  float toothL = TP(lp * 0.8 + 333.0).r;
+  if (rough > 0.0) {
+    float load = 1.0 - smoothstep(-2.6 * rough * (1.0 - depth * 0.7), 0.3, de);       // paint left on the brush
+    cov *= smoothstep(-0.08, 0.08, load - (1.0 - toothL) * 0.85);
+  }
+  // ---- 4a. brush stroke stamp: round loaded start, tapering dry tail, bristle gaps
+  float bristle = 0.5;
+  if (isStroke) {
+    float u = vUV.x, v = vUV.y, Ls = vStroke.z, Ws = vStroke.w, sd = vStroke.y;
+    float along = u * Ls, across = v * Ws * 0.5;
+    bristle = N(vec2(along * (32.0 / 55.0), across * (32.0 / 1.1)) + vec2(sd * 3.1, sd * 1.7)).r;
+    float wu = sqrt(clamp(u / 0.10, 0.0, 1.0)) * (1.0 - 0.5 * smoothstep(0.45, 1.0, u));
+    bool blade = vStroke.x > 2.5;      // a grass blade: pressed at the root, flicked off to a point
+    if (blade) wu = sqrt(clamp(u / 0.06, 0.0, 1.0)) * pow(max(1.0 - u, 0.0), 0.75);
+    float rag = (N(vec2(along * (16.0 / 5.0), sd * 7.0 + v * 3.0)).a - 0.5) * 0.35;
+    float r = abs(v) / max(wu, 1e-3) + rag;
+    // paint load across the stroke: full in the middle, thinning to the sides; a dry brush
+    // along the tail. Where the load runs out, paint holds only on the paper's tooth peaks
+    // and in bristle lanes, so the stroke's sides and tail break up instead of ending in a
+    // clean vector edge (the crayon lesson from dino-zoom: tooth decides which grains take it).
+    float dry = blade ? 0.1 + 0.3 * u : 0.12 + 0.8 * smoothstep(0.3, 1.0, u);
+    float lane = N(vec2(across * (32.0 / 1.4) + sd * 5.3, along * (32.0 / 400.0) + sd)).r;
+    float load = clamp((0.95 - r) * 4.5, 0.0, 1.0);
+    load *= 1.0 - smoothstep(0.62, 0.92, lane) * dry * 0.9;
+    load *= 1.0 - smoothstep(0.72 - dry * 0.35, 0.93, bristle) * dry * 0.8;
+    load *= 1.0 - smoothstep(0.86, 1.0, u + (bristle - 0.5) * 0.2);
+    float th = TP(vec2(along, across) * 0.85 + vec2(sd * 17.0, sd * 29.0)).r;
+    float need = (1.0 - th) * (0.35 + 0.6 * dry);
+    float sa = smoothstep(need - 0.07, need + 0.07, load);
+    cov *= sa * 0.96;
+  }
+  if (cov < 0.002) discard;
+
+  // ---- 6. point lights fall on the shape (computed first: they fill the key shade) (diffuse on the facing side, rim on facing edges)
+  float rnd = T6.z;
+  vec3 n = normalize(vec3(vNw * rnd, sqrt(max(1.0 - rnd * rnd * dot(vNw, vNw), 0.04))));
+  if (dot(vEdgeNw, vEdgeNw) > 0.0) n = normalize(mix(n, vec3(vEdgeNw * 0.9, 0.44), edgeProx * rnd));
+  float gnd = T10.x;                                  // ground: faces up the picture, recedes in y
+  // strokes: light mostly per fragment (smooth, like the reference), a little per stroke
+  vec2 wpos = isStroke ? mix(vWorld, vWorldF, 0.7) : vWorldF;
+  vec3 lit = vec3(0.0), rim = vec3(0.0), scat = vec3(0.0); vec2 ldir = vec2(0.0);
+  float myId = float(vShape + 1);
+  float jit = hash12(gl_FragCoord.xy);
+  for (int i = 0; i < ${MAX_LIGHTS}; i++) {
+    if (i >= uNumLights) break;
+    vec3 Lv = vec3(uLightPos[i].xy - wpos, uLightPos[i].z);
+    vec3 nn = n;
+    float fl = uLightFloor[i];
+    if (gnd > 0.5 && fl > 0.0) {   // on the floor plane: (x, depth) with the light hanging above its floor point
+      Lv = vec3(uLightPos[i].x - wpos.x, (fl - wpos.y) * 1.3, (fl - uLightPos[i].y) + uLightPos[i].z * 0.3);
+      nn = vec3(0.0, 0.0, 1.0);
+    }
+    float dist = length(Lv);
+    vec3 ld = Lv / dist;
+    // falloff: a bright core plus a long soft tail (a painter's pool of light, not a disc)
+    float x = clamp(1.0 - dist / (uLightPos[i].w * (1.0 + gnd * 0.3)), 0.0, 1.0);   // pools spread wider on the floor
+    float fall = x * x * (0.55 + 0.45 * x) + 0.18 * x;
+    // ---- 2D occlusion: march toward the light (or its floor point, for the ground) through
+    // the caster mask. Only casters painted AFTER this shape (in front of it) can block it.
+    float vis = 1.0;
+    if (uShadows > 0 && i < 4 && T6.w <= 0.0 && fall > 0.004) {   // no march where the lamp can't reach
+      vec2 p0 = gl_FragCoord.xy, p1 = (gnd > 0.5 && uLightScr[i].w > 0.0) ? uLightScr[i].zw : uLightScr[i].xy;
+      float occ = 0.0;
+      // the lamp has a size: aim each sample at a different point of its disc, so the shadow
+      // gets a penumbra that widens away from the caster (a point light gives a ruled edge)
+      vec2 dir = normalize(p1 - p0 + 1e-4), perp = vec2(-dir.y, dir.x);
+      float lampPx = 70.0 * length(vec2(dFdx(vWorldF.x), dFdy(vWorldF.x))) > 0.0 ? 70.0 / max(length(vec2(dFdx(vWorldF.x), dFdy(vWorldF.x))), 0.05) : 70.0;
+      // stratified, not random: per-pixel random offsets turn the penumbra into stipple.
+      // Fixed offsets per sample + a tiny dither give a smooth graded shadow.
+      float ns = float(uShadowSamples);
+      for (int k = 0; k < 32; k++) {
+        if (k >= uShadowSamples) break;
+        float t = (float(k) + 0.5 + (jit - 0.5) * 0.6) / ns * 0.94;
+        float h = (fract(float(k) * 0.618034) - 0.5) + (jit - 0.5) * 0.05;
+        vec2 q = mix(p0, p1 + perp * h * lampPx, t);
+        vec4 mk = texelFetch(uOcc, ivec2(q * 0.5), 0);
+        float id = floor(mk.r * 255.0 + 0.5) + floor(mk.g * 255.0 + 0.5) * 256.0;
+        occ += (id > myId + 0.5) ? (1.0 - t * 0.5) : 0.0;
+      }
+      vis = exp(-occ * 0.65 * 20.0 / ns);
+    }
+    float diff = clamp((dot(nn, ld) + 0.3) / 1.3, 0.0, 1.0);
+    lit += uLightCol[i].rgb * diff * fall * vis;
+    ldir += normalize(uLightPos[i].xy - wpos + 1e-4) * fall * dot(uLightCol[i].rgb, vec3(0.33)) * (0.3 + 0.7 * vis);
+    float face = max(dot(vEdgeNw, normalize(Lv.xy + 1e-4)), 0.0);
+    rim += uLightCol[i].rgb * uLightCol[i].a * pow(face, 0.7) * fall * vis * smoothstep(-9.0, -0.5, de);
+    // light scattered in the air: depends on distance in the picture, not on surfaces
+    // tight: lit air hugs the lamp; a wide scatter washes the whole picture green
+    float d2 = length(uLightPos[i].xy - vWorldF) / (uLightPos[i].w * 0.7);
+    float sc = exp(-d2 * d2 * 3.5) * 0.7 + exp(-d2 * 9.0) * 0.3;
+    scat += uLightCol[i].rgb * sc;
+  }
+  // ---- contact shadow: ground right under a caster that stands on it gets darker (AO)
+  float ao = 0.0;
+  if (uShadows > 0 && gnd > 0.5) {
+    for (int k = 0; k < 8; k++) {
+      float fk = float(k);
+      // short reach: only where a caster actually touches the floor (a floating thing leaves none)
+      vec2 off = vec2((fract(fk * 0.618034) - 0.5) * 14.0, 1.5 + fk * 1.6 + jit * 1.2);
+      vec4 mk = texelFetch(uOcc, ivec2((gl_FragCoord.xy + off) * 0.5), 0);
+      float idA = floor(mk.r * 255.0 + 0.5) + floor(mk.g * 255.0 + 0.5) * 256.0;
+      ao += (idA > myId + 0.5) ? (1.0 - fk / 8.5) : 0.0;    // only casters painted in front
+    }
+    ao = smoothstep(0.0, 3.2, ao);
+    lit *= 1.0 - ao * 0.6;
+  }
+  lit *= T10.y; rim *= mix(1.0, T10.y, 0.5);           // receive: parts of the lamp itself take little of its light
+  float litL = dot(lit, vec3(0.3, 0.5, 0.2));
+
+  // ---- 2./3. base fill + form shade (+ light side)
+  vec3 col = T0.rgb;
+  float s = vS;                                      // >0 away from the key light
+  // when a lamp dominates, the form shade turns away from the lamp, not the key
+  // Its strength fades with distance, so it must stay SOFT: a hard cut that fades
+  // out leaves a sharp-edged island (round-15 mistake).
+  float lw = smoothstep(0.1, 0.8, length(ldir)) * 0.85 * (1.0 - T10.x);
+  float sL = lw > 0.0 ? dot(vNw, -normalize(ldir)) * 1.1 : -9.0;
+  s = mix(s, -0.5, lw * 0.8);                       // the key shade gives way to the lamp
+  int mode = int(T1.a + 0.5);
+  float m = 0.0;
+  if (mode == 1) {        // cut: hard edge, broken by the brush
+    float j = ((blot - 0.5) * 0.26 + (strA - 0.5) * 0.10 + (strB - 0.5) * 0.04) * min(1.0, length(vLk) * 1.25);
+    float x = s - T6.x + j;
+    // strokes take ONE colour each: a hard step would make a stroke flip colour in a single
+    // frame when its center crosses the cut during animation (popping). Give them a short ramp.
+    float w = isStroke ? 0.09 : fwidth(s) * 0.9 + 0.003;
+    m = smoothstep(-w, w, x);
+    m *= 1.0 - smoothstep(0.75, 0.95, strB) * 0.5 * (1.0 - smoothstep(0.0, 0.25, x));  // dry break at the cut
+  } else if (mode == 2) { // soft: painted gradient, wraps around the edge on the shade side
+    float j = (blot - 0.5) * 0.25 + (strA - 0.5) * 0.12;
+    m = smoothstep(-T6.y, T6.y, s - T6.x + j);
+    m = max(m, edgeProx * 0.55 * smoothstep(-0.3, 0.7, s));
+  }
+  m *= 1.0 - smoothstep(0.05, 0.9, litL) * 0.85;        // lamp light fills the key shade
+  if (lw > 0.0 && mode != 0 && T6.w <= 0.0) m = max(m, smoothstep(-0.25, 0.55, sL - T6.x + (blot - 0.5) * 0.2) * lw);
+  col = mix(col, T1.rgb, m);
+  if (T2.a > 0.0) {
+    float j = (blot - 0.5) * 0.3 + (strA - 0.5) * 0.25;
+    float x = -s - 0.38 + j;
+    float l = mode == 2 ? smoothstep(-0.35, 0.35, x) : smoothstep(-fwidth(s) - 0.003, fwidth(s) + 0.003, x);
+    col = mix(col, T2.rgb, l * T2.a * (1.0 - m));
+  }
+  if (T8.w > 0.0) {       // a soft painted spot (cheek blush)
+    float r = length((isStroke ? vCenter : vLocal) - T8.xy) / T8.z + (blot - 0.5) * 0.35;
+    col = mix(col, T9.rgb, (1.0 - smoothstep(0.25, 1.0, r)) * T8.w);
+  }
+
+  // ---- colour drift: the brush picks up a second paint in places (value kept)
+  if (T11.a > 0.0) {
+    float dn = N(lpS * (64.0 / 320.0) + 500.0).b;
+    float dw = smoothstep(0.35, 0.85, dn) * T11.a;
+    float lc = dot(col, vec3(0.3, 0.55, 0.15)), ld = dot(T11.rgb, vec3(0.3, 0.55, 0.15));
+    col = mix(col, T11.rgb * (lc / max(ld, 0.02)), dw);
+  }
+  // ---- per-stroke paint: each stroke is its own mix (value, warm/cool), accents lean to light/shade
+  if (isStroke) {
+    float sd = vStroke.y, jv = (1.0 - depth) * (1.0 - depth) * T10.w;   // far layers: strokes melt into the haze
+    float h1 = fract(sin(sd * 12.9898) * 43758.5453), h2 = fract(sin(sd * 78.233) * 12345.678);
+    col *= 1.0 + (h1 - 0.5) * (vStroke.x > 2.5 ? 0.42 : 0.13) * jv;   // blades: each its own value
+    col *= mix(vec3(1.0), h2 > 0.5 ? vec3(1.035, 1.0, 0.94) : vec3(0.96, 1.0, 1.05), abs(h2 - 0.5) * 2.0 * jv);
+    if (vStroke.x > 1.5 && vStroke.x < 2.5) col = s < T6.x ? mix(col, T2.rgb, 0.16 * jv) : mix(col, T1.rgb, 0.18 * jv);
+    col *= 1.0 + (bristle - 0.5) * 0.18 * T5.z * jv;   // ridges of the bristles
+    col *= 1.0 - (1.0 - vUV.x) * 0.04;                  // more paint where the stroke starts
+    if (vStroke.x > 2.5) col *= mix(0.82, 1.14, vUV.x * vUV.x) * (1.0 - depth) + depth;   // blade: dark root, light tip
+  }
+
+  // ---- 4. brush texture, stronger where paint is thin
+  float tex = T5.z * (0.6 + 1.3 * thin + 0.7 * m) * (1.0 - depth * 0.85) * (isStroke ? 0.0 : (T10.z > 0.5 ? 0.55 : 1.0));
+  float spkTex = T5.z * (1.0 - depth * 0.85);
+  float str = (strA - 0.5) * 1.0 + (strB - 0.5) * 0.55;
+  col *= 1.0 + str * 0.20 * tex;
+  col *= 1.0 + (blot - 0.5) * 0.14 * tex;
+  float spk = T5.w * (isStroke ? spkTex * 0.6 : tex);
+  // pigment grains: rare and gentle (dense dark specks read as grime at close range);
+  // light specks = paper tooth showing through, only where the paint is thin
+  col = mix(col, col * 0.88, smoothstep(0.94, 0.995, speck) * spk);
+  col = mix(col, min(col * 1.15 + 0.03, vec3(1.0)), smoothstep(0.10, 0.01, speck) * spk * (0.25 + 0.75 * max(thin, m)));
+  float pool = exp(-abs(de + 1.1) * 0.9) * T7.y;
+  col *= 1.0 - pool * 0.28;
+
+  // ---- 5. line in the shade color, broken, varying width
+  if (T3.a > 0.0) {
+    float wl = T3.a * (0.45 + 1.0 * N(lp * (32.0 / 28.0) + 300.0).r);
+    float onL = 1.0 - smoothstep(wl * 0.5 - aa, wl * 0.5 + aa, abs(vD + T3.a * 0.9 + wob * 0.6));
+    onL *= smoothstep(0.28, 0.42, N(lp * (64.0 / 60.0) + 400.0).b);
+    col = mix(col, T3.rgb, onL * 0.92);
+  }
+
+  float emis = T6.w;
+  if (emis <= 0.0) {
+    lit *= 1.0 - (strB - 0.5) * 0.25 * T5.z;         // light catches the bristle ridges
+    // Light on paint is a subtractive glaze: paint x light hue (warm on blue -> yellow-green),
+    // brightened, mixed in by a compressed amount. Adding light keeps the hue: wrong.
+    float kk = 1.0 - exp(-litL * 1.6);
+    vec3 lhue = lit / max(max(lit.r, max(lit.g, lit.b)), 1e-4);
+    vec3 glaze = col * lhue * (1.5 + kk) + lhue * uLightWarm;
+    col = mix(col, glaze, kk);
+    // hot core: where light is very strong a painter paints the light itself (pale, warm),
+    // not ever-more-saturated paint
+    col = mix(col, mix(lhue, vec3(1.0), 0.2) * 0.97, smoothstep(0.7, 0.98, kk) * 0.5);
+    col += rim * (0.3 + col * 0.7) / (1.0 + litL * 0.6);
+  }
+
+  col = mix(col, col * vec3(0.55, 0.62, 0.72), ao * 0.55);   // contact shadow: cooler, darker paint
+  // ---- 7. atmosphere: far layers drift to the haze, and the haze itself is lit by the lamps
+  vec3 scatHue = scat / max(max(scat.r, max(scat.g, scat.b)), 1e-4);
+  float scatL = 1.0 - exp(-dot(scat, vec3(0.3, 0.5, 0.2)) * 1.4);
+  vec3 hazeLit = mix(uHaze, uHaze * scatHue * 1.9 + scatHue * 0.12, scatL * uScatter);
+  col = mix(col, hazeLit, clamp(depth * uHazeAmt, 0.0, 1.0));
+  // a thin veil of lit air between the viewer and everything (stronger for far layers)
+  col = mix(col, uHaze * scatHue * 2.0 + scatHue * 0.15, scatL * uAirGlow * (0.35 + 0.65 * depth));
+
+  vec3 emit = emis > 0.0 ? col * emis : vec3(0.0);
+  col += (hash12(gl_FragCoord.xy) - 0.5) / 255.0;
+  oColor = vec4(col * cov, cov);
+  oEmit = vec4(emit * cov, cov);
+}`;
+
+// ---------------------------------------------------------------- caster mask (for 2D shadows)
+export const maskFS = common + /* glsl */ `
+in float vD; flat in int vShape; flat in vec4 vStroke;
+uniform sampler2D uShapes;
+out vec4 o;
+void main() {
+  if (vStroke.x > 0.5 || vD > -0.5) discard;
+  if (texelFetch(uShapes, ivec2(12, vShape), 0).x < 0.5) discard;
+  int id = vShape + 1;
+  o = vec4(float(id & 255) / 255.0, float(id >> 8) / 255.0, 0.0, 1.0);
+}`;
+
+// ---------------------------------------------------------------- paint: sparkles
+export const sparkVS = common + /* glsl */ `
+layout(location=0) in vec4 aA;   // x, y, size, kind (0 star, 1 firefly, 2 bloom core)
+layout(location=1) in vec4 aB;   // r, g, b, seed
+uniform mat3 uView; uniform float uTime;
+out vec2 vQ; flat out vec4 vB; flat out float vKind; flat out float vTw;
+float h(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+void main() {
+  vec2 c = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
+  vQ = c; vB = aB; vKind = aA.w;
+  float sd = aB.w;
+  float f = 0.8 + h(sd) * 2.2, ph = h(sd + 3.1) * 6.2831;
+  vTw = aA.w > 1.5 ? 1.0 : 0.55 + 0.45 * sin(uTime * f + ph) * (0.6 + 0.4 * sin(uTime * f * 0.37 + ph * 2.0));
+  float drift = aA.w > 0.5 && aA.w < 1.5 ? 1.0 : 0.0;   // fireflies wander a little
+  vec2 off = drift * vec2(sin(uTime * 0.6 + ph), cos(uTime * 0.47 + ph * 1.3)) * 6.0;
+  vec2 wp = aA.xy + off + c * aA.z;
+  gl_Position = vec4((uView * vec3(wp, 1.0)).xy, 0.0, 1.0);
+}`;
+
+export const sparkFS = common + /* glsl */ `
+in vec2 vQ; flat in vec4 vB; flat in float vKind; flat in float vTw;
+layout(location=0) out vec4 oColor; layout(location=1) out vec4 oEmit;
+void main() {
+  vec2 q = vQ; float r = length(q);
+  float v;
+  if (vKind < 0.5) {      // four-point star: concave astroid body + faint long arms + halo
+    vec2 a = abs(q) * 2.4;
+    float ast = sqrt(a.x) + sqrt(a.y);
+    float body = 1.0 - smoothstep(0.52, 0.64, ast);
+    float arms = exp(-abs(q.x) * 60.0) * exp(-abs(q.y) * 3.0) + exp(-abs(q.y) * 60.0) * exp(-abs(q.x) * 3.0);
+    v = body + arms * 0.35 + exp(-r * r * 22.0) * 0.35;
+  } else if (vKind < 1.5) {  // firefly: dot + small halo
+    v = (1.0 - smoothstep(0.10, 0.2, r)) + exp(-r * r * 14.0) * 0.45;
+  } else {                    // bloom core for a point light (emission only)
+    v = exp(-r * r * 6.0);
+  }
+  v *= vTw * smoothstep(1.0, 0.85, r);
+  vec3 c = vB.rgb * v;
+  oColor = vKind > 1.5 ? vec4(0.0) : vec4(c, 0.0);   // additive (blend ONE,ONE)
+  oEmit = vec4(c * (vKind > 1.5 ? 1.0 : 0.7), 0.0);
+}`;
+
+// ---------------------------------------------------------------- light pass (bloom)
+export const fsQuadVS = common + /* glsl */ `
+out vec2 vUV;
+void main() { vec2 c = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); vUV = c; gl_Position = vec4(c * 2.0 - 1.0, 0.0, 1.0); }`;
+
+export const downFS = common + /* glsl */ `
+in vec2 vUV; uniform sampler2D uSrc; uniform vec2 uTexel; out vec4 o;
+void main() {
+  vec4 s = texture(uSrc, vUV + uTexel * vec2(-1, -1)) + texture(uSrc, vUV + uTexel * vec2(1, -1))
+         + texture(uSrc, vUV + uTexel * vec2(-1, 1)) + texture(uSrc, vUV + uTexel * vec2(1, 1));
+  o = s * 0.25;
+}`;
+
+export const blurFS = common + /* glsl */ `
+in vec2 vUV; uniform sampler2D uSrc; uniform vec2 uDir; out vec4 o;
+void main() {
+  const float w[5] = float[](0.2270270, 0.1945946, 0.1216216, 0.0540540, 0.0162162);
+  vec4 s = texture(uSrc, vUV) * w[0];
+  for (int i = 1; i < 5; i++) { s += texture(uSrc, vUV + uDir * float(i) * 1.4) * w[i] + texture(uSrc, vUV - uDir * float(i) * 1.4) * w[i]; }
+  o = s;
+}`;
+
+// ---------------------------------------------------------------- composite
+export const compVS = common + /* glsl */ `
+uniform vec4 uRectUV;    // x0,y0,x1,y1 in paint-target uv
+uniform mat3 uScreenToPic;
+out vec2 vUV; out vec2 vPic;
+void main() {
+  vec2 c = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
+  vUV = mix(uRectUV.xy, uRectUV.zw, c);
+  vPic = (uScreenToPic * vec3(c, 1.0)).xy;
+  gl_Position = vec4(c * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+export const compFS = common + /* glsl */ `
+in vec2 vUV; in vec2 vPic;
+uniform sampler2D uColor, uBloomA, uBloomB, uNoise, uTooth;
+uniform vec4 uRectUVc;
+uniform float uZoom, uBloom, uPaper, uVignette;
+uniform vec3 uBloomTint;
+out vec4 o;
+float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+void main() {
+  vec3 c = texture(uColor, vUV).rgb;
+  // bloom = a little glow in the air around a source. Screen, not add, and kept small:
+  // a strong wide bloom washes over the opaque paint in front of the lamp (a pasted halo).
+  vec3 b = (texture(uBloomA, vUV).rgb * 0.55 + texture(uBloomB, vUV).rgb * 0.45) * uBloom * uBloomTint;
+  c = c + b * (1.0 - clamp(c, 0.0, 1.0)) * 1.2 + b * 0.15;
+  // value focus: a painter darkens toward the frame edges, more at the top
+  vec2 vq = (vUV - mix(uRectUVc.xy, uRectUVc.zw, 0.5)) / max(uRectUVc.zw - uRectUVc.xy, 1e-4);
+  float vg = smoothstep(0.25, 0.85, length(vq * vec2(1.0, 1.25)) + max(vq.y, 0.0) * 0.35);
+  c *= 1.0 - vg * uVignette;
+  // gentle shoulder so light never clips to flat white
+  vec3 k = max(c - 0.82, 0.0); c = min(c, 0.82) + (1.0 - exp(-k * 5.0)) * 0.18;
+  // ---- 9. paper: one grain tied to the picture; finer octaves arrive as you zoom in
+  // the tooth of laid fibres (ranked): peaks catch light, valleys hold paint; the sheet's
+  // cockle is a broad, faint unevenness. A finer copy of the tooth fades in as you zoom in.
+  vec4 pA = texture(uTooth, vPic * (1.0 / 512.0) / 1.3);
+  vec4 pB = texture(uTooth, vPic * (1.0 / 512.0) / 0.33 + 0.37);
+  float fine = smoothstep(1.5, 4.0, uZoom);
+  float g0 = texture(uNoise, vPic * (64.0 / 512.0) / 24.0).b;
+  float lum = dot(c, vec3(0.3, 0.55, 0.15));
+  float grain = (g0 - 0.5) * 0.03 + (pA.b - 0.5) * 0.05
+    + ((pA.r - 0.5) * 0.065 - (pA.g - 0.5) * 0.02) * (1.0 - fine * 0.6)
+    + (pB.r - 0.5) * 0.05 * fine;
+  grain *= 0.6 + 0.6 * smoothstep(0.05, 0.5, lum);    // dark paint hides the tooth a little
+  c *= 1.0 + grain * uPaper;
+  c += (hash12(gl_FragCoord.xy) + hash12(gl_FragCoord.xy + 17.3) - 1.0) / 255.0;   // TPDF dither
+  o = vec4(clamp(c, 0.0, 1.0), 1.0);
+}`;
