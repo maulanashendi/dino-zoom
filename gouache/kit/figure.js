@@ -79,7 +79,7 @@ export const HUMAN = { spine: [1.05, 1.25, 0.72], neck: 0.3, upperArm: 1.5, fore
 export const POSES = {
   // frozen in fear: weight back on the far leg, chest caved, head pushed forward to see,
   // the lantern held out at arm's length, the other hand clutched at the chest
-  recoil: { spine: [-0.16, -0.04, 0.42], neck: 0.85, head: 0.12, armN: [0.5, 1.62], armF: [0.15, 2.2], legN: [0.22, -0.02], legF: [-0.3, -0.2] },
+  recoil: { spine: [-0.16, -0.04, 0.42], neck: 0.85, head: 0.24, armN: [0.5, 1.62], armF: [0.15, 2.2], legN: [0.22, -0.02], legF: [-0.3, -0.2] },
 };
 
 const down = (a, f) => [Math.sin(a) * f, Math.cos(a)];
@@ -166,30 +166,63 @@ export function man(pic, x, y, h, o = {}) {
     (t) => r(0.035) * Math.sin(Math.PI * t) + 0.6, { cap: { start: 'point', end: 'point' } }), color: P.shirtShade, shade: null, texture: { amount: 0.5 }, strokes: false,
     edge: { rough: 0.7, inner: 2, soft: 1.5 }, noLine: true });
   // 5. the neck, thrust forward
-  paint({ points: tube([[...J.neckBase, r(0.21)], [...J.headBase, r(0.18)]], { step: 3, capStart: false }).poly, ...skin(toHex(mix(P.skin, P.skinShade, 0.45))), strokes: false, bone: hb });
-  // 6. the head: a gaunt profile, designed in head units about the jaw hinge (headBase)
   const ht = J.headTilt, c = Math.cos(ht), s = Math.sin(ht);
-  const H = (pts) => pts.map(([a, b]) => { const X = (a - 0.08) * f * u, Y = (b + 0.16) * u; return [J.headBase[0] + X * c - Y * s, J.headBase[1] + X * s + Y * c]; });
-  const HB = (cx, cy, rx, ry, seed, rot = 0) => SH.blob(...H([[cx, cy]])[0], rx * u, ry * u, { seed, n: 8, irregular: 0.08, rot: rot * f + ht });
-  const head = { ...skin(), bone: hb, strokes: { flow: 'contour', contrast: 0.2, accent: 0.03, density: 1.2 }, round: 1 };
-  paint({ ...head, points: H([[-0.3, -0.12], [-0.48, -0.42], [-0.42, -0.8], [-0.14, -1.0], [0.18, -0.98], [0.33, -0.84], [0.39, -0.66], [0.34, -0.57],
-    [0.4, -0.52], [0.54, -0.35], [0.43, -0.3], [0.44, -0.22], [0.37, -0.19], [0.33, -0.12], [0.38, -0.06], [0.36, 0.02], [0.24, 0.07], [0.06, 0.02], [-0.1, -0.12]]) });
+  const H = (pts) => pts.map(([a, b]) => { const X = (a - 0.02) * f * u, Y = (b - 0.86) * u; return [J.headBase[0] + X * c - Y * s, J.headBase[1] + X * s + Y * c]; });
+  const nt = H([[0.06, 0.8]])[0];
+  paint({ points: tube([[...J.neckBase, r(0.25)], [...nt, r(0.24)]], { step: 3, capStart: false }).poly, ...skin(toHex(mix(P.skin, P.skinShade, 0.4))), strokes: false, bone: hb });
+  // 6. the head in profile, built like a drawing: Loomis thirds (crown 0, hairline .14, brow .42,
+  // nose base .71, chin ~1.05 with the jaw dropped), x forward from the skull's middle. Under a
+  // lamp held low in front, the LIT planes are the undersides (brow, nose, lips, chin, jaw) and
+  // the dark ones face up and away (forehead top, temple, socket, the hollow under the cheekbone).
+  const thin = (pts, w, color, recv = 0.5, soft = 0.8) => pic.shape({ points: SH.ribbon(H(pts), (t) => w * u * Math.sin(Math.PI * t) + 0.5, { cap: { start: 'point', end: 'point' } }),
+    bone: hb, color, shade: null, round: 0, texture: { amount: 0.2 }, strokes: false, edge: { rough: 0.4, inner: 2, soft }, receive: recv });
+  const plane = (pts, color, soft, recv = 0.5) => pic.shape({ points: H(pts), bone: hb, color, shade: null, round: 0, texture: { amount: 0.25 }, strokes: false,
+    edge: { soft, rough: 0.5, inner: 4 }, receive: recv });
+  const head = { ...skin(), bone: hb, strokes: { flow: 'axis', contrast: 0.15, accent: 0.02, size: 3.5 }, texture: { amount: 0.2, angle: 1.4 }, round: 1 };
+  paint({ ...head, points: H([[0.0, 0.0], [0.26, 0.06], [0.37, 0.2], [0.42, 0.37], [0.39, 0.45], [0.46, 0.55], [0.555, 0.665], [0.5, 0.7], [0.44, 0.715],
+    [0.455, 0.78], [0.43, 0.81], [0.4, 0.83], [0.42, 0.9], [0.42, 0.93], [0.38, 0.97], [0.41, 1.02], [0.36, 1.07], [0.2, 1.06], [0.06, 1.0], [-0.04, 0.88],
+    [-0.2, 0.86], [-0.34, 0.78], [-0.5, 0.52], [-0.44, 0.2], [-0.22, 0.03]]) });
   if (!o.notan) {
-    const plane = (pts, color, soft, recv = 0.6) => pic.shape({ points: pts, bone: hb, color, shade: null, round: 0, texture: { amount: 0.25 }, strokes: false,
-      edge: { soft, rough: 0.5, inner: 3 }, receive: recv });
-    plane(H([[0.16, -0.6], [0.3, -0.64], [0.37, -0.6], [0.34, -0.5], [0.24, -0.46], [0.16, -0.5]]), P.skinShade, 4, 0.4);     // the socket, deep
-    plane(H([[0.06, -0.36], [0.26, -0.4], [0.3, -0.28], [0.2, -0.16], [0.04, -0.22]]), mix(P.skin, P.skinShade, 0.6), 7, 0.5);   // hollow cheek
-    plane(H([[0.08, -0.03], [0.22, -0.01], [0.3, 0.01], [0.2, 0.04], [0.08, 0.02]]), mix(P.skin, P.skinLit, 0.5), 5, 0.8);                     // jaw underside, lamp-lit
-    plane(H([[0.36, -0.3], [0.5, -0.33], [0.44, -0.28]]), P.skinLit, 2, 0.9);                                                   // under the nose, lit
-    plane(H([[0.16, -0.7], [0.3, -0.72], [0.36, -0.65], [0.24, -0.66]]), mix(P.skin, P.skinLit, 0.5), 3, 0.7);                                   // under the brow, lit from below
-    plane(HB(0.29, -0.54, 0.045, 0.034, 4), '#a39985', 1, 0.4);                                                                  // the eye: white all round
-    plane(HB(0.31, -0.54, 0.014, 0.016, 5), '#0d0a09', 0.5, 0);
-    plane(H([[0.35, -0.2], [0.42, -0.18], [0.38, -0.12], [0.33, -0.13]]), '#170d0c', 1.2, 0);                                  // open mouth
-    plane(HB(-0.1, -0.46, 0.08, 0.12, 6), mix(P.skin, P.skinShade, 0.3), 1.5, 0.7);                                            // ear
+    const sk = (k) => toHex(mix(P.skin, P.skinShade, k)), lit = (k) => toHex(mix(P.skin, P.skinLit, k));
+    // dark planes: forehead top, temple, socket, the hollow cheek, the side of the jaw behind the lamp
+    plane([[0.0, 0.02], [0.26, 0.07], [0.36, 0.2], [0.3, 0.28], [0.1, 0.26], [-0.1, 0.2]], sk(0.55), 9, 0.3);
+    plane([[0.1, 0.36], [0.24, 0.38], [0.26, 0.5], [0.16, 0.56], [0.06, 0.5]], sk(0.45), 7, 0.35);
+    plane([[0.24, 0.42], [0.36, 0.43], [0.4, 0.47], [0.38, 0.53], [0.28, 0.54], [0.22, 0.49]], sk(0.75), 3, 0.25);
+    plane([[0.08, 0.65], [0.3, 0.645], [0.36, 0.72], [0.33, 0.85], [0.18, 0.88], [0.06, 0.78]], sk(0.72), 6, 0.25);
+    thin([[0.26, 0.53], [0.32, 0.55], [0.38, 0.535]], 0.02, sk(0.65), 0.3, 2);                               // a dark bag under the eye
+    // lit planes: under the brow, the cheekbone's underside, under the nose, the lips, chin and jaw
+    plane([[0.3, 0.405], [0.41, 0.4], [0.4, 0.44], [0.32, 0.44]], lit(0.5), 2, 0.7);
+    plane([[0.1, 0.595], [0.34, 0.595], [0.41, 0.635], [0.18, 0.648]], lit(0.5), 5, 0.6);
+    plane([[0.44, 0.685], [0.54, 0.672], [0.5, 0.7], [0.44, 0.71]], lit(0.75), 1.5, 0.9);
+    plane([[0.38, 0.9], [0.42, 0.9], [0.42, 0.935], [0.38, 0.94]], lit(0.55), 1.5, 0.9);
+    plane([[0.16, 1.03], [0.34, 1.04], [0.4, 1.02], [0.36, 1.07], [0.2, 1.065]], lit(0.8), 2, 1);
+    // the eye: wide open with fear, a wedge in profile, the white showing above the iris
+    plane([[0.29, 0.468], [0.35, 0.462], [0.385, 0.48], [0.39, 0.5], [0.37, 0.518], [0.3, 0.512]], '#a89e8a', 0.8, 0.4);
+    plane([[0.358, 0.49], [0.382, 0.492], [0.385, 0.508], [0.36, 0.512]], '#140e0c', 0.5, 0);
+    thin([[0.28, 0.466], [0.34, 0.456], [0.39, 0.478]], 0.011, '#1a1110', 0.2);                              // upper lid
+    thin([[0.3, 0.513], [0.36, 0.52], [0.38, 0.51]], 0.008, lit(0.3), 0.6);                                  // lower lid catches light
+    thin([[0.2, 0.39], [0.3, 0.355], [0.41, 0.375]], 0.022, P.hair, 0.4);                                    // brow, raised in fear
+    thin([[0.1, 0.33], [0.24, 0.3], [0.34, 0.31]], 0.008, sk(0.6), 0.3);                                     // a furrow
+    // nose wing, nostril, the fold from nose to mouth, the open mouth and its lips
+    thin([[0.44, 0.64], [0.425, 0.675], [0.45, 0.705]], 0.014, sk(0.7), 0.3);
+    plane([[0.455, 0.695], [0.48, 0.693], [0.47, 0.705]], '#1d1210', 0.6, 0);
+    thin([[0.43, 0.7], [0.37, 0.76], [0.35, 0.84], [0.36, 0.9]], 0.018, sk(0.7), 0.3, 2);
+    plane([[0.44, 0.805], [0.4, 0.815], [0.355, 0.85], [0.37, 0.885], [0.42, 0.895], [0.43, 0.88]], '#180c0b', 1, 0);
+    thin([[0.36, 0.83], [0.41, 0.8], [0.455, 0.785]], 0.014, toHex(mix(P.skin, '#6a2c26', 0.45)), 0.5);  // upper lip
+    thin([[0.37, 0.895], [0.41, 0.9], [0.43, 0.893]], 0.013, toHex(mix(P.skinLit, '#7a3a30', 0.35)), 0.8); // lower lip
+    // the ear: a rim and its dark bowl, behind the jaw's hinge
+    const ear = [[-0.06, 0.46], [0.0, 0.43], [0.04, 0.48], [0.03, 0.58], [0.0, 0.66], [-0.04, 0.71], [-0.09, 0.66], [-0.1, 0.55]];
+    paint({ points: H(ear), ...skin(sk(0.15)), bone: hb, strokes: false, round: 0.7, line: { width: 0.9 } });
+    plane([[-0.04, 0.49], [0.01, 0.5], [0.0, 0.6], [-0.04, 0.64], [-0.06, 0.56]], sk(0.7), 1.5, 0.3);
   }
-  paint({ points: H([[-0.52, -0.4], [-0.47, -0.84], [-0.14, -1.07], [0.22, -1.03], [0.4, -0.86], [0.33, -0.8], [0.3, -0.62], [0.24, -0.78], [0.1, -0.84],
-    [-0.02, -0.66], [-0.16, -0.62], [-0.22, -0.3], [-0.34, -0.06], [-0.44, -0.16]]), bone: hb, color: P.hair, shade: { mode: 'cut', at: 0.2 }, round: 0.8,
-    texture: { amount: 1, angle: 1.4 }, strokes: { flow: 'axis', contrast: 0.8 }, edge: { rough: 1.8 }, receive: 0.6, line: undefined, noLine: true });
+  // hair: lank and damp, a sideburn before the ear, strands fallen over the brow
+  paint({ points: H([[0.3, 0.15], [0.2, 0.02], [-0.06, -0.04], [-0.38, 0.1], [-0.54, 0.42], [-0.46, 0.72], [-0.34, 0.86], [-0.24, 0.76], [-0.14, 0.72],
+    [-0.12, 0.46], [-0.04, 0.4], [0.06, 0.42], [0.08, 0.56], [0.12, 0.42], [0.1, 0.3], [0.18, 0.24], [0.26, 0.26]]),
+    bone: hb, color: P.hair, shade: { mode: 'cut', at: 0.2 }, round: 0.8, texture: { amount: 1, angle: 1.2 }, strokes: { flow: 'axis', contrast: 0.8 }, edge: { rough: 1.8 }, receive: 0.6, noLine: true });
+  if (!o.notan) {
+    for (const [pts, w] of [[[[0.12, 0.08], [0.26, 0.18], [0.3, 0.32]], 0.03], [[[0.02, 0.08], [0.16, 0.2], [0.2, 0.36]], 0.025], [[[0.2, 0.06], [0.32, 0.16], [0.36, 0.26]], 0.022]])
+      thin(pts, w, P.hair, 0.5, 0.6);
+  }
   // 7. the near arm: sleeve, a sinewy forearm, the fist that holds the lantern
   const [sN, eN, wN] = J.armN;
   // a bare, thin arm, then a short sleeve over its top half (the shoulder stays round)
