@@ -420,7 +420,7 @@ export function pocong(pic, x, y, h, o = {}) {
   face([[-0.06, -0.1], [0.06, -0.1], [0.1, 0.16], [-0.1, 0.16]], P.corpseLit, 2, 0.8);                                                         // the nose ridge
   for (const sx of [-1, 1]) face([[0.04 * sx, 0.18], [0.14 * sx, 0.16], [0.12 * sx, 0.24]], P.socket, 0.8, 0);                                // nostrils
   // the jaw hangs slack and crooked (dropped further on one side), not a round cartoon 'O'
-  face([[-0.3, 0.44], [-0.05, 0.42], [0.22, 0.47], [0.24, 0.53], [0.02, 0.56], [-0.26, 0.52]], P.mouth, 1.0, 0);   // lips barely parted, crooked
+  face([[-0.32, 0.42], [-0.05, 0.4], [0.24, 0.45], [0.26, 0.56], [0.02, 0.62], [-0.28, 0.56]], P.mouth, 1.0, 0);   // lips barely parted, crooked
   face([[-0.26, 0.58], [0.2, 0.6], [0.12, 0.66], [-0.18, 0.64]], mix(P.corpse, P.corpseLit, 0.4), 3, 0.5);           // a pale lower lip
   face([[-0.5, -0.12], [-0.42, -0.1], [-0.38, 0.45], [-0.44, 0.7], [-0.5, 0.4]], '#24130f', 1.2, 0.2);                                         // a dark run from the eye
   return rig;
@@ -440,6 +440,6 @@ export function posePocong(pg, o = {}) {
   // nod (0..1): a head bowed toward us drops on the neck and foreshortens (a turn out of the picture plane)
   const nod = o.nod ?? 0;
   const hl = o.headLag ?? [0, 0];
-  const hM = place(pg.hb, pg.neck, [nk[0] + hl[0], nk[1] + hl[1] + nod * 0.75 * pg.u], rot + (o.bend ?? 0) + (o.head ?? 0), Math.sqrt(sx), Math.sqrt(sy) * (1 - 0.4 * nod));
+  const hM = place(pg.hb, pg.neck, [nk[0] + hl[0], nk[1] + hl[1] + nod * 0.6 * pg.u], rot + (o.bend ?? 0) + (o.head ?? 0), Math.sqrt(sx), Math.sqrt(sy) * (1 - 0.3 * nod));
   return { feet, neck: nk, head: hM, chest: uM(pg.chest) };
 }

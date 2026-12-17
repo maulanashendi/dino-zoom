@@ -13,7 +13,7 @@ export const DREAD = {
   earth: '#2b241d', earthDark: '#17130f', stone: '#4c5049', stoneDark: '#2e322f', moss: '#23332a',
   wood: '#1a201f', woodDark: '#0c1011',
   shroud: '#545a58', shroudShade: '#2a3130', shroudLit: '#6d7470', stain: '#5d5340', tie: '#76786b',
-  corpse: '#5f6a5a', corpseShade: '#2c362d', corpseLit: '#7f8b77', socket: '#120c0c', ember: '#c0281c', eye: '#c8d6b4', mouth: '#0e0808',
+  corpse: '#5f6a5a', corpseShade: '#2c362d', corpseLit: '#7f8b77', socket: '#070505', ember: '#c0281c', eye: '#c8d6b4', mouth: '#0e0808',
   skin: '#7a665a', skinShade: '#3e2e2a', skinLit: '#b48a68', hair: '#141110', shirt: '#3c3a33', shirtShade: '#1f1f1c',
   sarong: '#2e2522', sarongShade: '#171211',
   lamp: '#ff9a4a', sick: '#8fbf9a', wisp: '#a7e3b0',
@@ -142,13 +142,13 @@ export const MP = {
   look2: { ...K.POSES.wary, spine: [-0.05, 0.07, 0.42], neck: 0.85, head: 0.3, armN: [0.22, 0.85] },                                         // eyes on the ground ahead
   up: { ...K.POSES.wary, neck: 0.55, head: -0.12 },                                           // looks up, toward the graves
   dip: { spine: [0.06, 0.22, 0.56], neck: 0.9, head: 0.32, armN: [0.26, 0.86], armF: [0.12, 0.95], legN: [0.16, -0.02], legF: [-0.22, -0.14] }, // anticipation: a duck
-  take: { spine: [-0.38, -0.3, 0.02], neck: 0.3, head: -0.05, armN: [-0.45, 0.7], armF: [1.2, 3.5], legN: [0.16, -0.02], legF: [-0.22, -0.14] }, // the startle: up and back, hand to the mouth
+  take: { spine: [-0.38, -0.3, 0.02], neck: 0.3, head: -0.05, armN: [-0.8, 0.42], armF: [1.2, 3.5], legN: [0.16, -0.02], legF: [-0.22, -0.14] }, // the startle: up and back, hand to the mouth
   peer: { spine: [-0.12, 0.0, 0.4], neck: 0.9, head: 0.12, armN: [1.05, 1.5], armF: [0.25, 2.15], legN: [0.16, -0.02], legF: [-0.22, -0.14] }, // lantern out, straining to see
-  crouch: { spine: [0.04, 0.18, 0.55], neck: 1.0, head: 0.38, armN: [0.55, 1.15], armF: [0.3, 2.1], legN: [0.16, -0.02], legF: [-0.22, -0.14] },  // anticipation of the recoil
-  recoil: { spine: [-0.46, -0.38, -0.04], neck: 0.36, head: 0.04, armN: [-0.55, 0.6], armF: [1.25, 3.45], legN: [0.16, -0.02], legF: [-0.22, -0.14] }, // flinch back, arm up to the face
+  crouch: { spine: [0.04, 0.18, 0.55], neck: 1.0, head: 0.38, armN: [0.55, 1.15], armF: [0.15, 1.2], legN: [0.16, -0.02], legF: [-0.22, -0.14] },  // anticipation of the recoil
+  recoil: { spine: [-0.46, -0.38, -0.04], neck: 0.36, head: 0.04, armN: [-0.85, 0.38], armF: [1.25, 3.45], legN: [0.16, -0.02], legF: [-0.22, -0.14] }, // flinch back, arm up to the face
   // flinch: a jolt inside the cower (head jerks back, chest pulls away), never a new pose
-  flinch: { spine: [-0.38, -0.22, 0.18], neck: 0.45, head: 0.12, armN: [-0.6, 0.58], armF: [1.2, 3.45], legN: [0.16, -0.02], legF: [-0.22, -0.14] },
-  cower: { spine: [-0.26, -0.08, 0.32], neck: 0.62, head: 0.34, armN: [-0.55, 0.62], armF: [1.1, 3.35], legN: [0.16, -0.02], legF: [-0.22, -0.14] },     // shrinking behind the lantern
+  flinch: { spine: [-0.38, -0.22, 0.18], neck: 0.45, head: 0.12, armN: [-1.05, 0.3], armF: [1.2, 3.45], legN: [0.16, -0.02], legF: [-0.22, -0.14] },
+  cower: { spine: [-0.26, -0.08, 0.32], neck: 0.62, head: 0.34, armN: [-1.05, 0.3], armF: [1.1, 3.35], legN: [0.16, -0.02], legF: [-0.22, -0.14] },     // shrinking behind the lantern
 };
 const flat = (p, hip) => [...p.spine, p.neck, p.head, ...p.armN, ...p.armF, ...hip];
 // a breakdown between two keys: the body (spine, head) is `kb` of the way, the arms only `ka` (the
@@ -188,18 +188,18 @@ function acting(mn, pg, L) {
   const pX = keys(hx), pSq = keys(hsq), pRot = keys(hrot);
   const pY = (t) => { for (const [t0, , hh] of hops) { const u = (t - t0 - AIR0) / (AIR1 - AIR0); if (u > 0 && u < 1) return -hh * pg.u * 4 * u * (1 - u); } return 0; };
   // the dead breathe too: one slow, heavy swell of the shroud every ~7 s, and a hanging sway
-  const pBr = K.breath({ rate: () => 0.14, depth: () => 1, t1: T1 });
+  const pBr = K.breath({ rate: () => 0.26, depth: () => 1, t1: T1 });
   // the upper body trails the base (a spring on the base's path): it sinks on landing, then rebounds
   const base = (t) => [pX(t), pY(t)], trail = follow(base, { f: 2.6, z: 0.42, t1: T1 });
   const headTrail = follow(base, { f: 1.6, z: 0.5, t1: T1 });
   // head: bowed, lifts slowly (2.0-3.1), lolls; snaps sideways at 10.0 (fast in, overshoot)
-  const pNod = keys([[0, 1], [1.7, 1], [3.05, 0, 'in']]);   // a late lift that starts slow and stops dead
+  const pNod = keys([[0, 1], [1.7, 1], [2.3, 0.5, 'io'], [2.55, 0.47], [3.05, 0, 'in']]);   // two beats, a stall between   // a late lift that starts slow and stops dead
   const pHead = keys([[0, 0.16], [1.3, 0.16], [3.0, -0.04, 'io'], [10.0, 0.0, 'io'], [10.12, -0.56, 'back'], [12, -0.54]]);
   // ---- the man: pose keys
   const W = MP.wary, z = [0, 0];
   const mk = keys([
     [0, flat(W, z)], [0.7, flat(MP.look, z), 'io'], [1.35, flat(MP.up, [0, -0.01]), 'cr'], [1.95, flat(MP.look2, [0.02, 0.02]), 'cr'], [2.6, flat(MP.up, z), 'io'],
-    [4.16, flat(MP.up, z)], [4.38, flat(MP.dip, [0.03, 0.28]), 'io'], [4.6, flat(MP.takeB, MP.takeB.hip), 'cr'], [4.86, flat(MP.take, [-0.26, -0.02]), 'cr'],
+    [4.16, flat(MP.up, z)], [4.38, flat(MP.dip, [0.03, 0.28]), 'io'], [4.6, flat(MP.takeB, MP.takeB.hip), 'cr'], [4.95, flat(MP.take, [-0.26, -0.02]), 'cr'],
     [5.25, flat(MP.take, [-0.24, 0.01]), 'io'], [6.2, flat(MP.peer, [0.02, 0.04]), 'io'], [7.26, flat(MP.peer, [0.03, 0.05]), 'io'],
     [7.46, flat(MP.crouch, [0.08, 0.3]), 'io'], [7.7, flat(MP.recoilB, MP.recoilB.hip), 'cr'], [8.0, flat(MP.recoil, [-0.2, 0.08]), 'cr'],
     [8.5, flat(MP.recoil, [-0.2, 0.1]), 'io'], [8.8, flat(MP.recoil, [-0.2, 0.1]), 'io'], [9.25, flat(MP.cower, [-0.1, 0.3]), 'io'], [10.08, flat(MP.cower, [-0.1, 0.3]), 'io'],
@@ -224,11 +224,11 @@ function acting(mn, pg, L) {
   const shrug = keys([[0, 0], [8.8, 0], [9.25, 0.12], [12, 0.12]]);   // cowering: shoulders up to the ears
   const at = (t) => { const m = manPose(t); return K.poseMan(mn, m.p, { hip: m.p.hip, breath: m.b, shrug: shrug(t) }); };
   const grip0 = mn.hand;
-  const swing = pendulum((t) => at(t).grip, { L: L.glass[1] - grip0[1], damp: 3.2, dampAt: (t) => (t > 10.1 && t < 10.7 ? 2 : 1), limit: 0.42, t1: T1 });
+  const swing = pendulum((t) => at(t).grip, { L: L.glass[1] - grip0[1], damp: 3.2, dampAt: (t) => (t > 10.1 && t < 10.7 ? 2 : (t > 4.8 && t < 6.3) || (t > 7.8 && t < 9.2) ? 1.3 : 1), limit: 0.42, t1: T1 });
   return (t) => {
     // pocong
     const bx = pX(t), by = pY(t), tr = trail(t), ht = headTrail(t), pb = pBr(t);
-    K.posePocong(pg, { x: bx, y: by, sq: pSq(t) * (1 + 0.012 * pb.fill), swell: 1 + 0.025 * pb.fill, rot: pRot(t) + 0.008 * noise1(t * 0.35, 7),
+    K.posePocong(pg, { x: bx, y: by, sq: pSq(t) * (1 + 0.012 * pb.fill), swell: 1 + 0.05 * pb.fill, rot: pRot(t) + 0.008 * noise1(t * 0.35, 7),
       lag: [(tr[0] - bx) * 0.9, (tr[1] - by) * 0.9],
       bend: (tr[0] - bx) * -0.0012 + 0.012 * noise1(t * 0.5, 17) + 0.006 * noise1(t * 1.3, 18), nod: pNod(t), head: pHead(t) + (ht[0] - bx) * -0.0015 + (t < 10 ? 0.035 * noise1(t * 0.6, 9) + 0.02 * noise1(t * 0.25, 19) : 0), headLag: [0, by === 0 ? Math.max(0, ht[1] - by) * 1.2 : 0] });   // sinks past rest after landing   // after the snap: dead still
     // man and lantern

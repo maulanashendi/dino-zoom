@@ -19,11 +19,13 @@ engine/
 kit/            reusable objects built on the engine (like ../src/kit/): palette (sampled from the
                 reference), wind (one travelling wind field + per-kind response), rig (bones that
                 the wind moves), plants, trees (species grown from numbers), props, land,
-                figure (people and a pocong built from a posed skeleton and tubes).
-                Scenes import kit/index.js
+                figure (people and a pocong built from a posed skeleton and tubes, rigged: a bone per
+                joint, planted-foot IK), motion (principles of animation as pure functions of t),
+                breath (the breathing kit). Scenes import kit/index.js
 night.js        the night test picture, composed only from the kit (+ the skin test blob)
-horror.js/.html a graveyard at night, a man with a lantern and a pocong (kit/figure.js), dark DREAD
-                paints (solo page; ?cam=x,y,zoom looks closely, ?notan=1 the silhouette check)
+horror.js/.html a 12 s horror film: a graveyard at night, a man with a lantern and a pocong that hops
+                (kit/figure.js), dark DREAD paints; acting() is the timeline (solo page; ?t=7.3 one frame,
+                ?cam=x,y,zoom looks closely, ?notan=1 the silhouette check)
 sheet.js        shared harness of the sheets: cells, layout, frame loop, shot hooks
 lab.html/.js    medium test sheet (rows 1-5), ?t=2 freezes time, ?solo=4 night at full screen,
                 ?cam=x,y,zoom (solo) looks closely at one spot
@@ -32,6 +34,11 @@ tools/shot.mjs  headless Chrome -> PNG + triangles, draw calls, frame time
 tools/round.sh  one proof round: shots/rNN.png + per-row crops
 tools/meshcheck.mjs  geometry check without a browser (holes, spill); exit 1 on failure
 tools/crop.py   crop/scale a shot for side-by-side reading (uv run --with pillow; no system PIL)
+tools/film.mjs  many frames in one Chrome session (window.__seek): --times or --from/--to/--fps,
+                --crop, --sheet (contact sheet), --mp4 (ffmpeg)
+tools/motion.mjs  the film's motion measured in node: pops (velocity change per 24 fps frame), dead
+                holds, planted-foot slide, lantern swing, pocong squash/stretch
+tools/loop.sh   one judged acting round: motion.json + sheet/hop/take/recoil contact sheets
 refs/           reference pictures (+ refs/crops/)
 ```
 
@@ -170,7 +177,14 @@ K.animate(pic, t, k = 1);                  // per frame: everything moves in the
 K.NIGHT                                     // the paints, sampled from refs/night-lantern.png
 K.tube(J, { capStart, capEnd })            // J = [[x, y, rLeft, rRight]]: raw outline + pointAt(t, v)
 K.skeleton(x, y, h, K.POSES.recoil, face)  // posed joints in head units (8.5 heads), feet on (x, y)
-K.man(pic, x, y, h, { P, pose, face, notan }) // -> { J, hb, hand, neck }; K.pocong(pic, x, y, h, { P, lean, bow, tilt, notan })
+K.man(pic, x, y, h, { P, pose, face, notan }) // -> { J, B (bones), hand, mouth, knuckF, sternum }; K.pocong(pic, x, y, h, { P, lean, bow, tilt, notan })
+K.poseMan(man, pose, { hip: [dx, dy] /* u */, breath, shrug, wrist })  // per frame -> { grip, head, chest, handF }
+K.posePocong(pg, { x, y, sq /* height factor */, rot, lag, bend, head, nod, headLag, swell })
+K.reachMouth(man, pose, { hip, to: 'mouth' | 'sternum', gap })        // IK: far-arm angles for a contact
+K.M.keys([[t, value, 'io' | 'cr' | 'in' | 'out' | 'back' | 'linear']]) // value: number, array or object
+K.M.follow(x(t), { f, z, r, t1 }); K.M.pendulum(pivot(t), { L, damp, limit, dampAt }); K.M.place(b, rest, now, rot, sx, sy)
+K.M.tremor(t, hz, seed); K.M.noise1(x, seed); K.breath({ rate(t), depth(t), fear(t), gasps, holds }) // -> (t) => { fill, chest, lift, head, held }
+pic.moveLight(i, x, y, k)                   // a light (and its bloom core) follows a bone; k = intensity factor
 ```
 
 **Figures** (`kit/figure.js`, after dino-zoom's `src/kit/beast.js`) (owner, 2026-12-17): never a
@@ -185,6 +199,19 @@ ear) with value shapes on planes (socket, hollow cheek, cheekbone, jaw underside
 for the scene's light (under-lit by a lamp, the lit planes are the undersides). (5) Figures get a
 thin broken line in the shade family. (6) Judge `notan: true` (flat dark) at thumbnail before
 any colour: if the silhouette does not read, colour will not save it.
+
+**Acting** (`kit/motion.js`, `kit/breath.js`, `poseMan`/`posePocong`/`reachMouth` in figure.js)
+(owner, 2026-12-17: animation is judged by an LLM judge each round, at least 10 rounds). Meshes are
+built once in a build pose (`POSES.wary`, the middle of the acting range); every frame only bones
+move. The stack, in order: (1) **keys** of poses (absolute angles, as POSES) with an ease per
+segment (`io` holds, `cr` flows through a breakdown); (2) **follow()** springs per body part, each
+read a little later (hips lead, spine, head, then arms drag): overlapping action and overshoot
+come from the springs, not from `back` eases; (3) **breath()** on top (asymmetric cycle, gasp,
+held breath that strains, shoulders rise with fear) and a fear `tremor()`; (4) simulated
+secondaries: the lantern is a damped `pendulum()` on the moving hand, the pocong's upper body and
+head trail its base. Legs are IK to planted ankles (a hip out of reach is lowered: slide stays 0).
+Contacts (hand on the mouth) are solved with IK, never eyeballed. Everything is seekable: springs
+and the pendulum are integrated once at 1/240-1/480 s and cached.
 
 **Wind** (after code-frames/codeframes-anime-scenes, MIT): one field per picture
 (`kit/wind.js`): a breeze that breathes plus gusts that rise fast, fade slowly and travel
@@ -234,6 +261,9 @@ node tools/shot.mjs "lab.html?solo=4" --w 1920 --h 1080 --bench 20   # budget ch
 node tools/shot.mjs kit.html --t 2 --out shots/kit.png              # the kit sheet
 node tools/meshcheck.mjs                                            # geometry, run after any geom/kit change
 tools/round.sh 22                                               # round + row crops
+node tools/motion.mjs                                           # acting: pops, holds, slide, swing (no browser)
+antri -- tools/loop.sh <dir>                                    # one judged acting round (frames are CPU-heavy: antri)
+antri -- node tools/film.mjs horror.html --w 1600 --h 900 --fps 24 --out shots/film --mp4 shots/horror.mp4
 ```
 
 Every round: render, open the PNG and the matching crop in `refs/crops/` with Read,
@@ -354,3 +384,20 @@ is for comparing rounds, not a GPU number; check real fps with the HUD in a brow
     face like an emoji. Build them from a posed skeleton and tubes (kit/figure.js).
 54. **Folds at even spacing, each with a lit ridge** read as pinstripe pyjamas. Two or three
     per section, irregular, broad and soft; ridges only sometimes.
+55. **A pendulum driven by a path read from 240 Hz samples, differentiated at 1/480 s,** sees
+    every sampling kink as an impulse: the lantern flew over the hand (-152..103 deg). Take the
+    pivot's acceleration over 1/60 s, damp it, and give a soft stop (a hard stop is itself a pop).
+56. **`squash(s)` with s on the height as `sqrt(s)`** made "0.84" an 8 % squash the judge could not
+    see. Key the height factor itself; the width answers (`sq ** -0.75`, volume kept).
+57. **A front-facing figure "bowing" by an in-plane rotation** is a sideways tilt; the head lift
+    never read. A nod out of the picture plane = the head drops and foreshortens (scale y).
+58. **Arm angles keyed in world space while the torso leans 0.4 rad** sent the "lantern at the
+    side" behind the hip, and the hand-to-mouth floated a fist-width off the face. Solve contacts
+    with IK in the final pose (`reachMouth`, error < 2 px) and check the hand against the lean.
+59. **A chest that leans back while the pelvis stays** reads as an S (belly thrust), and **`back`
+    / `out` eases on a 0.2 s take** read as a pose swap. Lean the torso as one piece about the
+    hips; ease `io`/`cr` through a breakdown and let the springs make the overshoot.
+60. **A flinch keyed to a full new pose** swung the torso 0.8 rad in 0.18 s (pops of 28). A flinch
+    is a small jolt inside the held pose.
+61. **A tight crop shown small** hides squash and stretch from the judge; measure it
+    (`motion.mjs` pocongHeight) and crop the evidence so the subject fills the frame.
