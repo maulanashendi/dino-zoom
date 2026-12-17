@@ -244,7 +244,8 @@ export function man(pic, x, y, h, o = {}) {
   // rest points for acting: the lips, and the knuckles of the far fist (for hand-to-mouth)
   const mouth = H([[0.47, 0.85]])[0], dF = [wF[0] - eF[0], wF[1] - eF[1]], lF = Math.hypot(dF[0], dF[1]);
   const knuckF = [wF[0] + (dF[0] / lF) * r(0.28), wF[1] + (dF[1] / lF) * r(0.28)];
-  return { J, B, hb, hand, mouth, knuckF, neck: J.headBase, pose: o.pose ?? POSES.recoil, h };
+  const sternum = torso.pointAt(0.72, f > 0 ? 1.15 : -1.15).slice(0, 2);   // just in front of the chest
+  return { J, B, hb, hand, mouth, knuckF, sternum, neck: J.headBase, pose: o.pose ?? POSES.recoil, h };
 }
 
 // Place the man's bones for a pose (absolute angles, as POSES) plus o.hip = [dx, dy] in head
@@ -298,8 +299,9 @@ export function poseMan(man, pose, o = {}) {
   }
   // the sarong turns with the thighs and widens when the knees part, so neither knee pokes through
   const span0 = Math.abs(J.legN[1][0] - J.legF[1][0]) + 0.9 * u, span = Math.abs(knees[0][0] - knees[1][0]) + 0.9 * u;
-  place(B.skirt, J.hip, hip, (rots[0] + rots[1]) / 2, Math.min(1.3, Math.max(1, span / span0)), 1);
-  return { grip: hN(man.hand), hand: hN, handF: hF, head: hdM, hip };
+  const back = [J.hip[0] - f * 0.6 * u, J.hip[1]];
+  place(B.skirt, back, pelM(back), (rots[0] + rots[1]) / 2, Math.min(1.3, Math.max(1, span / span0)), 1);
+  return { grip: hN(man.hand), hand: hN, handF: hF, head: hdM, chest: chM, hip };
 }
 
 // IK for acting: the far arm's angles that put its knuckles on a point of the head (default the
@@ -308,11 +310,11 @@ export function poseMan(man, pose, o = {}) {
 export function reachMouth(man, pose, o = {}) {
   const u = man.J.u, f = man.J.face, gap = (o.gap ?? 0.12) * u;
   const err = (a) => {
-    const r = poseMan(man, { ...pose, armF: a }, o), m = r.head(man.mouth), k = r.handF(man.knuckF);
+    const r = poseMan(man, { ...pose, armF: a }, o), m = o.to === 'sternum' ? r.chest(man.sternum) : r.head(man.mouth), k = r.handF(man.knuckF);
     return Math.hypot(k[0] - (m[0] + f * gap), k[1] - m[1]) + (a[0] > 1.5 ? (a[0] - 1.5) * u : 0);
   };
   let best = [pose.armF[0], pose.armF[1]], be = err(best);
-  for (let a0 = 0; a0 <= 1.6; a0 += 0.1) for (let a1 = 2.2; a1 <= 4.2; a1 += 0.1) { const e = err([a0, a1]); if (e < be) { be = e; best = [a0, a1]; } }
+  for (let a0 = -0.6; a0 <= 1.6; a0 += 0.1) for (let a1 = 1.2; a1 <= 4.2; a1 += 0.1) { const e = err([a0, a1]); if (e < be) { be = e; best = [a0, a1]; } }
   for (let st = 0.05; st > 0.004; st /= 2) for (const d of [[st, 0], [-st, 0], [0, st], [0, -st]]) { const c = [best[0] + d[0], best[1] + d[1]], e = err(c); if (e < be) { be = e; best = c; } }
   best.err = be; return best;
 }
