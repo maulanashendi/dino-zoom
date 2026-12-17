@@ -50,7 +50,7 @@ export function breath(o = {}) {
     const fill = Math.max(0, Math.min(1.1, sh + shake));
     return {
       fill,
-      chest: 1 + fill * (0.035 - 0.012 * fr),          // chest scale across the spine (belly breath: more)
+      chest: 1 + fill * (0.05 - 0.02 * fr),          // chest scale across the spine (belly breath: more)
       lift: fill * (0.010 + 0.045 * fr),               // shoulders rise (u), more in fear (a high, shallow breath)
       head: fill * (0.006 + 0.008 * fr),               // the head rides up a little
       held: held(t),

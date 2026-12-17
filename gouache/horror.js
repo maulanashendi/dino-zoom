@@ -13,7 +13,7 @@ export const DREAD = {
   earth: '#2b241d', earthDark: '#17130f', stone: '#4c5049', stoneDark: '#2e322f', moss: '#23332a',
   wood: '#1a201f', woodDark: '#0c1011',
   shroud: '#545a58', shroudShade: '#2a3130', shroudLit: '#6d7470', stain: '#5d5340', tie: '#76786b',
-  corpse: '#5f6a5a', corpseShade: '#2c362d', corpseLit: '#7f8b77', socket: '#120c0c', ember: '#c0281c', mouth: '#0e0808',
+  corpse: '#5f6a5a', corpseShade: '#2c362d', corpseLit: '#7f8b77', socket: '#120c0c', ember: '#c0281c', eye: '#c8d6b4', mouth: '#0e0808',
   skin: '#7a665a', skinShade: '#3e2e2a', skinLit: '#b48a68', hair: '#141110', shirt: '#3c3a33', shirtShade: '#1f1f1c',
   sarong: '#2e2522', sarongShade: '#171211',
   lamp: '#ff9a4a', sick: '#8fbf9a', wisp: '#a7e3b0',
@@ -137,14 +137,17 @@ const { keys, follow, pendulum, tremor, noise1, place } = K.M;
 // man poses (absolute angles, as K.POSES): see kit/figure.js
 const MP = {
   wary: K.POSES.wary,
-  look: { ...K.POSES.wary, neck: 0.78, head: 0.3 },                                         // eyes on the ground ahead
-  up: { ...K.POSES.wary, neck: 0.62, head: 0.02 },                                           // looks up, toward the graves
+  look: { ...K.POSES.wary, spine: [-0.04, 0.1, 0.46], neck: 0.95, head: 0.45, armN: [0.38, 0.98] },
+  look2: { ...K.POSES.wary, spine: [-0.05, 0.07, 0.42], neck: 0.85, head: 0.3, armN: [0.22, 0.85] },                                         // eyes on the ground ahead
+  up: { ...K.POSES.wary, neck: 0.55, head: -0.12 },                                           // looks up, toward the graves
   dip: { spine: [0.06, 0.22, 0.56], neck: 0.9, head: 0.32, armN: [0.26, 0.86], armF: [0.12, 0.95], legN: [0.16, -0.02], legF: [-0.22, -0.14] }, // anticipation: a duck
-  take: { spine: [-0.3, -0.2, 0.12], neck: 0.42, head: 0.1, armN: [-0.25, 2.0], armF: [0.25, 2.35], legN: [0.16, -0.02], legF: [-0.22, -0.14] }, // the startle: up and back, hand to the mouth
+  take: { spine: [-0.38, -0.3, 0.02], neck: 0.3, head: -0.05, armN: [-0.25, 0.95], armF: [1.2, 3.5], legN: [0.16, -0.02], legF: [-0.22, -0.14] }, // the startle: up and back, hand to the mouth
   peer: { spine: [-0.12, 0.0, 0.4], neck: 0.9, head: 0.12, armN: [1.05, 1.5], armF: [0.25, 2.15], legN: [0.16, -0.02], legF: [-0.22, -0.14] }, // lantern out, straining to see
   crouch: { spine: [0.04, 0.18, 0.55], neck: 1.0, head: 0.38, armN: [0.9, 1.4], armF: [0.3, 2.1], legN: [0.16, -0.02], legF: [-0.22, -0.14] },  // anticipation of the recoil
-  recoil: { spine: [-0.36, -0.26, 0.06], neck: 0.4, head: 0.08, armN: [-0.3, 1.95], armF: [0.75, 2.8], legN: [0.16, -0.02], legF: [-0.22, -0.14] }, // flinch back, arm up to the face
-  cower: { spine: [-0.02, 0.32, 0.75], neck: 0.85, head: 0.36, armN: [-0.2, 1.75], armF: [0.6, 2.7], legN: [0.16, -0.02], legF: [-0.22, -0.14] },     // shrinking behind the lantern
+  recoil: { spine: [-0.46, -0.38, -0.04], neck: 0.36, head: 0.04, armN: [-0.3, 0.9], armF: [1.25, 3.45], legN: [0.16, -0.02], legF: [-0.22, -0.14] }, // flinch back, arm up to the face
+  // flinch: a jolt inside the cower (head jerks back, chest pulls away), never a new pose
+  flinch: { spine: [-0.18, 0.08, 0.5], neck: 0.6, head: 0.08, armN: [-0.2, 0.95], armF: [1.2, 3.45], legN: [0.16, -0.02], legF: [-0.22, -0.14] },
+  cower: { spine: [-0.02, 0.32, 0.75], neck: 0.85, head: 0.36, armN: [-0.1, 1.0], armF: [1.1, 3.35], legN: [0.16, -0.02], legF: [-0.22, -0.14] },     // shrinking behind the lantern
 };
 const flat = (p, hip) => [...p.spine, p.neck, p.head, ...p.armN, ...p.armF, ...hip];
 // a breakdown between two keys: the body (spine, head) is `kb` of the way, the arms only `ka` (the
@@ -176,24 +179,24 @@ function acting(mn, pg, L) {
   const pBr = K.breath({ rate: () => 0.14, depth: () => 1, t1: T1 });
   // the upper body trails the base (a spring on the base's path): it sinks on landing, then rebounds
   const base = (t) => [pX(t), pY(t)], trail = follow(base, { f: 2.6, z: 0.42, t1: T1 });
-  const headTrail = follow(base, { f: 1.5, z: 0.35, t1: T1 });
+  const headTrail = follow(base, { f: 1.6, z: 0.5, t1: T1 });
   // head: bowed, lifts slowly (2.0-3.1), lolls; snaps sideways at 10.0 (fast in, overshoot)
-  const pNod = keys([[0, 1], [1.3, 1], [3.0, 0, 'io']]);
-  const pHead = keys([[0, 0.16], [1.3, 0.16], [3.0, -0.04, 'io'], [10.0, 0.0, 'io'], [10.16, -0.42, 'back'], [12, -0.38]]);
+  const pNod = keys([[0, 1], [1.7, 1], [3.05, 0, 'in']]);   // a late lift that starts slow and stops dead
+  const pHead = keys([[0, 0.16], [1.3, 0.16], [3.0, -0.04, 'io'], [10.0, 0.0, 'io'], [10.12, -0.56, 'back'], [12, -0.54]]);
   // ---- the man: pose keys
   const W = MP.wary, z = [0, 0];
   const mk = keys([
-    [0, flat(W, z)], [0.9, flat(MP.look, z), 'io'], [1.9, flat(MP.look, [0, 0.02]), 'io'], [2.8, flat(MP.up, z), 'io'],
-    [4.16, flat(MP.up, z)], [4.38, flat(MP.dip, [0.03, 0.28]), 'io'], [4.56, breakdown(MP.dip, MP.take, 0.65, 0.3, [-0.06, 0.1]), 'cr'], [4.8, flat(MP.take, [-0.16, 0]), 'cr'],
-    [5.25, flat(MP.take, [-0.15, 0.01]), 'io'], [6.2, flat(MP.peer, [0.02, 0.04]), 'io'], [7.26, flat(MP.peer, [0.03, 0.05]), 'io'],
+    [0, flat(W, z)], [0.7, flat(MP.look, z), 'io'], [1.35, flat(MP.up, [0, -0.01]), 'cr'], [1.95, flat(MP.look2, [0.02, 0.02]), 'cr'], [2.6, flat(MP.up, z), 'io'],
+    [4.16, flat(MP.up, z)], [4.38, flat(MP.dip, [0.03, 0.28]), 'io'], [4.6, breakdown(MP.dip, MP.take, 0.6, 0.45, [-0.06, 0.1]), 'cr'], [4.86, flat(MP.take, [-0.26, -0.02]), 'cr'],
+    [5.25, flat(MP.take, [-0.24, 0.01]), 'io'], [6.2, flat(MP.peer, [0.02, 0.04]), 'io'], [7.26, flat(MP.peer, [0.03, 0.05]), 'io'],
     [7.5, flat(MP.crouch, [0.08, 0.32]), 'io'], [7.68, breakdown(MP.crouch, MP.recoil, 0.65, 0.3, [-0.05, 0.2]), 'cr'], [7.92, flat(MP.recoil, [-0.2, 0.08]), 'cr'],
     [8.5, flat(MP.recoil, [-0.2, 0.1]), 'io'], [8.8, flat(MP.recoil, [-0.2, 0.1]), 'io'], [9.25, flat(MP.cower, [-0.12, 0.55]), 'io'], [10.08, flat(MP.cower, [-0.12, 0.55]), 'io'],
-    [10.3, flat(MP.recoil, [-0.16, 0.42]), 'io'], [11.0, flat(MP.cower, [-0.13, 0.56]), 'io'],
+    [10.16, flat(MP.flinch, [-0.16, 0.48]), 'out'], [10.7, flat(MP.cower, [-0.13, 0.56]), 'io'],
   ]);
   // overlapping action: the hips lead, the spine follows, then the head, then the heavy arms
   const pick = (ix, lag = 0) => (t) => { const v = mk(t - lag); return ix.map((i) => v[i]); };
   const fHip = follow(pick([9, 10], -0.06), { f: 3.6, z: 0.8, t1: T1 }), fSp = follow(pick([0, 1, 2], 0.02), { f: 3.0, z: 0.55, t1: T1 });
-  const fHd = follow(pick([3, 4], 0.06), { f: 2.6, z: 0.45, t1: T1 }), fArm = follow(pick([5, 6, 7, 8], 0.09), { f: 2.3, z: 0.5, t1: T1 });
+  const fHd = follow(pick([3, 4], 0.06), { f: 2.6, z: 0.6, t1: T1 }), fArm = follow(pick([5, 6, 7, 8], 0.06), { f: 2.5, z: 0.6, t1: T1 });
   const br = K.breath({
     rate: keys([[0, 0.27], [4.2, 0.3], [6.6, 0.32], [8.9, 1.5], [12, 1.5]]), depth: keys([[0, 1], [6.6, 1], [8.9, 0.55]]),
     fear: keys([[0, 0.1], [4.16, 0.15], [4.5, 0.85], [12, 1]]), gasps: [4.3, 7.36], holds: [[4.55, 6.3], [7.6, 8.9]], t1: T1,
@@ -209,13 +212,13 @@ function acting(mn, pg, L) {
   const shrug = keys([[0, 0], [8.8, 0], [9.25, 0.12], [12, 0.12]]);   // cowering: shoulders up to the ears
   const at = (t) => { const m = manPose(t); return K.poseMan(mn, m.p, { hip: m.p.hip, breath: m.b, shrug: shrug(t) }); };
   const grip0 = mn.hand;
-  const swing = pendulum((t) => at(t).grip, { L: L.glass[1] - grip0[1], damp: 2.0, limit: 0.5, t1: T1 });
+  const swing = pendulum((t) => at(t).grip, { L: L.glass[1] - grip0[1], damp: 2.0, dampAt: (t) => (t > 10.1 && t < 10.7 ? 2 : 1), limit: 0.5, t1: T1 });
   return (t) => {
     // pocong
     const bx = pX(t), by = pY(t), tr = trail(t), ht = headTrail(t), pb = pBr(t);
     K.posePocong(pg, { x: bx, y: by, sq: pSq(t) * (1 + 0.012 * pb.fill), swell: 1 + 0.025 * pb.fill, rot: pRot(t) + 0.008 * noise1(t * 0.35, 7),
       lag: [(tr[0] - bx) * 0.9, (tr[1] - by) * 0.9],
-      bend: (tr[0] - bx) * -0.0012, nod: pNod(t), head: pHead(t) + (ht[0] - bx) * -0.003 + 0.035 * noise1(t * 0.6, 9) + 0.02 * noise1(t * 0.25, 19) });
+      bend: (tr[0] - bx) * -0.0012, nod: pNod(t), head: pHead(t) + (ht[0] - bx) * -0.003 + (t < 10 ? 0.035 * noise1(t * 0.6, 9) + 0.02 * noise1(t * 0.25, 19) : 0), headLag: [0, Math.max(0, ht[1] - by) * 1.2 + Math.min(0, ht[1] - by) * 0.2] });   // sinks past rest after landing   // after the snap: dead still
     // man and lantern
     const r = at(t), lm = place(mn.lantern, grip0, r.grip, swing(t));
     return { lamp: lm(L.glass), flicker: 1 + 0.07 * noise1(t * 9, 2) + 0.04 * noise1(t * 23, 3) };

@@ -54,7 +54,8 @@ for (const k in S) {
 }
 for (let f = 0; f < frames; f++) csv.push([(f / fps).toFixed(3), ...Object.keys(tracks).map((k) => (speedF[k][f] ?? 0).toFixed(3))].join(','));
 rep.slide = { ankleN: rep.tracks.ankleN.range, ankleF: rep.tracks.ankleF.range };
-{ const h0 = pgH[0][1], lo = pgH.reduce((a, b) => (b[1] < a[1] ? b : a)), hi = pgH.reduce((a, b) => (b[1] > a[1] ? b : a));
+{ const h0 = pgH.map((p) => p[1]).sort((a, b) => a - b)[pgH.length >> 1],   // rest: the median height
+  lo = pgH.reduce((a, b) => (b[1] < a[1] ? b : a)), hi = pgH.reduce((a, b) => (b[1] > a[1] ? b : a));
   rep.pocongHeight = { rest: +h0.toFixed(0), squash: `${(100 * (lo[1] / h0 - 1)).toFixed(0)}% @${lo[0].toFixed(2)}`, stretch: `+${(100 * (hi[1] / h0 - 1)).toFixed(0)}% @${hi[0].toFixed(2)}` }; }
 rep.lampSwingDeg = [+Math.min(...swing).toFixed(1), +Math.max(...swing).toFixed(1)];
 delete rep.tracks.ankleN; delete rep.tracks.ankleF;

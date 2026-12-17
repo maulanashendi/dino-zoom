@@ -394,7 +394,7 @@ export function pocong(pic, x, y, h, o = {}) {
     face([[0.1 * sx, -0.42 + dy], [0.5 * sx, -0.5 + dy], [0.74 * sx, -0.36 + dy], [0.6 * sx, -0.3 + dy], [0.3 * sx, -0.36 + dy]], mix(P.corpse, P.socket, 0.55), 6, 0.1); // the sunken lid above the slit // sunken, drooping sockets
     face([[0.46 * sx, -0.02], [0.8 * sx, -0.08], [0.8 * sx, 0.08], [0.56 * sx, 0.12]], mix(P.corpse, P.corpseLit, 0.5), 6, 0.6);                                       // cheekbone
     face([[0.48 * sx, 0.22], [0.8 * sx, 0.18], [0.7 * sx, 0.55], [0.46 * sx, 0.5]], mix(P.corpse, P.socket, 0.35), 8, 0.4);                     // hollow
-    pic.shape({ points: HB(...F(0.42 * sx, -0.27 + (sx > 0 ? 0.06 : 0)), 0.016, 0.014, 60 + sx), bone: hb, color: P.ember, emissive: 0.9, shade: null, round: 0, texture: null, strokes: false,
+    pic.shape({ points: HB(...F(0.42 * sx, -0.27 + (sx > 0 ? 0.06 : 0)), 0.026, 0.02, 60 + sx), bone: hb, color: P.eye ?? P.ember, emissive: 0.7, shade: null, round: 0, texture: null, strokes: false,
       edge: { soft: 1, rough: 0.3, inner: 1 }, receive: 0 });
   }
   face([[-0.06, -0.1], [0.06, -0.1], [0.1, 0.16], [-0.1, 0.16]], P.corpseLit, 2, 0.8);                                                         // the nose ridge
@@ -419,6 +419,7 @@ export function posePocong(pg, o = {}) {
   const nk = uM(pg.neck);
   // nod (0..1): a head bowed toward us drops on the neck and foreshortens (a turn out of the picture plane)
   const nod = o.nod ?? 0;
-  const hM = place(pg.hb, pg.neck, [nk[0], nk[1] + nod * 0.22 * pg.u], rot + (o.bend ?? 0) + (o.head ?? 0), Math.sqrt(sx), Math.sqrt(sy) * (1 - 0.22 * nod));
+  const hl = o.headLag ?? [0, 0];
+  const hM = place(pg.hb, pg.neck, [nk[0] + hl[0], nk[1] + hl[1] + nod * 0.75 * pg.u], rot + (o.bend ?? 0) + (o.head ?? 0), Math.sqrt(sx), Math.sqrt(sy) * (1 - 0.4 * nod));
   return { feet, neck: nk, head: hM, chest: uM(pg.chest) };
 }

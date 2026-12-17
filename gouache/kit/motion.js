@@ -115,7 +115,7 @@ export function pendulum(pivot, o = {}) {
       const hd = 1 / 60, a = p(t - hd), b = p(t), c = p(t + hd);
       const ax = (a[0] - 2 * b[0] + c[0]) / (hd * hd), ay = (a[1] - 2 * b[1] + c[1]) / (hd * hd);
       // bob at pivot + L * (-sin th, cos th) in a y-down picture; th = bone rotation (rot > 0 swings the bob to -x)
-      let acc = (-(g - ay) * Math.sin(th) + ax * Math.cos(th)) / L - damp * 2 * w + (o.kick ? o.kick(t) : 0);
+      let acc = (-(g - ay) * Math.sin(th) + ax * Math.cos(th)) / L - damp * (o.dampAt ? o.dampAt(t) : 1) * 2 * w + (o.kick ? o.kick(t) : 0);
       // a stop (a handle in a fist): past `limit` a stiff, damped spring pushes it back
       const lim = o.limit ?? 1.2, over = Math.abs(th) - lim;
       if (over > 0) acc -= Math.sign(th) * over * 260 + w * 10;   // soft: a hard stop is itself a pop
