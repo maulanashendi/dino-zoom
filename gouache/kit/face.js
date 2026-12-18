@@ -41,7 +41,7 @@ export function face(pic, x, y, H, o = {}) {
   const veilPaint = { ramp: [mx(P.veil ?? '#8a9a8c', '#fff4e0', 0.12), P.veil ?? '#8a9a8c', mx(P.veil ?? '#8a9a8c', P.veilShade ?? '#4a5450', 0.4)], rampVariety: 0.35, round: 0.7, shade: null,
     texture: { amount: 0.6 }, strokes: { flow: 'facet', size: Math.max(12, u(0.07)), len: 2.6, jitter: 0.2, contrast: 0.35 }, edge: { rough: 1.6, pool: 0.25 }, receive: 0.3 };
   if (veil) shapes.hairBack.push(pic.shape({ bone: hb, points: SH.blob(fx(0) * 0.6, u(0.12), u(0.5), u(0.68), { seed: 7, n: 16, irregular: 0.03 }), ...veilPaint }));
-  else shapes.hairBack.push(pic.shape({ bone: hb, points: SH.blob(fx(0) * 0.6, u(long ? 0.2 : -0.06), u(long ? 0.5 : 0.44), u(long ? 0.62 : 0.44), { seed: 7, n: 14, irregular: 0.05 }), ...hairPaint }));
+  else shapes.hairBack.push(pic.shape({ bone: hb, points: SH.blob(fx(0) * 0.6, u(long ? 0.2 : 0.0), u(long ? 0.5 : 0.43), u(long ? 0.62 : 0.4), { seed: 7, n: 14, irregular: 0.05 }), ...hairPaint }));
   // ---- ears, the head
   if (!veil) for (const s of [-1, 1]) {
     const ex = fx(s * 0.37) + s * u(0.012), sc = Math.sign(s) === -Math.sign(tn) ? 1 - 0.5 * Math.abs(tn) : 1;
@@ -55,8 +55,23 @@ export function face(pic, x, y, H, o = {}) {
     const far = Math.sign(c) === -Math.sign(tn) ? 1 - 0.22 * Math.abs(tn) : 1 + 0.04 * Math.abs(tn);
     head.push([u(c * hw * far + tn * 0.03 * (1 - s * s)), u(yy + (s > 0.8 ? 0.02 * (s - 0.8) : 0))]);
   }
-  shapes.head = pic.shape({ bone: hb, points: head, ...flat(P.skin, P.skinShade, 0.42), shade: { mode: 'cut', at: 0.58, color: mx(P.skin, P.skinShade, 0.75) }, round: 0.7, texture: { amount: 0.18, angle: 0.3 },
+  shapes.head = pic.shape({ bone: hb, points: head, ...flat(P.skin, P.skinShade, 0.42), shade: null, round: 0.7, texture: { amount: 0.18, angle: 0.3 },
     line: { width: Math.max(1.2, u(0.006)), color: mx(P.skinShade, P.lash, 0.4) } });
+  // the side plane away from the light, designed like a painter's (temple, under the cheekbone, the jaw),
+  // not the dome's cut, which split the face along a ragged diagonal and read as a stain
+  {
+    const sd = o.shadeSide ?? 1, out = [], inn = [];
+    for (let i = 0; i <= 12; i++) { const a = -1.25 + i / 12 * (1.25 + 1.45), c = Math.cos(a), s2 = Math.sin(a);
+      const wTop = 0.37, wJaw = 0.3 - 0.08 * Math.max(0, s2), hw = s2 < 0 ? wTop : wJaw + (0.37 - wJaw) * (1 - s2);
+      const far = Math.sign(c * sd) === -Math.sign(tn) ? 1 - 0.22 * Math.abs(tn) : 1 + 0.04 * Math.abs(tn);
+      out.push([u(sd * c * hw * far + tn * 0.03 * (1 - s2 * s2)) - sd * u(0.004), u(s2 * 0.5)]); }
+    // the inner edge, from the chin up: jaw, the hollow under the cheekbone, the socket, the temple
+    // (as a share of the way from the contour to the face's middle line, so it turns with the head)
+    const at = (yy) => { for (let i = 1; i < out.length; i++) if (out[i][1] >= yy) { const a = out[i - 1], b = out[i], k = (yy - a[1]) / (b[1] - a[1] || 1); return a[0] + (b[0] - a[0]) * k; } return out[out.length - 1][0]; };
+    for (const [k, yu] of [[0.55, 0.46], [0.42, 0.33], [0.3, 0.18], [0.42, 0.07], [0.3, -0.04], [0.26, -0.2], [0.34, -0.36]]) { const ox = at(u(yu)); inn.push([ox + (fx(0) - ox) * k, u(yu)]); }
+    shapes.shadePlane = pic.shape({ bone: hb, points: [...out, ...inn], color: mx(P.skin, P.skinShade, 0.62), shade: null, round: 0, texture: { amount: 0.25, angle: 1.2 },
+      strokes: false, edge: { rough: 1.0, pool: 0.15 }, receive: 0.3 });
+  }
   // cheeks: a soft blush, wet into the skin
   for (const s of [-1, 1]) pic.shape({ bone: hb, points: SH.blob(fx(s * 0.22), u(0.16), u(0.075), u(0.045), { seed: 30 + s, n: 10 }), color: mx(P.skin, P.blush, 0.45), shade: null, round: 0,
     texture: { amount: 0.3 }, strokes: false, edge: { soft: Math.max(3, u(0.02)), rough: 0.8, pool: 0 }, receive: 0.3 });
@@ -160,6 +175,22 @@ export function face(pic, x, y, H, o = {}) {
     }
     ink(pic, [[fx(-0.3), u(-0.24)], [fx(0), u(-0.28)], [fx(0.3), u(-0.24)]], { bone: hb, w: Math.max(1.2, u(0.01)), color: mx(P.veilShade ?? '#4a5450', '#000000', 0.2) });
   }
+  // the crown first, the locks fall from it over the brow: a mass with tufts along its top edge (a smooth
+  // dome over the locks read as a helmet), and a sheen on the lit side in the hair's own pale paint
+  if (!veil) {
+    // a cap that hugs the skull (tufts along its top), its lower edge the hairline across the brow
+    const cx0 = fx(0) * 0.5, cy0 = u(-0.37), crown = [], hc = fx(0) * 0.3;
+    for (let i = 0; i <= 22; i++) { const a = Math.PI * (1.08 + 0.84 * i / 22), c = Math.cos(a), sn = Math.sin(a);
+      const tuft = sn < -0.55 ? (i % 2 ? 1.06 + 0.04 * R() : 0.99) : 1;
+      crown.push([hc + c * u(0.47) * tuft, u(-0.04) + sn * u(0.53) * tuft]); }
+    for (const [xu, yu] of [[0.4, -0.1], [0.3, -0.24], [0.12, -0.3], [-0.08, -0.31], [-0.26, -0.26], [-0.4, -0.1]]) crown.push([fx(xu), u(yu)]);
+    pic.shape({ bone: hb, points: crown, ...hairPaint, step: Math.max(2, u(0.01)) });
+    const sd = o.shadeSide ?? 1;
+    for (const [a0, a1, k] of [[-2.5, -1.9, 0.8], [-2.25, -1.75, 0.62], [-2.7, -2.25, 0.55]]) {
+      const arc = []; for (let j = 0; j <= 6; j++) { const a = a0 + (a1 - a0) * j / 6; arc.push([cx0 - sd * Math.cos(a + Math.PI / 2) * 0 + Math.cos(a) * u(0.34) * k * (sd > 0 ? 1 : -1), cy0 + Math.sin(a) * u(0.17) * k + u(0.02)]); }
+      pic.shape({ bone: hb, points: SH.ribbon(arc, (t) => u(0.016) * Math.sin(Math.PI * t) + 0.8, { cap: { start: 'point', end: 'point' } }), color: mx(P.hair, '#f0e6dc', 0.28), shade: null, round: 0, texture: { amount: 0.5 }, strokes: false, edge: { rough: 0.8 }, receive: 0.2 });
+    }
+  }
   for (let i = 0; i < nL; i++) {
     const q = -1 + 2 * (i + 0.5) / nL, rx = fx(q * 0.3) * 0.9, ry = u(-0.46 + 0.1 * q * q);
     const lb = pic.bone({ x: rx, y: ry, parent: hb });
@@ -169,8 +200,6 @@ export function face(pic, x, y, H, o = {}) {
     shapes.locks.push({ bone: lb, phase: R.range(0, 6.28), id: pic.shape({ bone: lb, points: SH.ribbon(path, (t) => u(0.07) * (1 - t) ** 0.8 + 1, { cap: { start: 'round', end: 'point' } }), ...hairPaint,
       strokes: { flow: 'axis', size: Math.max(7, u(0.03)), len: 4, jitter: 0.2 } }) });
   }
-  // the parting's crown: one mass over the top of the head that the locks fall from
-  if (!veil) pic.shape({ bone: hb, points: SH.blob(fx(0) * 0.5, u(-0.36), u(0.38), u(0.16), { seed: 90, n: 12, irregular: 0.05 }), ...hairPaint });
 
   const rest = { hb: { x, y } };   // (x, y) are in the parent bone's frame when o.bone is given
   return { hb, eyes, brows, shapes, H,
