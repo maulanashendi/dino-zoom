@@ -12,6 +12,8 @@ import { BAYU, POSE, person, act, wewe, weweHair, curtain } from './cast.js';
 const hx = (c) => '#' + c.map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0')).join('');
 const mx = (a, b, t) => hx(mix(a, b, t));
 const T = TIME.maghrib, SUN = [575, 452];
+// the wewe bent low over the hollow, both long arms coming down to the boy who has not seen her
+const REACH = { ...POSE.bendLow, armN: [0.3, 0.2], armF: [0.1, 0.45] };
 
 // The sky: broad horizontal bands, every brush stroke a little different, and the sun's disc.
 function sky(pic) {
@@ -24,28 +26,28 @@ function sky(pic) {
       strokes: { flow: 'axis', size: 26, len: 9, contrast: 1, density: 0.9, accent: 0.3 }, edge: { rough: 5 }, receive: 0 });    K.scribble(pic, [...pts.slice(0, 17), [W + 80, y0 + (h ?? 110)], [-80, y0 + (h ?? 110)]], { color: over, w: 13, gap: 38, angle: R.signed(0.02), depth: 0.4, seed: y0, over: 0.3 });
   };
   pic.shape({ points: [[-80, -80], [W + 80, -80], [W + 80, 720], [-80, 720]].flatMap(([x, y], i, a) => { const n = a[(i + 1) % 4]; return [0, 1, 2, 3].map((k) => [x + (n[0] - x) * k / 4, y + (n[1] - y) * k / 4]); }),
-    color: top, shade: null, round: 0, depth: 0.4, wash: 0.6, grade: { color: '#c0608a', from: 150, to: 330 }, drift: { color: '#7a5aa8', amount: 0.6 }, texture: { amount: 0.9, angle: 0 }, strokes: false, edge: { rough: 0 }, receive: 0 });
-  K.scribble(pic, [[-80, 150], [W + 80, 150], [W + 80, 260], [-80, 260]].reverse(), { color: '#6a5aa8', w: 13, gap: 40, depth: 0.4, over: 0.3 });
-  band(290, mid, '#e8708a'); band(350, mx(mid, low, 0.55), '#f08a6a', 90); band(440, low, '#ffb050', 80); band(520, mx(low, '#ffd98a', 0.6), '#ffe0a0', 90);
+    color: top, shade: null, round: 0, depth: 0.4, wash: 0.6, grade: { color: '#a02c4c', from: 130, to: 320 }, drift: { color: '#5a3a80', amount: 0.6 }, texture: { amount: 0.9, angle: 0 }, strokes: false, edge: { rough: 0 }, receive: 0 });
+  K.scribble(pic, [[-80, 150], [W + 80, 150], [W + 80, 260], [-80, 260]].reverse(), { color: '#4a3470', w: 13, gap: 40, depth: 0.4, over: 0.3 });
+  band(290, mid, '#c03c50'); band(350, mx(mid, low, 0.55), '#e05a40', 90); band(440, low, '#f58a40', 80); band(520, mx(low, '#f0c070', 0.55), '#f0d088', 90);
   // long thin clouds, lit from under
   for (let i = 0; i < 7; i++) {
     const x = R.range(-40, W - 200), y = R.range(120, 470), len = R.range(260, 620), k = (y - 120) / 350;
     const pts = []; for (let j = 0; j <= 5; j++) pts.push([x + len * j / 5, y + R.signed(7)]);
     pic.shape({ points: SH.ribbon(pts, (t) => R.range(15, 26) * Math.sin(Math.PI * t) + 2, { cap: { start: 'point', end: 'point' } }),
-      ramp: [mx('#ffc890', '#ffe0a0', k), mx('#e8809a', '#ffa868', k), mx('#8a5a9c', '#d0607c', k)], rampVariety: 1.2, shade: { mode: 'cut', at: -0.1 }, round: 0.4, depth: 0.4, texture: { amount: 0.8, angle: 0 },
+      ramp: [mx('#b05068', '#e8805c', k), mx('#6a3460', '#a03c50', k), mx('#3a2450', '#5a2444', k)], rampVariety: 1.2, shade: { mode: 'cut', at: -0.1 }, round: 0.4, depth: 0.4, texture: { amount: 0.8, angle: 0 },
       strokes: { flow: 'facet', straight: true, size: 13, len: 3.4, jitter: 0.08, dry: 0.35 }, edge: { rough: 3 }, receive: 0 });
   }
-  pic.shape({ points: SH.blob(SUN[0], SUN[1], 92, 92, { seed: 2, n: 16, irregular: 0.02 }), ramp: ['#fff6cc', '#ffe9a0', '#ffd878', '#ffc45c'], rampVariety: 1.2, emissive: 0.7, shade: null, round: 0.8, depth: 0.3,
+  pic.shape({ points: SH.blob(SUN[0], SUN[1], 92, 92, { seed: 2, n: 16, irregular: 0.02 }), ramp: ['#ff9a6a', '#f8603c', '#e8402e', '#c82a30'], rampVariety: 1.2, emissive: 0.7, shade: null, round: 0.8, depth: 0.3,
     texture: { amount: 0.5 }, strokes: { flow: 'facet', size: 22, contrast: 0.5 }, edge: { rough: 3 }, receive: 0 });
   const disc = SH.blob(SUN[0], SUN[1], 92, 92, { seed: 2, n: 16, irregular: 0.02 });
-  K.scribble(pic, disc, { color: '#ffd060', w: 11, gap: 24, angle: 0.5, over: 0.05, run: [300, 400] });
+  K.scribble(pic, disc, { color: '#b01c2c', w: 11, gap: 24, angle: 0.5, over: 0.05, run: [300, 400] });
   for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + R.signed(0.08), r0 = 108 + R.range(0, 8), r1 = r0 + R.range(26, 52);
-    K.crayon(pic, [[SUN[0] + Math.cos(a) * r0, SUN[1] + Math.sin(a) * r0], [SUN[0] + Math.cos(a) * r1, SUN[1] + Math.sin(a) * r1]], { color: '#ffe9a0', w: 8, depth: 0.3, seed: i }); }
-  K.outline(pic, disc, { w: 2.6, color: '#b8603c', loose: 2.5, parts: 2, span: 1.06 });
+    K.crayon(pic, [[SUN[0] + Math.cos(a) * r0, SUN[1] + Math.sin(a) * r0], [SUN[0] + Math.cos(a) * r1, SUN[1] + Math.sin(a) * r1]], { color: '#e8503c', w: 8, depth: 0.3, seed: i }); }
+  K.outline(pic, disc, { w: 2.6, color: '#5a1430', loose: 2.5, parts: 2, span: 1.06 });
   // bats crossing the sun: small things worth finding
-  for (const [x, y, s] of [[540, 440, 1], [610, 412, 0.8], [650, 470, 0.7], [420, 380, 0.6], [330, 410, 0.5]])
+  for (const [x, y, s] of [[540, 440, 1], [610, 412, 0.8], [650, 470, 0.7], [420, 380, 0.6], [330, 410, 0.5], [500, 350, 0.9], [590, 300, 0.7], [660, 250, 1.1], [700, 330, 0.6], [610, 190, 0.8], [730, 200, 0.6], [560, 240, 0.5]])
     pic.shape({ points: [[x - 22 * s, y - 6 * s], [x - 9 * s, y - 2 * s], [x, y - 7 * s], [x + 9 * s, y - 2 * s], [x + 22 * s, y - 6 * s], [x + 12 * s, y + 5 * s], [x, y + 2 * s], [x - 12 * s, y + 5 * s]],
-      color: '#3a2440', shade: null, round: 0, texture: null, strokes: false, edge: { rough: 0.6, inner: 2 }, receive: 0 });
+      color: '#2c1a34', shade: null, round: 0, texture: null, strokes: false, edge: { rough: 0.6, inner: 2 }, receive: 0 });
 }
 
 // A phone that is paint: a dark slab on its tripod, the live picture and its red badge as shapes.
@@ -54,7 +56,7 @@ function paintedTripod(pic, x, y, s) {
   const head = [x, y - 170 * s];
   for (const dx of [-44, 6, 46]) pic.shape({ points: SH.ribbon([[x + dx * s, y], head], 5 * s, { cap: { start: 'flat', end: 'flat' } }), ...m });
   pic.shape({ points: SH.slab(head[0], head[1] - 44 * s, 46 * s, 88 * s, 0.25), ...m });
-  pic.shape({ points: SH.slab(head[0], head[1] - 44 * s, 36 * s, 74 * s, 0.2), color: '#dcecff', emissive: 0.35, shade: null, round: 0, texture: { amount: 0.6 }, strokes: false,
+  pic.shape({ points: SH.slab(head[0], head[1] - 44 * s, 36 * s, 74 * s, 0.2), color: '#ffd8d0', emissive: 0.35, shade: null, round: 0, texture: { amount: 0.6 }, strokes: false,
     edge: { rough: 0.8, inner: 2 }, receive: 0 });
   pic.shape({ points: SH.slab(head[0] + 3 * s, head[1] - 34 * s, 12 * s, 40 * s, 0.2), color: '#d8402c', shade: null, round: 0, texture: null, strokes: false, edge: { rough: 0.8, inner: 1.5 }, receive: 0 });
   pic.shape({ points: SH.blob(head[0] - 9 * s, head[1] - 72 * s, 5 * s, 5 * s, { seed: 3, n: 8 }), color: '#e8262e', emissive: 0.6, shade: null, round: 0, texture: null, strokes: false,
@@ -159,12 +161,12 @@ export function still(o = {}) {
   fields(pic);
   // the low sun lies on the grass in a few dragged strokes, brighter toward it
   for (const [x, y, rx, ry, k] of [[560, 700, 210, 9, 1], [470, 735, 260, 13, 0.8], [620, 778, 230, 15, 0.6], [330, 800, 190, 16, 0.5], [1180, 712, 150, 8, 0.5]])
-    pic.shape({ points: SH.blob(x, y, rx, ry, { seed: x, n: 12, irregular: 0.25 }), ramp: [mx('#c8c058', '#ffe08a', k), mx('#aeb04a', '#f0c860', k), mx('#98a044', '#d8b050', k)], rampVariety: 1.3, shade: null, round: 0,
+    pic.shape({ points: SH.blob(x, y, rx, ry, { seed: x, n: 12, irregular: 0.25 }), ramp: [mx('#c0a858', '#f8b070', k), mx('#a89a4a', '#e88c54', k), mx('#8c8c44', '#c87048', k)], rampVariety: 1.3, shade: null, round: 0,
       texture: { amount: 1.2, angle: 0 }, strokes: { flow: 'facet', straight: true, size: Math.max(7, ry * 0.9), len: 4.5, jitter: 0.06, dry: 0.6 }, edge: { rough: 4, pool: 0 }, receive: 0.1 });
   // the randu's long shadow, thrown toward us and to the right by the low sun
   pic.shape({ points: [[770, 780], [1010, 772], [1340, 800], [1700, 846], [1700, 910], [1420, 910], [1080, 850]], ramp: ['#4a6a5a', '#3a5a5c', '#324a60'], rampVariety: 1.3, shade: null, round: 0, ground: true,
     texture: { amount: 1, angle: 0.1 }, strokes: { flow: 'facet', straight: true, size: 26, len: 3, jitter: 0.1, dry: 0.4 }, edge: { rough: 4 }, receive: 0.05 });
-  const PIS = { leafRamp: ['#86ac58', '#5c9254', '#3f7650', '#2c5a4c', '#22464a'], trunkRamp: ['#a8a060', '#7c8852', '#56704a', '#3e5446'], receive: 0.15,
+  const PIS = { leafRamp: ['#7c9460', '#587a58', '#3e6252', '#2c4c4c', '#223a46'], trunkRamp: ['#9a8c62', '#747654', '#52604c', '#3a4846'], receive: 0.15,
     strokes: { flow: 'facet', straight: true, size: 18, len: 2.4, jitter: 0.2 } };
   const leafA = pisang(pic, 250, 800, 380, 'maghrib', { depth: 0.1, ...PIS }), leafB = pisang(pic, 1400, 800, 520, 'maghrib', { depth: 0.05, ...PIS });
   const B = randuBack(pic, 'maghrib', 860, 770, { leaves: false, bark: '#d2bd9c', barkShade: '#5e4a78', hollow: '#3a2850', hollowShade: '#22183a',
@@ -176,6 +178,8 @@ export function still(o = {}) {
   const [hx0, hy0] = B.hollow;                                   // the hollow's rim in pen, behind him
   K.ink(pic, [[hx0 - 88, hy0 - 40], [hx0 - 84, hy0 - 130], [hx0 - 50, hy0 - 205]], { w: 3, color: '#2b1c44' });
   K.ink(pic, [[hx0 - 20, hy0 - 230], [hx0 + 40, hy0 - 216], [hx0 + 80, hy0 - 160]], { w: 2.6, color: '#2b1c44' });
+  // her hair comes down the trunk from the branches out of frame and hangs over the hollow's mouth
+  const hang = curtain(pic, hx0 - 10, 60, hy0 - 120, 250, 11, { color: '#241a30', shade: '#120c1c', w: 11 });
   const man = person(pic, { ...BAYU, paint: { skin: '#c88a5c', skinShade: '#7a4a48', skinLit: '#f0c090', hair: '#2a1c26', shirt: '#d8402c', shirtShade: '#8a2238', sarong: '#34467c', sarongShade: '#1e2650' } },
     B.hollow[0] - 6, B.gy - 4, 330, { phone: false, face: -1, pose: POSE.wary, flat, line: 3 });
   // the wewe, in front of the pale trunk so her dark shape reads: bent over the hollow from behind him
@@ -187,10 +191,11 @@ export function still(o = {}) {
   details(pic, B);
   paintedTripod(pic, 420, 815, 1.1);
   const sway = near(pic);
-  pic.light({ x: SUN[0], y: SUN[1], z: 260, color: '#ffc070', intensity: 1.1, range: 2200, rim: 1.6, bloom: 60, floor: 780 });
+  pic.light({ x: SUN[0], y: SUN[1], z: 260, color: '#ff9a5c', intensity: 1.1, range: 2200, rim: 1.6, bloom: 60, floor: 780 });
   const update = (t) => {
     act(pic, man, { pose: POSE.squat, hip: [-0.35, 2.7], face: 'fear', headTurn: 0, handN: { curl: 0.6, thumb: 0.5 } });
-    K.poseHuman(ww, POSE.bend, { face: 'calm' }); weweHair(ww);
+    K.poseHuman(ww, REACH, { face: { smile: 1, jaw: 0.1, lid: -1, brow: -0.5, tilt: -0.3, gaze: [0.5, 1] }, handN: { curl: 0.12, spread: 1, thumb: 0 }, handF: { curl: 0.2, spread: 1, thumb: 0 } }); weweHair(ww);
+    hang(1, t);
     leafA(0.02 * Math.sin(t)); leafB(0.02 * Math.sin(t + 1));
     sway(t); K.animate(pic, t);
   };

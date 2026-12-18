@@ -17,7 +17,8 @@ scenes.js     the 19 scenes: frame(t) -> { views (picture + cam [+ rect for a ph
 sets.js       places (randu, kampung house, kitchen wall, tripod, tampah, pelita, pisang) and TIME paints
 cast.js       Bayu, Ibu, the wewe (personas + her hair, the hair curtain), person()/act()
 ui.js         the screens: live stream + chat, calls, mail, notification, incoming call, laptop
-still.html/js the look frame (owner, 2026-12-18): Bayu in the hollow at maghrib, the wewe bent over him; `TIME.maghrib`
+still.html/js the look frame (owner, 2026-12-18): Bayu in the hollow at maghrib, the wewe's hand over his head; `TIME.maghrib`.
+              Horror by colour and shape, not darkness (blood sun, bruised sky, hair down the trunk; mean luma 106)
 vo/, out/     voice take and renders (gitignored)
 ```
 

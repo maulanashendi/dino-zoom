@@ -20,9 +20,9 @@ export const TIME = {
     key: [0.4, -1], fill: { color: '#4a6688', amount: 0.22 }, vignette: 0.7, bloom: 1.1, lightWarm: 0.22, leaf: '#121a14', far: '#0e1622' },
   dark: { bg: '#030406', sky: ['#020305', '#04060a', '#070a10'], haze: '#0a0f16', hazeAmt: 0.85, ground: '#07090a', groundShade: '#030404', wood: '#100e0c',
     key: [0.4, -1], fill: { color: '#22324a', amount: 0.05 }, vignette: 0.85, bloom: 1.2, lightWarm: 0.25, leaf: '#080c0a', far: '#06090f' },
-  // maghrib, the look of the still frame (wewe/still.js): a bright low sun, saturated paints, light shade
-  maghrib: { bg: '#f0a050', sky: ['#4a4484', '#c25a7c', '#f59a3e'], haze: '#f0a070', hazeAmt: 0.45, ground: '#8a8a3c', groundShade: '#3e4a4a', wood: '#6a4a48',
-    key: [-0.95, -0.3], fill: { color: '#b090c0', amount: 0.3 }, vignette: 0.12, bloom: 0.5, lightWarm: 0.2, leaf: '#3f6a4a', far: '#6a4a7c', wash: 0.6 },
+  // maghrib, the look of the still frame (wewe/still.js): a low blood-red sun in a bruised sky, sour greens, light shade (threat by colour and shape, not by darkness)
+  maghrib: { bg: '#d86a40', sky: ['#33274f', '#96284a', '#e8562c'], haze: '#d07a5c', hazeAmt: 0.45, ground: '#7c7a44', groundShade: '#34404a', wood: '#5e4048',
+    key: [-0.95, -0.3], fill: { color: '#9a84b8', amount: 0.3 }, vignette: 0.34, bloom: 0.55, lightWarm: 0.24, leaf: '#3a5a4a', far: '#583868', wash: 0.6 },
   room: { bg: '#2a2420', sky: ['#2a2420', '#2a2420', '#2a2420'], haze: '#3a302a', hazeAmt: 0.3, ground: '#3a2e24', groundShade: '#1c150f', wood: '#4a3828',
     key: [-0.6, -1], fill: { color: '#d8b890', amount: 0.25 }, vignette: 0.45, bloom: 0.8, lightWarm: 0.25, leaf: '#3a4a2a', far: '#5a5048' },
 };
