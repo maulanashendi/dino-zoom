@@ -21,14 +21,18 @@ kit/            reusable objects built on the engine (like ../src/kit/): palette
                 the wind moves), plants, trees (species grown from numbers), props, land,
                 figure (tube, the pocong), human (the standard human: one rig, personas as data),
                 motion (principles of animation as pure functions of t),
-                breath (the breathing kit). Scenes import kit/index.js
+                breath (the breathing kit), cast (who can be in a picture: manusia and setan, one
+                entry point), gait (how each one gets from here to there). Scenes import kit/index.js
 night.js        the night test picture, composed only from the kit (+ the skin test blob)
 horror.js/.html a 12 s horror film: a graveyard at night, a man with a lantern and a pocong that hops
                 (kit/figure.js), dark DREAD paints; acting() is the timeline (solo page; ?t=7.3 one frame,
                 ?cam=x,y,zoom looks closely, ?notan=1 the silhouette check, ?persona=kakek who acts)
 wewe/           "Petak Umpet Maghrib", a ~9-10 min horror animatic (wewe gombel) on the kit, voiced with
                 Gemini TTS; its own CLAUDE.md
-people.html/.js the persona sheet: every persona at ease and crouched in fear (?t=0..2 the crouch)
+cast.html, cast-sheet.js  the cast sheet: every figure of kit/cast.js in the look, people above, setan below,
+                each moving in its gait on the spot (?notan=1 silhouettes, ?walk=0 standing, ?names=0);
+                ?meet=1 an encounter (ibu and the kuntilanak): paths, looks and a reaching hand
+people.html/.js the persona sheet (old dark look): every persona at ease and crouched in fear (?t=0..2 the crouch)
 sheet.js        shared harness of the sheets: cells, layout, frame loop, shot hooks
 study.html/.js  the paint-handling dry run: a pomegranate still life in ramp facets on a wash (shots/study.png)
 lab.html/.js    medium test sheet (rows 1-5), ?t=2 freezes time, ?solo=4 night at full screen,
@@ -44,6 +48,8 @@ tools/film.mjs  many frames in one Chrome session (window.__seek): --times or --
 tools/motion.mjs  the film's motion measured in node: pops (velocity change per 24 fps frame), dead
                 holds, planted-foot slide, lantern swing, pocong squash/stretch; fails (exit 1) on a
                 joint gap between separate parts, a knee bent backward or a sliding foot (--persona)
+tools/gait.mjs  every figure of the cast walks a real path, forward and backing away: foot slide, joint
+                gaps, backward knees, head pops, a floater's feet, a hopper's landings; exit 1 on failure
 tools/loop.sh   one judged acting round: motion.json + sheet/hop/take/recoil contact sheets
 refs/           reference pictures (+ refs/crops/)
 ```
@@ -254,6 +260,13 @@ K.EXPR                                      // calm wary fear terror held sad sm
 K.pocong(pic, x, y, h, { P, lean, bow, tilt, notan })
 K.posePocong(pg, { x, y, sq /* height factor */, rot, lag, bend, head, nod, headLag, swell })
 K.reachMouth(man, pose, { hip, to: 'mouth' | 'sternum', gap })        // IK: far-arm angles for a contact
+K.figure(pic, 'kunti' | entry, x, y, h, { face, flat, line, notan, paint })   // anyone of K.CAST -> the rig + { cls, gait, alive, breaks, tick(trail) }
+K.MANUSIA                                   // bapak kakek ibu pemuda anak (personas in the look's paints); K.SETAN: pocong kunti wewe genderuwo tuyul
+K.mover(fig, { x: (t) => px, gait, t1, treadmill })   // -> go(t, extra): the figure follows the path in its gait (K.GAITS)
+  // extra: poseHuman's options + blend { pose, k }, look [x, y] | { at, k, head }, reach { N | F: [x, y] | { at, k } }
+K.stepsToDist(fig, gait, n)                 // px after n steps where both feet are down: where a walk may stop or turn back
+K.reach(man, pose, [x, y], { arm: 'N' | 'F', ...poseHuman's }); K.lookAt(man, [x, y], { from, head })   // what mover's reach/look solve
+K.poseHuman(man, pose, { root: [dx, dy] /* px: the whole figure */, feet: { N: [dx, dy, rot], F } /* px: where each ankle stands */ })
 K.M.keys([[t, value, 'io' | 'cr' | 'in' | 'out' | 'back' | 'linear']]) // value: number, array or object
 K.M.follow(x(t), { f, z, r, t1 }); K.M.pendulum(pivot(t), { L, damp, limit, dampAt }); K.M.place(b, rest, now, rot, sx, sy)
 K.M.tremor(t, hz, seed); K.M.noise1(x, seed); K.breath({ rate(t), depth(t), fear(t), gasps, holds }) // -> (t) => { fill, chest, lift, head, held }
@@ -305,6 +318,25 @@ head trail its base. Legs are IK to planted ankles (a hip out of reach is lowere
 Contacts (hand on the mouth) are solved with IK, never eyeballed. Everything is seekable: springs
 and the pendulum are integrated once at 1/240-1/480 s and cached.
 
+**The cast: manusia and setan** (`kit/cast.js`, `kit/gait.js`) (owner, 2026-12-18: characters are two
+classes, because the class decides how a figure moves and meets others). A scene gives a figure
+only a path `x(t)`; its gait (data, `GAITS`) turns that into a body. People have weight: `step`
+gaits plant the feet in turn (a stance foot's place is a function of the distance walked, so it
+cannot slide), the hip falls onto each step, arms swing against the legs; they breathe, blink,
+look and are afraid. A setan is designed twice: as a silhouette no person has (judge `?notan=1`),
+and by the one rule of a person's movement it breaks (`breaks` in its entry): the pocong is bound
+(`hop`), the kuntilanak has no weight (`float`: carried, gown and hair trail on springs, never a
+step), the wewe is too long and too slow (`stalk`), the genderuwo all weight (`lumber`), the
+tuyul too quick and posed on twos (`scuttle`, `fps: 12`). None breathes or blinks (`alive`).
+Gait lengths are in leg units (`K.legUnit`), so one gait fits a child and an ape. A walk stops,
+and turns into backing away (negative speed, same gait), only where both feet are down
+(`K.stepsToDist`); a gait cannot yet change into another mid-stride. Interaction is solved, never
+keyed: `extra.look` and `extra.reach` aim the eyes and a hand at where the other figure is in this
+frame. A new character = a new entry in `MANUSIA` / `SETAN` (persona fields added for them:
+`arms`, `legs`, `feet: false`, `eye` (size), `eyeGlow`, paints `eyeWhite`, `iris`), shown on
+`cast.html` and passed by `tools/gait.mjs` before a scene uses it. The film `wewe/` still builds
+its own wewe (`wewe/cast.js`, the approved still); new scenes take `K.figure(pic, 'wewe')`.
+
 **Wind** (after code-frames/codeframes-anime-scenes, MIT): one field per picture
 (`kit/wind.js`): a breeze that breathes plus gusts that rise fast, fade slowly and travel
 across the picture; heavy bodies feel it late (`lag`). Each kind answers with its own
@@ -354,6 +386,8 @@ node tools/shot.mjs kit.html --t 2 --out shots/kit.png              # the kit sh
 node tools/meshcheck.mjs                                            # geometry, run after any geom/kit change
 tools/round.sh 22                                               # round + row crops
 node tools/motion.mjs                                           # acting: pops, holds, slide, swing (no browser)
+node tools/gait.mjs                                             # the cast's gaits: slide, joints, knees (no browser)
+node tools/film.mjs cast.html --gpu --w 1560 --h 900 --times 0.4 --out shots/cast/a   # the cast sheet (add ?notan=1, ?meet=1)
 antri -- tools/loop.sh <dir>                                    # one judged acting round (frames are CPU-heavy: antri)
 antri -- node tools/film.mjs horror.html --w 1600 --h 900 --fps 24 --out shots/film --mp4 shots/horror.mp4
 ```
@@ -502,3 +536,14 @@ is for comparing rounds, not a GPU number; check real fps with the HUD in a brow
 63. **An expression drawn into the mesh** (the open mouth, the wide eye, a fist as one blob) cannot
     act: the man screamed for 12 s and his hands never moved. Build the face calm and the hand
     open, rigged with bones; expressions and hand shapes are poses keyed on the timeline.
+64. **Fur as tufts square to the limb** (triangles, darkest paint) read as a stegosaurus's plates,
+    and a `hunch` above ~0.7 on a heavy build as a shell on the back. Fur is short locks that hang
+    (down, a little back) in the body's own two paints; keep the back a back.
+65. **Gait lengths in head units** made the genderuwo lunge and the tuyul squat: their legs are not
+    4 heads long. Steps, lift, bob and speed are in leg units (`K.legUnit`).
+66. **Letting the leg IK pull the hip down when a stance foot is out of reach** puts a kink in the
+    hip's path at every step (head pops of 0.2 u/frame^2; 0.02 once the gait keeps the hip low
+    enough for the longest reach). The guard in `poseHuman` is for accidents, not for a walk.
+67. **`notan` dropped a shape's `skin`**: every skinned part (limbs, head, fingers) stayed in the
+    build pose, so a posed figure came apart in the silhouette check while the painted one was
+    whole. Check `?notan=1` in a pose far from the build pose (the cast sheet walks).

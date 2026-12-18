@@ -63,7 +63,13 @@ const go = (p, d, len) => [p[0] + d[0] * len, p[1] + d[1] * len];
 
 // the persona's lengths, and its posture added to a pose (an old back: the stoop rises up the spine,
 // the head pushed forward and tipped back to keep looking ahead)
-export function lengths(ps) { const k = ((ps.heads ?? 8.5) - 1) / 7.5, S = {}; for (const key in HUMAN) S[key] = Array.isArray(HUMAN[key]) ? HUMAN[key].map((v) => v * k) : HUMAN[key] * k; return S; }
+export function lengths(ps) {
+  const k = ((ps.heads ?? 8.5) - 1) / 7.5, S = {};
+  for (const key in HUMAN) S[key] = Array.isArray(HUMAN[key]) ? HUMAN[key].map((v) => v * k) : HUMAN[key] * k;
+  for (const key of ['upperArm', 'foreArm']) S[key] *= ps.arms ?? 1;      // arms/legs: a limb's length against the standard (an ape's arms: 1.3)
+  for (const key of ['thigh', 'shin']) S[key] *= ps.legs ?? 1;
+  return S;
+}
 export function posture(p, ps) {
   const s = ps.stoop ?? 0;
   return s ? { ...p, spine: [p.spine[0] + 0.05 * s, p.spine[1] + 0.4 * s, p.spine[2] + 0.75 * s], neck: p.neck + 0.35 * s, head: p.head - 0.55 * s } : p;
@@ -184,7 +190,7 @@ export function human(pic, x, y, h, o = {}) {
   const leg = (side, c, tc, tsh) => {
     const L = J['leg' + side], sk = legSkin[side];
     paint({ points: limbOutline(L, LEG, f, { u, g }).poly, ...skin(c), strokes: false, skin: sk });
-    foot(L[2], c, B['ft' + side]);
+    if (ps.feet !== false) foot(L[2], c, B['ft' + side]);
     if (bot.kind === 'trousers' || bot.kind === 'shorts') {
       const cut = bot.kind === 'shorts' ? bot.hem ?? 0.6 : 1 + (bot.hem ?? 0.95);
       paint({ points: limbOutline(L, LEG, f, { u, g, cut, loose: 0.07 }).poly, ...cloth(tc, tsh), skin: sk });
@@ -320,12 +326,14 @@ function headProfile(pic, paint, H, hb, F, P, skin, { ps, notan, u, flat }) {
   }
   // the eye: the white, the iris (gazes), the upper lid that comes down over it (lid bone) with
   // its lash line, the lower lid catching the light
-  plane([[0.29, 0.462], [0.35, 0.455], [0.385, 0.474], [0.392, 0.5], [0.37, 0.518], [0.3, 0.512]], '#a89e8a', 0.8, 0.4);
-  plane([[0.352, 0.482], [0.38, 0.484], [0.386, 0.506], [0.356, 0.51]], '#140e0c', 0.5, 0, { bone: F.iris });
+  const es = ps.eye ?? 1, ey = (pts) => pts.map(([a, b]) => [0.35 + (a - 0.35) * es, 0.487 + (b - 0.487) * es]);
+  plane(ey([[0.29, 0.462], [0.35, 0.455], [0.385, 0.474], [0.392, 0.5], [0.37, 0.518], [0.3, 0.512]]), P.eyeWhite ?? '#a89e8a', 0.8, 0.4);
+  pic.shape({ points: H(ey([[0.352, 0.482], [0.38, 0.484], [0.386, 0.506], [0.356, 0.51]])), bone: F.iris, color: P.iris ?? '#140e0c', shade: null, round: 0, texture: { amount: 0.25 }, strokes: false,
+    edge: { soft: 0.5, rough: 0.5, inner: 4 }, receive: 0, emissive: ps.eyeGlow ?? 0 });
   const lidSkin = (x, y) => { const [, b] = H.inv(x, y); return [hb, F.lid, sstep(0.452, 0.462, b)]; };
-  plane([[0.27, 0.43], [0.4, 0.43], [0.402, 0.466], [0.392, 0.48], [0.34, 0.474], [0.28, 0.478]], sk(0.38), 0.7, 0.4, { skin: lidSkin });
-  thin([[0.28, 0.478], [0.34, 0.472], [0.396, 0.484]], 0.012, '#1a1110', 0.2, 0.8, { bone: F.lid });
-  thin([[0.3, 0.513], [0.36, 0.52], [0.38, 0.51]], 0.008, lit(0.3), 0.6);
+  plane(ey([[0.27, 0.43], [0.4, 0.43], [0.402, 0.466], [0.392, 0.48], [0.34, 0.474], [0.28, 0.478]]), sk(0.38), 0.7, 0.4, { skin: lidSkin });
+  thin(ey([[0.28, 0.478], [0.34, 0.472], [0.396, 0.484]]), 0.012 * es, '#1a1110', 0.2, 0.8, { bone: F.lid });
+  thin(ey([[0.3, 0.513], [0.36, 0.52], [0.38, 0.51]]), 0.008, lit(0.3), 0.6);
   // the brow (brow bone: raised, knitted, its inner end tilted) and the furrow above it
   thin([[0.2, 0.395], [0.3, 0.375], [0.41, 0.39]], 0.022, P.hair ?? '#141110', 0.4, 0.8, { bone: F.brow });
   if (!ps.soft) thin([[0.1, 0.33], [0.24, 0.3], [0.34, 0.31]], 0.008, sk(0.6), 0.3, 0.8, { bone: F.brow });
@@ -373,12 +381,15 @@ export function poseHuman(man, pose0, o = {}) {
   const { J, B } = man, u = J.u, f = J.face, R = man.pose, S = man.S ?? HUMAN, pose = posture(pose0, man.persona ?? {});
   const hipOff = o.hip ?? [0, 0], br = o.breath;
   const dA = (a, b) => (a - b) * f;                  // a change of an 'up' angle as a screen rotation
-  const hip = [J.hip[0] + hipOff[0] * u * f, J.hip[1] + hipOff[1] * u];
+  const root = o.root ?? [0, 0], ft = o.feet ?? {};
+  // where each ankle stands: its rest place, or moved by o.feet (px, world; a step, a float)
+  const ankle = { legN: [J.legN[2][0] + (ft.N?.[0] ?? 0), J.legN[2][1] + (ft.N?.[1] ?? 0)], legF: [J.legF[2][0] + (ft.F?.[0] ?? 0), J.legF[2][1] + (ft.F?.[1] ?? 0)] };
+  const hip = [J.hip[0] + hipOff[0] * u * f + root[0], J.hip[1] + hipOff[1] * u + root[1]];
   let pelM = place(B.pelvis, J.hip, hip, dA(pose.spine[0], R.spine[0]));
   // a hip pushed out of the legs' reach is lowered until both planted feet reach (never a slide)
   let drop = 0;
   for (const k of ['legN', 'legF']) {
-    const [h0, k0, a0] = J[k], H = pelM(h0), Lm = (dist(h0, k0) + dist(k0, a0)) * 0.999;
+    const [h0, k0, a00] = J[k], a0 = ankle[k], H = pelM(h0), Lm = (dist(h0, k0) + dist(k0, a00)) * 0.999;
     const dx = a0[0] - H[0], dy = a0[1] - H[1];
     if (Math.hypot(dx, dy) > Lm && Math.abs(dx) < Lm) drop = Math.max(drop, dy - Math.sqrt(Lm * Lm - dx * dx));
   }
@@ -424,15 +435,16 @@ export function poseHuman(man, pose0, o = {}) {
   // legs: two-bone IK from the moved hip joints to the planted ankles
   const ang = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
   const rots = [], knees = [];
-  for (const [k, th, shb] of [['legN', B.thN, B.shN], ['legF', B.thF, B.shF]]) {
-    const [h0, k0, a0] = J[k], H = pelM(h0), L1 = dist(h0, k0), L2 = dist(k0, a0);
+  for (const [k, th, shb, fb, fk] of [['legN', B.thN, B.shN, B.ftN, ft.N], ['legF', B.thF, B.shF, B.ftF, ft.F]]) {
+    const [h0, k0, a00] = J[k], a0 = ankle[k], H = pelM(h0), L1 = dist(h0, k0), L2 = dist(k0, a00);
     const d = Math.min(dist(H, a0), (L1 + L2) * 0.9995), base = ang(H, a0);
     const ca = Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d))), al = Math.acos(ca);
     // a knee only ever bends forward (toward the face), whatever the build pose
     const side = f;
     const th0 = base - al * side, kn = [H[0] + Math.cos(th0) * L1, H[1] + Math.sin(th0) * L1];
-    const rT = ang(H, kn) - ang(h0, k0), rS = ang(kn, a0) - ang(k0, a0);
-    place(th, h0, H, rT); place(shb, k0, kn, rS); rots.push(rT); knees.push(kn);
+    const end = [H[0] + Math.cos(base) * d, H[1] + Math.sin(base) * d];             // the ankle the leg can reach
+    const rT = ang(H, kn) - ang(h0, k0), rS = ang(kn, end) - ang(k0, a00);
+    place(th, h0, H, rT); place(shb, k0, kn, rS); place(fb, a00, end, (fk?.[2] ?? 0) * f); rots.push(rT); knees.push(kn);
   }
   // the skirt turns with the thighs and is widened (both ways) so it always covers the knees; a
   // crouch bunches it up so the hem stays off the ground
@@ -445,7 +457,7 @@ export function poseHuman(man, pose0, o = {}) {
     const cr = Math.cos(rr), sr = Math.sin(rr), dx0 = B0 - J.hip[0];
     place(B.skirt, [sk.back, J.hip[1]], [hip[0] + cr * dx0, hip[1] + sr * dx0], rr, sx, sy);
   }
-  return { grip: hN(man.hand), hand: hN, handF: hF, head: hdM, chest: chM, hip, knees };
+  return { grip: hN(man.hand), hand: hN, handF: hF, head: hdM, chest: chM, hip, knees, ankle };
 }
 export const poseMan = poseHuman;
 
@@ -462,4 +474,25 @@ export function reachMouth(man, pose, o = {}) {
   for (let a0 = -0.6; a0 <= 1.6; a0 += 0.1) for (let a1 = 1.2; a1 <= 4.2; a1 += 0.1) { const e = err([a0, a1]); if (e < be) { be = e; best = [a0, a1]; } }
   for (let st = 0.05; st > 0.004; st /= 2) for (const d of [[st, 0], [-st, 0], [0, st], [0, -st]]) { const c = [best[0] + d[0], best[1] + d[1]], e = err(c); if (e < be) { be = e; best = c; } }
   best.err = be; return best;
+}
+
+// IK for interaction: the arm angles that put a hand on a point of the picture (a shoulder, a door,
+// a child's head) in a given pose. o.arm: 'N' (near, the grip) or 'F' (far, the knuckles); the rest
+// of o is poseHuman's (hip, root, feet). Returns [upper, fore] for pose.armN / pose.armF, with
+// .err (px left when the point is out of reach: the arm then points at it, fully stretched).
+export function reach(man, pose, target, o = {}) {
+  const k = o.arm === 'F' ? 'armF' : 'armN';
+  const err = (a) => { const r = poseHuman(man, { ...pose, [k]: a }, o), h = k === 'armF' ? r.handF(man.knuckF) : r.grip; return Math.hypot(h[0] - target[0], h[1] - target[1]); };
+  let best = [pose[k][0], pose[k][1]], be = err(best);
+  for (let a0 = -1.2; a0 <= 3.0; a0 += 0.15) for (let a1 = a0 - 0.1; a1 <= a0 + 2.6; a1 += 0.15) { const e = err([a0, a1]); if (e < be) { be = e; best = [a0, a1]; } }   // an elbow only folds forward
+  for (let st = 0.08; st > 0.003; st /= 2) for (let i = 0; i < 4; i++) for (const d of [[st, 0], [-st, 0], [0, st], [0, -st]]) {
+    const c = [best[0] + d[0], best[1] + d[1]]; if (c[1] < c[0] - 0.1) continue; const e = err(c); if (e < be) { be = e; best = c; } }
+  best.err = be; return best;
+}
+// Where a figure looks: the head's extra turn and the iris for a point of the picture (the eyes go
+// most of the way, the head a part of it: `head` 0..1). -> { headTurn, gaze } for poseHuman
+export function lookAt(man, target, o = {}) {
+  const f = man.J.face, eye = o.from ?? man.J.headBase, a = Math.atan2(target[1] - eye[1], (target[0] - eye[0]) * f);   // 0 = straight ahead, + = down
+  const c = Math.max(-1.1, Math.min(1.1, a));
+  return { headTurn: c * (o.head ?? 0.45) * f, gaze: [0.6, Math.max(-1, Math.min(1, c * 1.6))] };
 }

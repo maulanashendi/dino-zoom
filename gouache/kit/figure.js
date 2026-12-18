@@ -81,7 +81,7 @@ export function painter(pic, o) {
   // a shape painted smooth in the modelled style (a head: stroke contrast under 0.3) is skin here: bands, no facets
   const flatten = (s0) => { const s = s0.strokes && (s0.strokes.contrast ?? 1) < 0.3 ? { ...s0, strokes: false } : s0, k = skinRamp(s), f = flatten0(s); return k ? { ...f, ...k, round: 0.8 } : f; };
   return (s) => pic.shape(notan
-    ? { points: s.points, bone: s.bone, bones: s.bones, weight: s.weight, color: '#0b0b0c', shade: null, texture: null, strokes: false, receive: 0, edge: { rough: 0.8 } }
+    ? { points: s.points, bone: s.bone, bones: s.bones, weight: s.weight, skin: s.skin, color: '#0b0b0c', shade: null, texture: null, strokes: false, receive: 0, edge: { rough: 0.8 } }
     : flat ? flatten({ cast: true, line: s.noLine ? undefined : { width: o.line ?? 1.2 }, ...s })
     : { cast: true, line: s.noLine ? undefined : { width: o.line ?? 1.2 }, ...s });
 }
@@ -157,7 +157,7 @@ export function pocong(pic, x, y, h, o = {}) {
   const HP = (pts) => pts.map(H), HB = (cx, cy, rx, ry, seed, o2 = {}) => SH.blob(...H([cx, cy]), rx * u, ry * u, { seed, n: o2.n ?? 9, irregular: o2.irr ?? 0.06, rot: (o2.rot ?? 0) + tilt });
   const hc = { ...cloth, bones: null, bone: hb, strokes: { flow: 'contour', contrast: 0.45, accent: 0.05 }, round: 1 };
   // the knot: spare cloth gathered and tied, its ends falling to the sides
-  paint({ ...hc, points: HP([[-0.11, -1.3], [-0.14, -1.48], [-0.3, -1.66], [-0.48, -1.72], [-0.36, -1.8], [-0.12, -1.78], [0.02, -1.88], [0.14, -1.72], [0.32, -1.68], [0.2, -1.52], [0.13, -1.3]]) });
+  paint({ ...hc, points: HP([[-0.2, -1.2], [-0.16, -1.48], [-0.3, -1.66], [-0.48, -1.72], [-0.36, -1.8], [-0.12, -1.78], [0.02, -1.88], [0.14, -1.72], [0.32, -1.68], [0.2, -1.52], [0.22, -1.2]]) });
   paint({ ...hc, points: HB(0, -0.68, 0.64, 0.7, 31) });
   const rig = { b, up, hb, neck: nk, u, feet: [x, y], chest: spineAt(4.6) };
   if (o.notan) return rig;

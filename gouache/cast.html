@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Gouache — cast</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; background: #070d0f; overflow: hidden; }
+  #gl { position: absolute; left: 0; top: 0; }
+  #hud { position: fixed; right: 12px; top: 10px; z-index: 2; font: 12px ui-monospace, monospace; color: #5b6260; }
+  #names span { position: absolute; z-index: 2; transform: translateX(-50%); font: 600 1.05vw ui-sans-serif, system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #3a3a52; }
+  #names span.setan { color: #eceadc; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="hud"></div>
+<div id="names"></div>
+<script type="module">
+  import { run, q } from './sheet.js';
+  import { cast, meet, W, H, ROWS, xOf } from './cast-sheet.js';
+  const MEET = q.get('meet') === '1';
+  run(null, { solo: () => (MEET ? meet : cast)({ notan: q.get('notan') === '1', walk: q.get('walk') !== '0' }) });
+  if (!MEET && !q.has('cam') && q.get('names') !== '0') for (const row of ROWS) row.names.forEach((n, i) => {
+    const s = document.createElement('span'); s.textContent = n; s.className = row.cls;
+    s.style.left = (xOf(i) / W * 100) + 'vw'; s.style.top = ((row.ground + 34) / W * 100) + 'vw';
+    document.getElementById('names').appendChild(s);
+  });
+</script>
+</body>
+</html>

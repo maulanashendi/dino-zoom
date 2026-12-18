@@ -15,7 +15,8 @@ timeline.mjs  -> timeline.json: scene and line times, from vo/take/quality.json,
 film.html/js  the runner: scene at t from the timeline, built lazily, old ones freed; ?t= / ?scene=&lt=
 scenes.js     the 19 scenes: frame(t) -> { views (picture + cam [+ rect for a phone screen]), ui (HTML) }
 sets.js       places (randu, kampung house, kitchen wall, tripod, tampah, pelita, pisang) and TIME paints
-cast.js       Bayu, Ibu, the wewe (personas + her hair, the hair curtain), person()/act()
+cast.js       Bayu, Ibu, the wewe (personas + her hair, the hair curtain), person()/act(). The kit now has its own
+              wewe (`K.figure(pic, 'wewe')`, kit/cast.js: hair that hangs and drags, a gait); this one stays as the still shows it
 ui.js         the screens: live stream + chat, calls, mail, notification, incoming call, laptop
 still.html/js the look frame (owner, 2026-12-18): Bayu in the hollow at maghrib, the wewe's hand over his head; `TIME.maghrib`.
               Cold, alone, quiet (owner, 2026-12-18): blue-greys, mist on the fields, a pale sun, a wide frame, the
