@@ -373,7 +373,8 @@ scr.glitch(k, t); scr.nest(view) -> { s, h }; scr.covers(view); cam = K.dive(scr
 K.wall(pic, [x0, y0, x1, y1], { kind: 'gedek' | 'papan' | 'plester', paint: 'maghrib' | 'day' | 'night' | {...}, cell }); K.frame(pic, box, { w, sill })
 K.window(pic, box, { paint, lit, view, shutters, shut }).shut(k); K.door(pic, box, { paint, lit, hinge, open }).open(k)   // k: 1 = shut / open; a lit door's lamp follows it
 K.roof(pic, [x0, x1], eave, h, { kind: 'genteng' | 'seng', over, tile }); K.house(pic, x, y, w, h, { wall, roof, lit, windows: [f], doorAt, hinge }) -> { door, windows, box }
-const h = K.hair(pic, { root, n, len, spread, w, paint: { color, alt, shade, light } }); h.pose((i, s, st) => [x, y])   // st: { dx, L, ph, k }
+const h = K.hair(pic, { root, n, len, spread, w, paint: { color, alt, shade, light }, behind }); h.pose((i, s, st) => [x, y, z])   // st: { dx, L, ph, k }
+  // round a body: build the same hair (same seed) before the body, pass it as `behind` to the one after it; pieces with z < 0 vanish
 K.HAIR.hang(root, t, { sway })(s, st); K.HAIR.reach(root, target, len, k)(s); K.HAIR.wrap(root, c, rx, ry, len, k, { turns, tight, side })(s); K.HAIR.up(path, k, len)(s)
 K.crayon(pic, pts, { w, color }); K.scribble(pic, polygon, { color, w, gap, angle, over, run }); K.outline(pic, controlPoints, { w, color, loose, parts })
 pic.moveLight(i, x, y, k)                   // a light (and its bloom core) follows a bone; k = intensity factor

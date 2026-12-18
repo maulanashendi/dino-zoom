@@ -5,7 +5,7 @@ import { Picture, shapes as SH } from './engine/index.js';
 import * as K from './kit/index.js';
 
 const W = 1600, H = 900, sm = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
-const lerp = (a, b, e) => [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e];
+const lerp = (a, b, e) => [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, (a[2] ?? 1) + ((b[2] ?? 1) - (a[2] ?? 1)) * e];
 export function sheet() {
   const pic = new Picture({ seed: 51, bg: '#8a96a8', haze: '#a8b4bc', hazeAmt: 0.4, key: [-0.8, -0.6], bloom: 0.5, lightWarm: 0.1, paper: 1, scatter: 0.1, airGlow: 0.03, vignette: 0.3,
     fill: { color: '#a0b4d0', amount: 0.3 }, shadows: false });
@@ -13,10 +13,12 @@ export function sheet() {
   // the trunk behind him, in shade
   pic.shape({ points: K.rect(980, -60, 1400, H + 60, 8), ramp: ['#6a7090', '#5a6084', '#4a5076'], rampVariety: 1, shade: null, round: 0, texture: { amount: 1.1, angle: Math.PI / 2 }, strokes: { flow: 'facet', straight: true, size: 24, len: 3, jitter: 0.08 }, edge: { rough: 4 }, receive: 0.2 });
   const H0 = 250, cx = 760, cy = 430;
+  const root = [870, 20], HO = { root, n: 9, len: 2300, spread: 70, w: 13, seed: 3, paint: { color: '#14121c', alt: '#1c1a2a', shade: '#06050a', light: '#3e4656' } };
+  const back = K.hair(pic, HO);                 // the same hair behind him: where it goes round his back
   K.bust(pic, cx, cy, H0, { len: 2.0 });
   const face = K.face(pic, cx, cy, H0, {});
   // her hair: two locks from the bough over his head
-  const root = [870, 20], hr = K.hair(pic, { root, n: 9, len: 1500, spread: 70, w: 13, seed: 3, paint: { color: '#14121c', alt: '#1c1a2a', shade: '#06050a', light: '#3e4656' } });
+  const hr = K.hair(pic, { ...HO, behind: back });
   // the bough over them, the leaves that swallow the hair's roots
   pic.shape({ points: SH.ribbon([[-60, 70], [500, 40], [1000, 30], [1660, 60]], (t) => 70 - 20 * t, { cap: { start: 'flat', end: 'flat' } }), ramp: ['#5a6084', '#4a5076', '#3a3e66'], rampVariety: 1, shade: null, round: 0.6, texture: { amount: 1 }, strokes: { flow: 'facet', size: 18, len: 2.4 }, edge: { rough: 2 }, receive: 0.2 });
   K.canopy(pic, [-200, -260, 1800, 40], { paint: K.LEAVES.near, n: 26, size: 200, stroke: 20, seed: 8 });
@@ -29,7 +31,7 @@ export function sheet() {
       if (t < 2) return hang;
       if (t < 4) return lerp(hang, K.HAIR.reach(r, [shoulder[0] + st.dx * 0.6, shoulder[1] + st.dx * 0.4], st.L, 1)(s), sm((t - 2) / 2));
       const tight = 1 - 0.16 * sm(t - 6) * (1 - sm(t - 7));
-      const wrap = K.HAIR.wrap(r, [body[0], body[1] + st.k * 70], 0.97 * H0, 0.5 * H0, st.L, sm((t - 4) / 2) * (1 - sm(t - 7)), { turns: 1.4, tight, side: 0.75 })(s);
+      const wrap = K.HAIR.wrap(r, [body[0], body[1] + st.k * 70], 0.97 * H0, 0.5 * H0, st.L, sm((t - 4) / 2) * (1 - sm(t - 7)), { turns: 1.6, tight, side: 0.75 })(s);
       if (t < 4.6) return lerp(K.HAIR.reach(r, [shoulder[0] + st.dx * 0.6, shoulder[1] + st.dx * 0.4], st.L, 1)(s), wrap, sm((t - 4) / 0.6));
       if (t < 8) return lerp(wrap, hang, sm(t - 7));
       return K.HAIR.up((q) => K.HAIR.hang(r, t, { sway: 16 })(q, st), (t - 8) / 1.5, st.L + 40)(s);
