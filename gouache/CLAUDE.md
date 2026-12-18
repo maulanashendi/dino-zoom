@@ -63,6 +63,12 @@ of 255; the still is 131). So:
   figure on a pale trunk), instead of lowering everything. Measure it: mean luma (ffmpeg
   `signalstats` YAVG) of a frame stays above ~90.
 - Screens (phone, laptop) are painted shapes in the picture, never HTML over it.
+- Layers: every picture has a near layer in shade (dark, cool, cut by the frame, overlapping the
+  middle), the lit middle with the subject, a paler middle distance, and the sky. Value steps
+  between them, not only size.
+- Ink (`K.ink`, `K.hatch`, kit/ink.js) for a few details paint cannot carry: cracks, veins, blades,
+  hatching under a form. A deep colour of the picture, never black; draw it before any figure it
+  would cross.
 
 A picture is stacked opaque painted shapes, not lines. Per shape:
 
@@ -206,6 +212,7 @@ K.reachMouth(man, pose, { hip, to: 'mouth' | 'sternum', gap })        // IK: far
 K.M.keys([[t, value, 'io' | 'cr' | 'in' | 'out' | 'back' | 'linear']]) // value: number, array or object
 K.M.follow(x(t), { f, z, r, t1 }); K.M.pendulum(pivot(t), { L, damp, limit, dampAt }); K.M.place(b, rest, now, rot, sx, sy)
 K.M.tremor(t, hz, seed); K.M.noise1(x, seed); K.breath({ rate(t), depth(t), fear(t), gasps, holds }) // -> (t) => { fill, chest, lift, head, held }
+K.ink(pic, [[x, y], ...], { w, color, bone, depth }); K.hatch(pic, from, to, n, len, angle, { w, color })  // pen lines over the paint
 pic.moveLight(i, x, y, k)                   // a light (and its bloom core) follows a bone; k = intensity factor
 ```
 
