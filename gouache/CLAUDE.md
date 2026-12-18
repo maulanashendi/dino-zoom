@@ -69,6 +69,10 @@ of 255; the still is 131). So:
 - Ink (`K.ink`, `K.hatch`, kit/ink.js) for a few details paint cannot carry: cracks, veins, blades,
   hatching under a form. A deep colour of the picture, never black; draw it before any figure it
   would cross.
+- A child's hand (owner, 2026-12-18, after dino-zoom): over the paint, crayon colouring-in
+  (`K.scribble`: passes that stop short or run over, skip, lean) in a neighbouring hue, single
+  crayon marks (`K.crayon`: a sun's rays) and a pen outline that misses the paint (`K.outline`).
+  Draw them behind the figures. It is a layer on the gouache, not dino-zoom's wax medium.
 
 A picture is stacked opaque painted shapes, not lines. Per shape:
 
@@ -213,6 +217,7 @@ K.M.keys([[t, value, 'io' | 'cr' | 'in' | 'out' | 'back' | 'linear']]) // value:
 K.M.follow(x(t), { f, z, r, t1 }); K.M.pendulum(pivot(t), { L, damp, limit, dampAt }); K.M.place(b, rest, now, rot, sx, sy)
 K.M.tremor(t, hz, seed); K.M.noise1(x, seed); K.breath({ rate(t), depth(t), fear(t), gasps, holds }) // -> (t) => { fill, chest, lift, head, held }
 K.ink(pic, [[x, y], ...], { w, color, bone, depth }); K.hatch(pic, from, to, n, len, angle, { w, color })  // pen lines over the paint
+K.crayon(pic, pts, { w, color }); K.scribble(pic, polygon, { color, w, gap, angle, over, run }); K.outline(pic, controlPoints, { w, color, loose, parts })
 pic.moveLight(i, x, y, k)                   // a light (and its bloom core) follows a bone; k = intensity factor
 ```
 

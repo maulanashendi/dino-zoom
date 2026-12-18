@@ -10,4 +10,4 @@ export { tube, pocong, posePocong } from './figure.js';
 export { human, man, poseHuman, poseMan, reachMouth, skeleton, posture, lengths, personaOf, HUMAN, POSES, PERSONAS, EXPR, exprOf } from './human.js';
 export * as M from './motion.js';
 export { breath } from './breath.js';
-export { ink, hatch, INK } from './ink.js';
+export { ink, hatch, crayon, scribble, outline, INK } from './ink.js';
