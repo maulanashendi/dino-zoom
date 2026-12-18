@@ -56,6 +56,8 @@ tools/motion.mjs  the film's motion measured in node: pops (velocity change per 
                 joint gap between separate parts, a knee bent backward or a sliding foot (--persona)
 tools/gait.mjs  every figure of the cast walks a real path, forward and backing away: foot slide, joint
                 gaps, backward knees, head pops, a floater's feet, a hopper's landings; exit 1 on failure
+tools/flow.py   a camera move measured on rendered frames: zoom/s, shift, pops, dark frames (uv run --with numpy --with pillow)
+tools/strip.py  a contact sheet of a run of frames (first, last, step)
 tools/loop.sh   one judged acting round: motion.json + sheet/hop/take/recoil contact sheets
 refs/           reference pictures (+ refs/crops/)
 ```
@@ -129,14 +131,18 @@ King" 0:10-0:59: one cut in 50 s, the rest is a camera crossing big layered pain
   in dino-zoom the window to the next scene is there whole and only a veil is scraped off it. Here the
   window opens: `K.aperture` is a hole cut in the outer picture's paint (a shape with `portal`); the
   renderer paints the inner picture first into the same rect and shows it through the hole, ringed by
-  the hole's own paint along a ragged edge. Two ways to open: a lid that parts from a slit (`kind:
-  'lid'`, `from: [0.7, 0.03]`: scene 1's dark crown opens onto the bus) and a pupil that dilates
-  (`kind: 'pupil'` on `face.pupil(i)`: Bayu's eye opens onto Ibu's tampah). Rules: the outer camera
-  pushes in while the hole opens (the hole grows geometrically to the size that holds the frame,
-  then the inner picture plays alone); the inner scene's first frame is composed round what the hole
-  meets (a round tampah behind a round pupil); the inner camera keeps moving during the opening
-  (its own keys at negative time); a pupil aperture sits on top of the face, so no blink and no
-  gaze under the lid while it opens. With no inner picture an aperture paints as its own colour.
+  a lip of the hole's own paint (`rim`, a share of its half size) with a ragged, dry inner edge. Two
+  ways to open: a lid that parts from a slit (`kind: 'lid'`: scene 1's crown opens onto the bus) and a
+  pupil that dilates round (`kind: 'pupil'` on `face.pupil(i)`: Bayu's eye opens onto Ibu's tampah).
+  **One zoom, never a wipe** (owner, 2026-12-18, the first version read as a stencil next to
+  dino-zoom): the hole is a place in the outer picture (on its plane or bone, not on the screen); the
+  outer camera centres it and pushes at a constant log rate (`K.glide` at `K.rate(span)`); the inner
+  picture sits behind the hole at scale s and grows at the same rate (`K.passage` -> `nest`, applied by
+  `K.nest` in wewe/film.js), then plays alone while its push runs out over a tail (s -> 1) inside the
+  outer scene's time, so the next scene starts on its own camera with no jump. Measure it:
+  `tools/flow.py` on the frames (zoom/s per frame, the largest change between frames, dark frames).
+  The inner scene's first frame is composed round what the hole meets (a round tampah behind a round
+  pupil); a pupil aperture sits on top of the face, so no blink and no gaze while it opens.
 - Small motion everywhere, all the time: boughs stir on their roots (`K.stir`), hair, leaves that
   fall (`K.leafFall`), clouds that drift (move the sky plane's `at`), fireflies, a hand that curls.
 - A pale face needs a dark ground: the trunk under the crown is painted in shade behind her. And
@@ -343,11 +349,13 @@ K.M.tremor(t, hz, seed); K.M.noise1(x, seed); K.breath({ rate(t), depth(t), fear
 K.ink(pic, [[x, y], ...], { w, color, bone, depth }); K.hatch(pic, from, to, n, len, angle, { w, color })  // pen lines over the paint
 K.dab(pic, x, y, len, w, angle, { color })  // a highlight: one pull of pale opaque paint, put on last
 const ap = K.aperture(pic, { kind: 'pupil' | 'lid' | points, w, h, from, rim, color, at, bone }); ap.open(k, { x, y, zoom, w, h })
-K.passage(ap, t, [t0, t1], { pic, cam }, inner = 'next')   // -> this frame's views (wewe/film.js fills 'next' with the next scene)
+K.passage(ap, t, [t0, t1], { pic, cam }, inner = 'next', { s0, tail })   // -> this frame's views, inner ones with `nest` (wewe/film.js fills 'next')
+cam.zoom *= Math.exp(K.glide(t, a, t0, K.rate([t0, t1], { s0 })));   // the outer push that matches it; K.nest(cam, nest) = the inner view's camera
 renderer.render([{ picture, cam, rect, inner: { picture, cam } }])   // what passage asks for: the inner picture behind the portal shapes
 const f = K.face(pic, x, y, H, { P, turn, eye, hair: 'veil' | 'long', age, marks, locks, bone });   // (x, y) in o.bone's frame when given
 f.pose({ blink, lid, low, gaze: [x, y], brow, tilt, smile, open, pupil, nod, roll, hairLean }, t); f.pupil(i); f.eye(i)
 K.bust(pic, x, y, H, { P, turn, veil, hood, len }); K.letters(pic, '23', x, y, size, { color, w, bone, align })
+K.face(pic, x, y, H, { ...K.FACES.kunti | K.FACES.wewe, turn })   // setan close-ups: sockets, cover (hair over the face), hair: 'long' (a curtain)
 K.crayon(pic, pts, { w, color }); K.scribble(pic, polygon, { color, w, gap, angle, over, run }); K.outline(pic, controlPoints, { w, color, loose, parts })
 pic.moveLight(i, x, y, k)                   // a light (and its bloom core) follows a bone; k = intensity factor
 ```
@@ -632,3 +640,14 @@ is for comparing rounds, not a GPU number; check real fps with the HUD in a brow
     parent's matrix.
 71. **A face parented to a bust at (x, y) and given (x, y) again** stood at twice the place, out of the
     frame. Under `o.bone`, (x, y) are in that bone's frame (`K.face(pic, 0, 0, H, { bone })`).
+72. **A shape whose inner ring folded at a sharp tip** fell back to a silhouette fill painted over its edge
+    band: no ragged or pooled edge at all (the aperture's lid was a clean vector almond). The ring is
+    tried narrower first, and the fill keeps the depth the thickness allows.
+73. **`edge.rough: 4` with the default band of 10**: the dry break reaches 2.6 x rough and the wander
+    3.1 x rough, so every fragment of a big shape counted as edge and broke on the tooth into holes
+    (scene 1's dark crown was snow once the camera flew in). The band follows rough now. When paint
+    shows specks, paint the suspect shape's `cov` as a colour before guessing (lesson 43): four other
+    theories (texture, grains, planes behind the camera, sparkles) were wrong.
+74. **A pupil opened with the lid's parting** (height first, then width) grew as a tall oval. Only a lid
+    parts; a pupil grows round.
+75. **Facets one paint each in even rows** read as brick walls. They are laid in patches of one mix.

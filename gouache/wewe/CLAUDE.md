@@ -81,3 +81,7 @@ scene to the still's look (../CLAUDE.md "The look") and compare it side by side 
 - Scenes 2 and 3 are plates in the look (bus.js, kitchen.js, porch.js); scenes 4-19 still use the old dark look.
   A scene that opens out of an aperture must render a sensible frame at negative time (its first camera
   key, alive): wewe/film.js asks it for the frames while the previous scene's hole opens (2026-12-18).
+- A passage's tail (the inner picture growing to its own camera) must end inside the outer scene's
+  time (`span[1] + tail <= dur`): once the next scene is current it draws its own camera, and a tail
+  still running would jump. Scene 1's lid is on the crown plane (`randuPlate().crown`), scene 2's pupil
+  on Bayu's face; both scenes centre the hole and push with `K.glide` from ~1 s before the span (2026-12-18).
