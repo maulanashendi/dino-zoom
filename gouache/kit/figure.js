@@ -74,7 +74,7 @@ export function painter(pic, o) {
   // skin (no strokes): three paints in bands, lit side to shade, so a limb or a face has planes too
   const skinRamp = (s) => flat.facet && !s.strokes && s.color && s.shade?.color && (s.round ?? 0) >= 0.7
     ? { ramp: [toHex(mix(s.color, '#fff2dc', (flat.lift ?? 0.3) * 0.6)), s.color, toHex(mix(s.color, s.shade.color, 0.6)), s.shade.color], rampVariety: 0.35 } : null;
-  const flatten0 = (s) => ({ ...s, round: Math.min(s.round ?? 0.8, 0.3),
+  const flatten0 = (s) => ({ ...s, round: Math.min(s.round ?? 0.8, 0.3), line: s.line && { ...s.line, width: Math.max(s.line.width ?? 1.6, (o.line ?? 1.2) * 0.75) },   // small parts (fingers) keep a line that reads
     shade: s.shade ? { ...s.shade, mode: 'cut', at: flat.at ?? s.shade.at } : s.shade,
     strokes: s.strokes ? { ...s.strokes, size: Math.max(s.strokes.size ?? 0, flat.stroke), len: 4, contrast: Math.max(s.strokes.contrast ?? 1, 0.9),
       ...(rampOf(s) ? { flow: 'facet', len: 1.7, straight: true, jitter: 0.3 } : {}) } : s.strokes, ...rampOf(s) });

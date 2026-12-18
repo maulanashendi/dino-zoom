@@ -126,6 +126,9 @@ A picture is stacked opaque painted shapes, not lines. Per shape:
    there: facets on a face read as grey checkers. In a lit scene keep the lightest ramp paint
    of anything in the middle distance below the subject's light paints, or it jumps forward
    (the banana plants turned lime and beat the trunk).
+   A form reads as a form when its parts take different ramps by where they face: the randu's
+   roots toward the sun are cream, those away from it violet, each with a pale ridge along its
+   top edge; one ramp on all four read as sheets of paper.
    **Wash** (`wash: 0..1`): thin wet paint for grounds and skies: paper through it where the
    brush was light, granulation in the tooth, backruns with a crinkled rim, a dark dried edge
    (with `edge.pool`). Leave the sheet bare round it. A wash takes no strokes.

@@ -331,7 +331,7 @@ void main() {
   vec4 T20 = texelFetch(uShapes, ivec2(20, vShape), 0);
   if (T20.a > 0.0) {
     float rimR = smoothstep(0.42, 0.95, dot(vP, vP)) * smoothstep(0.05, 0.6, s + 0.25 * vP.y);
-    float stepR = isStroke ? step(0.45, rimR + (fract(sin(vStroke.y * 91.7) * 4375.5) - 0.5) * 0.5) : step(0.5, rimR + (blot - 0.5) * 0.3);
+    float stepR = isStroke ? step(0.45, rimR + (fract(sin(vStroke.y * 91.7) * 4375.5) - 0.5) * 0.5) : step(0.5, rimR + (blot - 0.5) * 0.55 + (strA - 0.5) * 0.3);
     col = mix(col, T20.rgb, stepR * T20.a);
   }
   // ---- grade: one wash running from one paint into another down the sheet, the meeting ragged
