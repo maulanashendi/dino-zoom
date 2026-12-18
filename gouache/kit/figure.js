@@ -68,9 +68,13 @@ export function painter(pic, o) {
   const flat = o.flat ? { stroke: 9, ...(o.flat === true ? {} : o.flat) } : null;
   // flat: a figure as designed shapes, not modelled volume: one base and one hard-cut shade per shape,
   // strokes broad enough to see in a small frame
+  // flat.facet: cloth and hair in facets of a four-paint ramp (lit, base, half shade, shade) instead of one cut
+  const rampOf = (s) => flat.facet && s.strokes && s.color && s.shade?.color
+    ? { ramp: [toHex(mix(s.color, '#fff2dc', flat.lift ?? 0.3)), s.color, toHex(mix(s.color, s.shade.color, 0.55)), s.shade.color], rampVariety: flat.variety ?? 0.9, round: 0.7 } : null;
   const flatten = (s) => ({ ...s, round: Math.min(s.round ?? 0.8, 0.3),
     shade: s.shade ? { ...s.shade, mode: 'cut', at: flat.at ?? s.shade.at } : s.shade,
-    strokes: s.strokes ? { ...s.strokes, size: Math.max(s.strokes.size ?? 0, flat.stroke), len: 4, contrast: Math.max(s.strokes.contrast ?? 1, 0.9) } : s.strokes });
+    strokes: s.strokes ? { ...s.strokes, size: Math.max(s.strokes.size ?? 0, flat.stroke), len: 4, contrast: Math.max(s.strokes.contrast ?? 1, 0.9),
+      ...(rampOf(s) ? { flow: 'facet', len: 1.7, straight: true, jitter: 0.3 } : {}) } : s.strokes, ...rampOf(s) });
   return (s) => pic.shape(notan
     ? { points: s.points, bone: s.bone, bones: s.bones, weight: s.weight, color: '#0b0b0c', shade: null, texture: null, strokes: false, receive: 0, edge: { rough: 0.8 } }
     : flat ? flatten({ cast: true, line: s.noLine ? undefined : { width: o.line ?? 1.2 }, ...s })

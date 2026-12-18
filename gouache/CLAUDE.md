@@ -117,6 +117,10 @@ A picture is stacked opaque painted shapes, not lines. Per shape:
    `strokes.flow: 'facet'` lays those strokes as flat-brush planes: nearly square, both ends
    blunt, loaded, turning with the form (`straight: true` keeps one direction, e.g. a shadow).
    Highlights are opaque pale shapes put on last; a hue shift inside a ramp comes from `drift`.
+   Under a point light the ramp turns to the lamp's side, and a ramp shape near a strong lamp
+   needs a low `receive` (~0.3) or the glaze lifts every paint to the lightest. On a figure,
+   `flat: { facet: true }` paints cloth and hair this way (`lift`: how pale the lit paint,
+   keep it ~0.1 on a figure that must stay a dark shape).
    **Wash** (`wash: 0..1`): thin wet paint for grounds and skies: paper through it where the
    brush was light, granulation in the tooth, backruns with a crinkled rim, a dark dried edge
    (with `edge.pool`). Leave the sheet bare round it. A wash takes no strokes.
@@ -219,7 +223,7 @@ K.animate(pic, t, k = 1);                  // per frame: everything moves in the
 K.NIGHT                                     // the paints, sampled from refs/night-lantern.png
 K.tube(J, { capStart, capEnd })            // J = [[x, y, rLeft, rRight]]: raw outline + pointAt(t, v)
 K.skeleton(x, y, h, K.POSES.recoil, face)  // posed joints in head units (8.5 heads), feet on (x, y)
-K.human(pic, x, y, h, { persona: 'kakek' | {...}, P, pose, face, notan, flat: true | { stroke, at } }) // -> { J, B (bones), hand (grip), hands, H, mouth, knuckF, sternum, skirt }
+K.human(pic, x, y, h, { persona: 'kakek' | {...}, P, pose, face, notan, flat: true | { stroke, at, facet, lift, variety } }) // -> { J, B (bones), hand (grip), hands, H, mouth, knuckF, sternum, skirt }
 K.PERSONAS                                  // villager kakek ibu pemuda anak; K.man = human with 'villager'
 K.poseHuman(man, pose, { hip: [dx, dy] /* u */, breath, shrug, wrist, headTurn, face: 'fear' | {jaw, smile, brow, tilt, lid, gaze},
   handN: { curl, spread, thumb }, handF })  // per frame -> { grip, head, chest, handF, knees }

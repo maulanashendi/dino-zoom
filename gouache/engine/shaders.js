@@ -298,7 +298,9 @@ void main() {
     // Every stroke (a facet) takes exactly one of them, chosen by where it sits on the form and
     // nudged a step by its own seed, so neighbours differ and the planes of the form show.
     float hq = isStroke ? fract(sin(vStroke.y * 51.73) * 9173.3) : blot;
-    float tone = 0.5 + 0.5 * (s - T6.x) / 0.85 + T6.z * 0.32 * (dot(vP, vP) - 0.45);
+    // under a lamp the ramp turns to the lamp's side (s itself was flattened above to let the lamp fill the key shade)
+    float sr = lw > 0.0 ? mix(vS, sL, lw) : s;
+    float tone = 0.5 + 0.5 * (sr - T6.x) / 0.85 + T6.z * 0.32 * (dot(vP, vP) - 0.45);
     float fi = clamp(tone, 0.0, 0.999) * float(nR) + (hq - 0.5) * T12.z * (isStroke ? 1.7 : 0.5);
     int idx = clamp(int(floor(fi)), 0, nR - 1);
     col = texelFetch(uShapes, ivec2(13 + idx, vShape), 0).rgb;
