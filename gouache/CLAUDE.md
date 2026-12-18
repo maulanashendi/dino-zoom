@@ -28,7 +28,8 @@ kit/            reusable objects built on the engine (like ../src/kit/): palette
                 into the next picture), face (a rigged front face + bust), letters (pen glyphs for painted
                 screens), screen (a painted phone / laptop whose glass is a window onto another picture,
                 the live overlay, a broken feed, the dive into it), build (walls: gedek, papan, plester; frames,
-                windows with shutters, doors on hinges, genteng / seng roofs, a kampung house). Scenes import kit/index.js
+                windows with shutters, doors on hinges, genteng / seng roofs, a kampung house), rope (hair that acts:
+                strands skinned over a chain of bones, laid along paths: hang, reach, wrap, drawn up). Scenes import kit/index.js
 night.js        the night test picture, composed only from the kit (+ the skin test blob)
 horror.js/.html a 12 s horror film: a graveyard at night, a man with a lantern and a pocong that hops
                 (kit/figure.js), dark DREAD paints; acting() is the timeline (solo page; ?t=7.3 one frame,
@@ -37,6 +38,8 @@ wewe/           "Petak Umpet Maghrib", a ~9-10 min horror animatic (wewe gombel)
                 Gemini TTS; its own CLAUDE.md
 build.html, build-sheet.js  the buildings sheet: the three walls, a window and a door at three openings, a street of
                 three houses shutting at maghrib as t runs 0..3 (?time=day|maghrib|night)
+hair.html, hair-sheet.js  the hair sheet: the wewe's hair hangs, reaches Bayu's shoulder, wraps his chest, lets go and is
+                drawn up into the leaves (t 0..9.5)
 face.html, face-sheet.js  the front-face sheet: turns and expressions, blinking (?ap=1: face 0's pupil opens onto a
                 little day picture, t 1..4)
 cast.html, cast-sheet.js  the cast sheet: every figure of kit/cast.js in the look, people above, setan below,
@@ -370,6 +373,8 @@ scr.glitch(k, t); scr.nest(view) -> { s, h }; scr.covers(view); cam = K.dive(scr
 K.wall(pic, [x0, y0, x1, y1], { kind: 'gedek' | 'papan' | 'plester', paint: 'maghrib' | 'day' | 'night' | {...}, cell }); K.frame(pic, box, { w, sill })
 K.window(pic, box, { paint, lit, view, shutters, shut }).shut(k); K.door(pic, box, { paint, lit, hinge, open }).open(k)   // k: 1 = shut / open; a lit door's lamp follows it
 K.roof(pic, [x0, x1], eave, h, { kind: 'genteng' | 'seng', over, tile }); K.house(pic, x, y, w, h, { wall, roof, lit, windows: [f], doorAt, hinge }) -> { door, windows, box }
+const h = K.hair(pic, { root, n, len, spread, w, paint: { color, alt, shade, light } }); h.pose((i, s, st) => [x, y])   // st: { dx, L, ph, k }
+K.HAIR.hang(root, t, { sway })(s, st); K.HAIR.reach(root, target, len, k)(s); K.HAIR.wrap(root, c, rx, ry, len, k, { turns, tight, side })(s); K.HAIR.up(path, k, len)(s)
 K.crayon(pic, pts, { w, color }); K.scribble(pic, polygon, { color, w, gap, angle, over, run }); K.outline(pic, controlPoints, { w, color, loose, parts })
 pic.moveLight(i, x, y, k)                   // a light (and its bloom core) follows a bone; k = intensity factor
 ```
@@ -665,3 +670,7 @@ is for comparing rounds, not a GPU number; check real fps with the HUD in a brow
 74. **A pupil opened with the lid's parting** (height first, then width) grew as a tall oval. Only a lid
     parts; a pupil grows round.
 75. **Facets one paint each in even rows** read as brick walls. They are laid in patches of one mix.
+76. **A long ribbon skinned over a chain of bones and bent into a coil** filled as one black sheet: the
+    ear-clipper had laid triangles from one end of the thin rest outline to the other, and bent they cut
+    across every bend. A strand that bends far is one short piece per segment, overlapping on round caps
+    (kit/rope.js); measure the skinned vertices in node before blaming the paths.
