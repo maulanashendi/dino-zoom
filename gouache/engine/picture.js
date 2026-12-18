@@ -78,7 +78,9 @@ export class Picture {
     const { vp, d0 } = this.lens, x = c.x ?? 0, y = c.y ?? 0, z = c.z ?? 0;
     this.cam3 = [x, y, z, 0];
     const tf = (d) => { const far = !Number.isFinite(d), m = far ? 1 : d / Math.max(0.06, d - z), k = far ? 0 : d0 / d; return [m, vp[0] * (1 - m) - m * x * k, vp[1] * (1 - m) - m * y * k]; };
-    for (const p of this.planes) { const [m, ox, oy] = tf(p.d); p.b.set({ x: ox + m * p.at[0], y: oy + m * p.at[1], s: p.s * m }); }
+    // a plane the camera has walked past is behind it: gone (clamped, it swelled to cover the frame
+    // with its magnified grain, the snow in scene 1's crown)
+    for (const p of this.planes) { const [m, ox, oy] = tf(p.d); p.b.set({ x: ox + m * p.at[0], y: oy + m * p.at[1], s: Number.isFinite(p.d) && p.d - z < 0.07 ? 0 : p.s * m }); }
     for (const L of this.lights) {
       if (!L.plane || L.carried) continue;
       L.home ??= [L.x, L.y, L.range, L.floor];
@@ -104,7 +106,9 @@ export class Picture {
     const edge = o.edge ?? {};
     const mesh = buildShapeMesh(o.points, {
       step: o.step, wobble: o.wobble ?? edge.wobble, seed, angle: o.frameAngle,
-      inner: edge.inner ?? 10, outer: Math.max(3, (edge.rough ?? 1.2) * 2.2 + 1.5 + (edge.soft ?? 0) * 2),
+      // the band must hold the ragged wander (2.2 + 0.9) x rough and the dry break's reach 2.6 x rough, or
+      // the whole fill reads as edge and breaks into holes on the tooth (scene 1's crown was all snow)
+      inner: edge.inner ?? Math.max(10, (edge.rough ?? 1.2) * 6), outer: Math.max(3, (edge.rough ?? 1.2) * 2.2 + 1.5 + (edge.soft ?? 0) * 2),
     });
     const sh = o.shade === undefined ? { mode: 'cut' } : o.shade || { mode: 'none' };
     const li = o.light;
@@ -153,7 +157,7 @@ export class Picture {
     if (o.grade) { set(19, [...hex(o.grade.color), o.grade.amount ?? 1]); p[14 * 4 + 3] = o.grade.from; p[15 * 4 + 3] = o.grade.to; }   // a second paint further down (local y)
     if (o.reflect) set(20, [...hex(o.reflect.color), o.reflect.amount ?? 0.6]);   // the ground's colour in the shade side
     p[16 * 4 + 3] = o.floor ? 1 : 0;
-    if (o.portal) { p[17 * 4 + 3] = 1; p[18 * 4 + 3] = Math.min(o.portal.rim ?? 6, 0.85 * -Math.min(...mesh.d)); }   // the lip must fit in the edge band (a sharp tip narrows it)   // an aperture: the view's inner picture shows through it (rim: px of own paint)                          // lies on the ground: projected per vertex
+    if (o.portal) { p[17 * 4 + 3] = 1; p[18 * 4 + 3] = Math.min(o.portal.rim ?? 6, 0.85 * (mesh.band ?? 1e9)); }   // the lip must fit in the edge band (a sharp tip narrows it)   // an aperture: the view's inner picture shows through it (rim: px of own paint)                          // lies on the ground: projected per vertex
     p[12 * 4 + 3] = o.wash ?? 0;                              // thin wet paint: paper through it, granulation, backruns, a dried edge
     p[10 * 4 + 2] = st.length ? 1 : 0;
     p[10 * 4 + 3] = (o.strokes && o.strokes.contrast) ?? 1;   // how much strokes differ from each other

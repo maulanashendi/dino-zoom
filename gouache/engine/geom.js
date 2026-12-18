@@ -275,6 +275,7 @@ export function buildShapeMesh(points, o = {}) {
     if (triA > Math.abs(area(rg)) * 1.02 + 1) return null;
     return { w, q, rg, rev, it };
   };
+  const wAllow = wIn.slice();   // the depth the thickness allows: the interior keeps it, however narrow the band ring
   let R0 = null;
   for (const f of [1, 0.5, 0.25, 0.12]) if ((R0 = ringAt(f))) break;
   if (R0) for (let i = 0; i < n; i++) wIn[i] = R0.w[i];
@@ -300,15 +301,17 @@ export function buildShapeMesh(points, o = {}) {
   if (!R0) {
     // even a thin ring folds: triangulate the silhouette itself (always simple); its vertices keep
     // the inner depth so the fill stays solid
-    const C = poly.map((p, i) => push(p, -wIn[i], [0, 0], thick[i]));
+    const C = poly.map((p, i) => push(p, -wAllow[i], [0, 0], thick[i]));
     for (const k of earClip(poly)) tris.push(C[k]);
-    return { pos, d, nrm, tris, thk, poly, frame: frameOf(poly, o.angle) };
+    return { pos, d, nrm, tris, thk, poly, frame: frameOf(poly, o.angle), band: Math.min(...wIn) };
   }
   const map = R0.rev ? I.slice().reverse() : I;
   // interior vertices: own copies with zero normal so rim/edge terms vanish inside
-  const C = R0.rg.map((p, k) => { const j = I.indexOf(map[k]); return push(p, -wIn[j], [0, 0], thick[j]); });
+  // (a band narrowed at a sharp tip must not leave the whole fill reading as edge: the shader breaks
+  // an edge's paint on the tooth, and a fill at depth -0.15 was all holes, the snow in scene 1's crown)
+  const C = R0.rg.map((p, k) => { const j = I.indexOf(map[k]); return push(p, -wAllow[j], [0, 0], thick[j]); });
   for (const k of R0.it) tris.push(C[k]);
-  return { pos, d, nrm, tris, thk, poly, frame: frameOf(poly, o.angle) };
+  return { pos, d, nrm, tris, thk, poly, frame: frameOf(poly, o.angle), band: Math.min(...wIn) };
 }
 
 // ------------------------------------------------------------------ brush strokes

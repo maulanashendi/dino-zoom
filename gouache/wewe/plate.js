@@ -90,7 +90,7 @@ export function randuPlate() {
   tufts(1.25, [80, 1250, 1620]); banana(1.0, 1780, 360); tufts(0.9, [330, 1100]);
   // the crown's near side: dark masses over the top of the frame, and the dark the camera rises into at the end
   const crown = st.plane(1.2); K.canopy(pic, [-700, -560, 2300, -300], { paint: K.LEAVES.near, n: 34, size: 260, stroke: 22, seed: 8 });
-  pic.shape({ points: [[-1500, -2600], [3100, -2600], [3100, -450], [2300, -400], [1500, -440], [700, -395], [-100, -440], [-900, -400], [-1500, -450]], color: '#12182a', shade: null, round: 0, texture: { amount: 0.8 }, strokes: false, edge: { rough: 4 }, receive: 0 });
+  pic.shape({ points: [[-1500, -2600], [3100, -2600], [3100, -450], [2300, -400], [1500, -440], [700, -395], [-100, -440], [-900, -400], [-1500, -450]], color: '#12182a', shade: null, round: 0, texture: { amount: 0.6 }, strokes: false, edge: { rough: 4 }, receive: 0 });
   boughs.push(K.bough(pic, [[1750, -420], [1420, -330], [1180, -200]], { w: 30, paint: K.LEAVES.near, leaf: 120, n: 9, vines: 4, seed: 72 }),
     K.bough(pic, [[-360, -380], [0, -300], [260, -160]], { w: 30, paint: K.LEAVES.near, leaf: 120, n: 9, vines: 4, seed: 73 }));
   // the thicket the camera pushes through: frames of boughs round a gap, each nearer one darker
