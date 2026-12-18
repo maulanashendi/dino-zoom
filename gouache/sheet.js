@@ -23,7 +23,7 @@ export function run(makeRows, o = {}) {
   const SOLO = !!o.solo;
   if (SOLO) {
     document.body.classList.add('solo');
-    const { pic, W, H, update, cam: own } = o.solo();   // own = { x, y, zoom }: the picture's own framing (zoom 1 = fit)
+    const { pic, W, H, update, cam: own, inner } = o.solo();   // inner(t) -> { pic, cam } | null: a picture behind an aperture (kit/aperture.js)   // own = { x, y, zoom }: the picture's own framing (zoom 1 = fit)
     const el = document.createElement('div');
     el.style.cssText = 'position:absolute;left:0;top:0;width:100vw;height:100vh';
     document.body.appendChild(el);
@@ -32,6 +32,8 @@ export function run(makeRows, o = {}) {
     rows = [{ views: [view], update(t) {
       update?.(t);                                        // first: a picture may move its own camera (own) in update
       if (cam) Object.assign(view.cam, { x: cam[0], y: cam[1], zoom: cam[2] }); else Object.assign(view.cam, { x: own?.x ?? W / 2, y: own?.y ?? H / 2, zoom: Math.max(innerWidth / W, innerHeight / H) * (own?.zoom ?? 1) });
+      const iv = inner?.(t), fit = Math.max(innerWidth / W, innerHeight / H);
+      view.inner = iv ? { picture: iv.pic, cam: { x: iv.cam.x, y: iv.cam.y, zoom: fit * (iv.cam.zoom ?? 1) } } : null;
     } }];
   } else rows = makeRows();
   const views = rows.flatMap((r) => r.views);

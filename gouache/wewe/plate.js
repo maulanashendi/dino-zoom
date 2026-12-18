@@ -117,8 +117,8 @@ export function walk(L, dur, P) {
   return K.M.keys([[0, { x: 60, y: 0, z: -1.0, zoom: 1, pan: [-40, -10] }], [L(0, 0.55), { x: 40, y: 10, z: -0.4, zoom: 1, pan: [-30, 60] }, 'cr'],
     [L(0, 1), { x: 15, y: 20, z: 0.2, zoom: 1, pan: st.aim(P.boy, { x: 15, y: 20, z: 0.2 }, [0.5, 0.52]) }, 'cr'], [L(1, 0.14), { ...A, zoom: 1, pan: st.aim(P.boy, A, [0.5, 0.42]) }, 'cr'],
     [L(1, 0.22), { ...A, z: 0.54, zoom: 1, pan: st.aim(P.boy, { ...A, z: 0.54 }, [0.5, 0.42]) }, 'io'],
-    [L(1, 0.74), { ...C, zoom: 1, pan: st.aim(P.her, C, [0.56, 0.42]) }, 'io'], [dur - 0.8, { ...D, zoom: 1, pan: st.aim(P.her, D, [0.6, 0.5]) }, 'io'],
-    [dur, { ...D, y: -420, zoom: 1, pan: [40, -1500] }, 'in']]);
+    [L(1, 0.74), { ...C, zoom: 1, pan: st.aim(P.her, C, [0.56, 0.42]) }, 'io'], [dur - 2.1, { ...D, zoom: 1, pan: st.aim(P.her, D, [0.6, 0.5]) }, 'io'],
+    [dur - 1.25, { ...D, y: -420, zoom: 1, pan: [40, -1500] }, 'in'], [dur, { ...D, y: -440, zoom: 1.05, pan: [40, -1540] }, 'linear']]);   // in the dark by then: scene 1 opens the next out of it (kit/aperture.js)
 }
 // The solo page plays it on the film's own line times.
 export function plate() {

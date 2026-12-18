@@ -93,6 +93,8 @@ export class Renderer {
       this.tOcc = t; this.fOcc = this._fbo(t);
     }
     this.fPaint = this._fbo(this.tColor, this.tEmit);
+    this.tPortal = this._tex(w, h); this.tPortalE = this._tex(w, h);   // the picture behind an aperture (colour, emissive)
+    this.fPortal = this._fbo(this.tPortal); this.fPortalE = this._fbo(this.tPortalE);
     this.levels = [2, 4, 8, 16].map((k) => { const [lw, lh] = q(k); const t = this._tex(lw, lh); return { w: lw, h: lh, t, f: this._fbo(t) }; });
     this.blurTmp = [4, 16].map((k) => { const [lw, lh] = q(k); const t = this._tex(lw, lh); return { w: lw, h: lh, t, f: this._fbo(t) }; });
   }
@@ -144,7 +146,77 @@ export class Renderer {
   _bindTex(unit, tex, loc) { const gl = this.gl; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(loc, unit); }
   _quad(prog, fbo, w, h) { const gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, w, h); gl.drawArrays(gl.TRIANGLES, 0, 3); this.stats.drawCalls++; }
 
-  // views: [{ picture, rect:{x,y,w,h} in CSS px of the canvas, cam:{x,y,zoom} }]
+  // one view's paint pass into fPaint (its rect): caster mask, shapes, sparkles
+  _paint(v, time) {
+    const gl = this.gl, [W, H] = this.size, dpr = this.dpr;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fPaint); gl.enable(gl.SCISSOR_TEST); gl.enable(gl.BLEND);
+    const pic = v.picture, g = this._upload(pic);
+    const r = v.rect, x = Math.round(r.x * dpr), w = Math.round(r.w * dpr), h = Math.round(r.h * dpr);
+    const y = H - Math.round(r.y * dpr) - h;
+    v._px = { x, y, w, h };
+    gl.viewport(x, y, w, h); gl.scissor(x, y, w, h);
+    gl.clearBufferfv(gl.COLOR, 0, [...pic.bg, 1]); gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 1]);
+    const z = v.cam.zoom * dpr, sx = (2 * z) / w, sy = (-2 * z) / h;
+    const view = [sx, 0, 0, 0, sy, 0, -v.cam.x * sx, -v.cam.y * sy, 1];
+    const toScr = (px, py) => [x + ((px - v.cam.x) * sx + 1) * 0.5 * w, y + ((py - v.cam.y) * sy + 1) * 0.5 * h];
+    // caster mask for this view (2D shadows)
+    const casts = pic.shadows && pic.lights.length && pic.shapes.some((s) => s.params[12 * 4] > 0);
+    if (casts) {
+      const M = this.progMask; gl.useProgram(M.p); gl.disable(gl.BLEND);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fOcc);
+      const hx = Math.floor(x / 2), hy = Math.floor(y / 2), hw = Math.ceil(w / 2), hh = Math.ceil(h / 2);
+      gl.viewport(hx, hy, hw, hh); gl.scissor(hx, hy, hw, hh);
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniformMatrix3fv(M.u.uView, false, view); gl.uniform2fv(M.u.uKey, pic.key);
+      if (M.u.uCam) { gl.uniform4fv(M.u.uCam, pic.cam3); gl.uniform4f(M.u.uLens, pic.lens.vp[0], pic.lens.vp[1], pic.lens.d0, pic.lens.eye); }
+      this._bindTex(0, g.bones, M.u.uBones); this._bindTex(1, g.shapes, M.u.uShapes);
+      gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_INT, 0); this.stats.drawCalls++;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fPaint); gl.enable(gl.BLEND);
+      gl.viewport(x, y, w, h); gl.scissor(x, y, w, h);
+    }
+    // shapes
+    const P = this.progPaint; gl.useProgram(P.p);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.uniformMatrix3fv(P.u.uView, false, view);
+    gl.uniform2fv(P.u.uKey, pic.key);
+    gl.uniform4fv(P.u.uCam, pic.cam3); gl.uniform4f(P.u.uLens, pic.lens.vp[0], pic.lens.vp[1], pic.lens.d0, pic.lens.eye);
+    gl.uniform3fv(P.u.uHaze, pic.haze); gl.uniform1f(P.u.uHazeAmt, pic.hazeAmt);
+    gl.uniform1f(P.u.uLightWarm, pic.lightWarm); gl.uniform4fv(P.u.uFill, pic.fill);
+    gl.uniform1f(P.u.uBoil, pic.boil > 0 ? Math.floor(time * pic.boilFps) % 3 : 0);
+    gl.uniform1f(P.u.uScatter, pic.scatter); gl.uniform1f(P.u.uAirGlow, pic.airGlow);
+    gl.uniform1i(P.u.uShadows, casts ? 1 : 0); gl.uniform1i(P.u.uShadowSamples, pic.shadowSamples);
+    const nl = Math.min(pic.lights.length, S.MAX_LIGHTS);
+    gl.uniform1i(P.u.uNumLights, nl);
+    if (nl) {
+      const lp = new Float32Array(S.MAX_LIGHTS * 4), lc = new Float32Array(S.MAX_LIGHTS * 4);
+      pic.lights.slice(0, nl).forEach((L, i) => {
+        lp.set([L.x, L.y, L.z, L.range], i * 4);
+        lc.set([L.color[0] * L.intensity, L.color[1] * L.intensity, L.color[2] * L.intensity, L.rim], i * 4);
+      });
+      gl.uniform4fv(P.u.uLightPos, lp); gl.uniform4fv(P.u.uLightCol, lc);
+      const ls = new Float32Array(S.MAX_LIGHTS * 4);
+      pic.lights.slice(0, nl).forEach((L, i) => { const a = toScr(L.x, L.y), b = L.floor ? toScr(L.x, L.floor) : [0, 0]; ls.set([a[0], a[1], b[0], L.floor ? b[1] : 0], i * 4); });
+      if (P.u.uLightScr) gl.uniform4fv(P.u.uLightScr, ls);
+      const lf = new Float32Array(S.MAX_LIGHTS); pic.lights.slice(0, nl).forEach((L, i) => { lf[i] = L.floor; });
+      if (P.u.uLightFloor) gl.uniform1fv(P.u.uLightFloor, lf);
+    }
+    this._bindTex(0, g.bones, P.u.uBones); this._bindTex(1, g.shapes, P.u.uShapes); this._bindTex(2, this.noise, P.u.uNoise); this._bindTex(3, this.tOcc, P.u.uOcc); this._bindTex(4, this.tooth, P.u.uTooth);
+    this._bindTex(5, this.tPortal, P.u.uPortal); this._bindTex(6, this.tPortalE, P.u.uPortalE); gl.uniform1i(P.u.uHasPortal, v.inner ? 1 : 0);
+    gl.bindVertexArray(g.vao);
+    gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_INT, 0);
+    this.stats.drawCalls++; this.stats.triangles += g.triangles; this.stats.strokes += g.strokes;
+    // sparkles (additive light)
+    if (g.nSpark) {
+      const Q = this.progSpark; gl.useProgram(Q.p);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      gl.uniformMatrix3fv(Q.u.uView, false, view); gl.uniform1f(Q.u.uTime, time);
+      gl.bindVertexArray(g.svao);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, g.nSpark);
+      this.stats.drawCalls++; this.stats.triangles += g.nSpark * 2;
+    }
+  }
+
+  // views: [{ picture, rect:{x,y,w,h} in CSS px of the canvas, cam:{x,y,zoom}, inner?: { picture, cam } }]
   render(views, time = 0) {
     const gl = this.gl, [W, H] = this.size, dpr = this.dpr;
     this.stats.drawCalls = 0; this.stats.triangles = 0; this.stats.strokes = 0;
@@ -155,69 +227,23 @@ export class Renderer {
     gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 1]); gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 1]);
     gl.enable(gl.SCISSOR_TEST); gl.enable(gl.BLEND);
     for (const v of views) {
-      const pic = v.picture, g = this._upload(pic);
-      const r = v.rect, x = Math.round(r.x * dpr), w = Math.round(r.w * dpr), h = Math.round(r.h * dpr);
-      const y = H - Math.round(r.y * dpr) - h;
-      v._px = { x, y, w, h };
-      gl.viewport(x, y, w, h); gl.scissor(x, y, w, h);
-      gl.clearBufferfv(gl.COLOR, 0, [...pic.bg, 1]); gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 1]);
-      const z = v.cam.zoom * dpr, sx = (2 * z) / w, sy = (-2 * z) / h;
-      const view = [sx, 0, 0, 0, sy, 0, -v.cam.x * sx, -v.cam.y * sy, 1];
-      const toScr = (px, py) => [x + ((px - v.cam.x) * sx + 1) * 0.5 * w, y + ((py - v.cam.y) * sy + 1) * 0.5 * h];
-      // caster mask for this view (2D shadows)
-      const casts = pic.shadows && pic.lights.length && pic.shapes.some((s) => s.params[12 * 4] > 0);
-      if (casts) {
-        const M = this.progMask; gl.useProgram(M.p); gl.disable(gl.BLEND);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, this.fOcc);
-        const hx = Math.floor(x / 2), hy = Math.floor(y / 2), hw = Math.ceil(w / 2), hh = Math.ceil(h / 2);
-        gl.viewport(hx, hy, hw, hh); gl.scissor(hx, hy, hw, hh);
-        gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-        gl.uniformMatrix3fv(M.u.uView, false, view); gl.uniform2fv(M.u.uKey, pic.key);
-        if (M.u.uCam) { gl.uniform4fv(M.u.uCam, pic.cam3); gl.uniform4f(M.u.uLens, pic.lens.vp[0], pic.lens.vp[1], pic.lens.d0, pic.lens.eye); }
-        this._bindTex(0, g.bones, M.u.uBones); this._bindTex(1, g.shapes, M.u.uShapes);
-        gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_INT, 0); this.stats.drawCalls++;
-        gl.bindFramebuffer(gl.FRAMEBUFFER, this.fPaint); gl.enable(gl.BLEND);
-        gl.viewport(x, y, w, h); gl.scissor(x, y, w, h);
-      }
-      // shapes
-      const P = this.progPaint; gl.useProgram(P.p);
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      gl.uniformMatrix3fv(P.u.uView, false, view);
-      gl.uniform2fv(P.u.uKey, pic.key);
-      gl.uniform4fv(P.u.uCam, pic.cam3); gl.uniform4f(P.u.uLens, pic.lens.vp[0], pic.lens.vp[1], pic.lens.d0, pic.lens.eye);
-      gl.uniform3fv(P.u.uHaze, pic.haze); gl.uniform1f(P.u.uHazeAmt, pic.hazeAmt);
-      gl.uniform1f(P.u.uLightWarm, pic.lightWarm); gl.uniform4fv(P.u.uFill, pic.fill);
-      gl.uniform1f(P.u.uBoil, pic.boil > 0 ? Math.floor(time * pic.boilFps) % 3 : 0);
-      gl.uniform1f(P.u.uScatter, pic.scatter); gl.uniform1f(P.u.uAirGlow, pic.airGlow);
-      gl.uniform1i(P.u.uShadows, casts ? 1 : 0); gl.uniform1i(P.u.uShadowSamples, pic.shadowSamples);
-      const nl = Math.min(pic.lights.length, S.MAX_LIGHTS);
-      gl.uniform1i(P.u.uNumLights, nl);
-      if (nl) {
-        const lp = new Float32Array(S.MAX_LIGHTS * 4), lc = new Float32Array(S.MAX_LIGHTS * 4);
-        pic.lights.slice(0, nl).forEach((L, i) => {
-          lp.set([L.x, L.y, L.z, L.range], i * 4);
-          lc.set([L.color[0] * L.intensity, L.color[1] * L.intensity, L.color[2] * L.intensity, L.rim], i * 4);
+      // an aperture: the next picture is painted first into the same rect and kept; the view's
+      // portal shapes (shape({ portal })) then show it through their ragged painted edge
+      if (v.inner) {
+        const iv = { ...v.inner, rect: v.rect };
+        this._paint(iv, time);
+        const px = iv._px;
+        gl.disable(gl.SCISSOR_TEST);
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.fPaint);
+        [[gl.COLOR_ATTACHMENT0, this.fPortal], [gl.COLOR_ATTACHMENT1, this.fPortalE]].forEach(([att, f]) => {
+          gl.readBuffer(att); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, f);
+          gl.blitFramebuffer(px.x, px.y, px.x + px.w, px.y + px.h, px.x, px.y, px.x + px.w, px.y + px.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
         });
-        gl.uniform4fv(P.u.uLightPos, lp); gl.uniform4fv(P.u.uLightCol, lc);
-        const ls = new Float32Array(S.MAX_LIGHTS * 4);
-        pic.lights.slice(0, nl).forEach((L, i) => { const a = toScr(L.x, L.y), b = L.floor ? toScr(L.x, L.floor) : [0, 0]; ls.set([a[0], a[1], b[0], L.floor ? b[1] : 0], i * 4); });
-        if (P.u.uLightScr) gl.uniform4fv(P.u.uLightScr, ls);
-        const lf = new Float32Array(S.MAX_LIGHTS); pic.lights.slice(0, nl).forEach((L, i) => { lf[i] = L.floor; });
-        if (P.u.uLightFloor) gl.uniform1fv(P.u.uLightFloor, lf);
+        gl.readBuffer(gl.COLOR_ATTACHMENT0);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.fPaint); gl.enable(gl.SCISSOR_TEST);
+        this.stats.drawCalls += 2;
       }
-      this._bindTex(0, g.bones, P.u.uBones); this._bindTex(1, g.shapes, P.u.uShapes); this._bindTex(2, this.noise, P.u.uNoise); this._bindTex(3, this.tOcc, P.u.uOcc); this._bindTex(4, this.tooth, P.u.uTooth);
-      gl.bindVertexArray(g.vao);
-      gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_INT, 0);
-      this.stats.drawCalls++; this.stats.triangles += g.triangles; this.stats.strokes += g.strokes;
-      // sparkles (additive light)
-      if (g.nSpark) {
-        const Q = this.progSpark; gl.useProgram(Q.p);
-        gl.blendFunc(gl.ONE, gl.ONE);
-        gl.uniformMatrix3fv(Q.u.uView, false, view); gl.uniform1f(Q.u.uTime, time);
-        gl.bindVertexArray(g.svao);
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, g.nSpark);
-        this.stats.drawCalls++; this.stats.triangles += g.nSpark * 2;
-      }
+      this._paint(v, time);
     }
     gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND);
     gl.bindVertexArray(this.emptyVAO);

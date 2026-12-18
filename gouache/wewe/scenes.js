@@ -9,6 +9,9 @@ import { W, H, picture, sky, hills, ground, randuBack, randuFront, pisang, tripo
 import { BAYU, IBU, POSE, person, act, wewe, weweHair, curtain } from './cast.js';
 import * as U from './ui.js';
 import { randuPlate, walk } from './plate.js';
+import { busPlate, phonePlate } from './bus.js';
+import { kitchenPlate } from './kitchen.js';
+import { porchPlate } from './porch.js';
 
 const { keys, noise1 } = K.M;
 const sm = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
@@ -85,83 +88,67 @@ export const SCENES = {
     // boy in the hollow, her hair on the trunk above him (line 1). Camera keys sit on narrator lines.
     const P = randuPlate(), lf = life(ctx.dur, { seed: 1 }), L = ctx.L;
     const go = walk(L, ctx.dur, P);
+    const lid = K.aperture(P.pic, { bone: P.pic.root, kind: 'lid', w: 260, h: 90, from: [0.7, 0.03], rim: 6, color: '#0e1220' });
     return { pics: [P.pic], frame(t) {
       act(P.pic, P.man, lf(t, { ...SQUAT, face: t < L(1) ? 'smile' : { ...K.exprOf('smile'), gaze: [0.5, -0.6] }, headTurn: t < L(1) ? 0 : -0.05, handN: { curl: 0.6, thumb: 0.5 } }));
       P.tick(t);
-      return { views: [{ pic: P.pic, cam: P.st.camera(go(t)) }], ui: U.fade(1 - t / 0.6) + U.drop((t - ctx.dur + 0.3) / 0.3) };
+      // the dark of the crown parts like a lid, and the bus at midday is behind it (kit/aperture.js)
+      const cam = P.st.camera(go(t)); lid.bone.set({ x: cam.x, y: cam.y + 30 });
+      return { views: K.passage(lid, t, [ctx.dur - 1.2, ctx.dur - 0.08], { pic: P.pic, cam }), ui: U.fade(1 - t / 0.6) };
     } };
   },
 
-  // 2. the bus: Bayu at the window; the missed calls swiped away; the sponsor's mail; the last live
+  // 2. the bus (wewe/bus.js): out of scene 1's dark onto the land sliding past the window, across to
+  // Bayu (line 0); what he sees: Ibu's 23 calls swiped away (line 1), the sponsor's mail (line 2), his
+  // last live's 300 (line 3); back on his face as he looks up with a plan, into his pupil (scene 3)
   bus(ctx) {
-    const pic = picture('day', { shadows: false, vignette: 0.35 });
-    // outside: sky, hills and rice fields on a bone that slides (the bus moves)
-    const out = pic.bone({});
-    pic.shape({ points: [[-60, -60], [W + 60, -60], [W + 60, 560], [-60, 560]], color: '#9cc0d4', shade: null, round: 0, texture: { amount: 0.5 }, strokes: false, edge: { rough: 0 }, receive: 0, depth: 0.5 });
-    for (let k = 0; k < 3; k++) {
-      const pts = [[-200 + k * 2400, 600]]; for (let i = 0; i <= 10; i++) pts.push([-200 + k * 2400 + i * 240, 420 - 80 * Math.sin(i * 0.8 + k) - 40 * Math.sin(i * 2.3)]);
-      pts.push([-200 + k * 2400 + 2400, 600]);
-      pic.shape({ bone: out, points: pts, color: '#6f8f7a', shade: null, round: 0, depth: 0.6, texture: { amount: 0.7 }, strokes: false, edge: { soft: 4 } });
-    }
-    pic.shape({ bone: out, points: [[-300, 520], [7500, 520], [7500, 700], [-300, 700]], color: '#7ea44a', ground: true, shade: null, depth: 0.3, texture: { amount: 1.2, angle: 0 },
-      strokes: { flow: 'blades', size: 3, len: 5, contrast: 0.8 }, edge: { rough: 1 } });
-    for (let i = 0; i < 26; i++) K.plant(pic, i % 3 ? 'spread' : 'poplar', -200 + i * 290, 540, 120 + (i % 4) * 30, { depth: 0.4, still: true, seed: i });
-    // the bus inside: wall, window frame, seat
-    const wallC = '#3c4248';
-    pic.shape({ points: [[-60, -60], [W + 60, -60], [W + 60, 120], [-60, 120]], color: wallC, shade: null, round: 0, texture: { amount: 0.8 }, strokes: false, edge: { rough: 0.5 } });
-    pic.shape({ points: [[-60, 640], [W + 60, 640], [W + 60, H + 60], [-60, H + 60]], color: wallC, shade: { mode: 'soft', at: 0.3 }, round: 0, texture: { amount: 0.8 }, strokes: false, edge: { rough: 0.5 } });
-    for (const x of [-40, 760, 1560]) box(pic, x - 30, 100, 60, 560, '#2e3338', { round: 0.1 });
-    const man = person(pic, BAYU, 820, 890, 440, { phone: true, face: 1, pose: POSE.wary, phoneGlow: 0.4 });
-    box(pic, 520, 560, 140, 330, '#5a3a32', { round: 0.4 });                  // seat back
-    box(pic, 540, 760, 520, 140, '#6a443a', { round: 0.3 });                  // seat
-    const lf = life(ctx.dur, { seed: 2 });
-    const sh = shots([[0, pic, [800, 480, 1.25], [820, 470, 1.4]], [ctx.L(3), pic, [870, 420, 2.0], [880, 410, 2.5]]], ctx.dur);
-    return { pics: [pic], frame(t) {
-      out.set({ x: -t * 90 % 2400 });
-      const look = t < ctx.L(3) ? { ...K.exprOf('calm'), gaze: [0.4, 0.8] } : { ...K.exprOf('wary'), gaze: [0.9, 0] };
-      act(pic, man, lf(t, { pose: POSE.sit, hip: [-1.4, 2.5], face: look, headTurn: 0.1 }));
-      const v = sh(t);
-      let ui = '';
-      if (t >= ctx.L(1) && t < ctx.L(3)) {
-        const p = U.phone(560, 30, 480, 840, t < ctx.L(2) ? U.calls(23, { swipe: Math.max(0, (t - ctx.L(1, 0.55)) * 900) }) : U.mail({ last: 300 }), { dim: true });
-        ui = p;
+    const B = busPlate(), Ph = phonePlate(), L = ctx.L, st = B.st;
+    B.tick(0); const eye = B.eye(), head = B.head;              // where they are at home (the planes are not moved yet)
+    const A = { x: 0, y: 0, z: 0.1 }, Bc = { x: 0, y: 0, z: 0.35 }, C = { x: -20, y: 0, z: 0.55 }, D = { x: 0, y: 0, z: 0.75 }, E = { x: 0, y: 0, z: 1.3 };
+    const go = K.M.keys([[-1.2, { ...A, zoom: 1.15, pan: [-430, -90] }], [L(0, 0.08), { ...A, z: 0.16, zoom: 1.15, pan: [-380, -80] }, 'io'],
+      [L(0, 0.6), { ...Bc, zoom: 1.2, pan: st.aim(head, Bc, [0.56, 0.42]) }, 'io'], [L(1, 0), { ...C, zoom: 1.25, pan: st.aim([head[0], head[1] + 150], C, [0.5, 0.5]) }, 'cr']]);
+    const close = K.M.keys([[L(3, 0.42), { ...D, zoom: 1.2, pan: st.aim(head, D, [0.5, 0.48]) }], [ctx.dur - 2.6, { ...D, z: 1.05, zoom: 1.4, pan: st.aim(eye, { ...D, z: 1.05 }, [0.5, 0.5]) }, 'io'],
+      [ctx.dur, { ...E, zoom: 2.4, pan: st.aim(eye, E, [0.5, 0.5]) }, 'in']]);
+    const pov = K.M.keys([[L(1, 0), { x: 800, y: 450, zoom: 1.0 }], [L(3, 0.42), { x: 800, y: 440, zoom: 1.22 }, 'io']]);
+    const sp = (a, b, t) => Math.max(0, Math.min(1, (t - a) / (b - a)));
+    return { pics: [B.pic, Ph.pic], frame(t) {
+      if (t >= L(1, 0) && t < L(3, 0.42)) {
+        Ph.tick(t, { swipe: sp(L(1, 0.42), L(1, 0.8), t), mail: sp(L(1, 0.9), L(2, 0.06), t), tap: sp(L(1, 0.84), L(1, 0.92), t), prof: sp(L(3, 0), L(3, 0.08), t) });
+        return { views: [{ pic: Ph.pic, cam: pov(t) }] };
       }
-      return { views: [v], ui: ui + U.lift(t / 0.6) };
+      const late = t >= L(3, 0.42), up = sp(L(3, 0.5), L(3, 0.7), t);
+      B.tick(t, { noBlink: t > ctx.dur - 2.6, face: late ? { lid: 0.45 - 0.55 * up, gaze: [0.15 - 0.55 * up, 0.95 - 1.15 * up], brow: 0.25 * up, smile: 0.35 * sp(L(3, 0.75), L(3, 0.95), t), pupil: 1 + 0.35 * sp(ctx.dur - 3, ctx.dur - 2, t) } : {} });
+      const cam = st.camera(late ? close(t) : go(t));
+      return { views: K.passage(B.ap, t, [ctx.dur - 1.8, ctx.dur - 0.1], { pic: B.pic, cam }) };
     } };
   },
 
-  // 3. the kitchen: Ibu winnowing stops; her warning; Bayu laughs on the porch, setting the tripod
+  // 3. the kitchen (wewe/kitchen.js): out of Bayu's pupil onto the tampah's round; back to Ibu winnowing,
+  // her hands stop (line 0); the tampah to her chest, her warning to our face (line 1); then the porch:
+  // Bayu laughs, setting the tripod (lines 2, 3; the old look still)
   tampah(ctx) {
-    const pic = picture('room', { shadows: true });
-    wall(pic, '#4a3a2c', 700);
-    box(pic, 1150, 300, 260, 200, '#c8a060', { emissive: 0.5, round: 0.05, receive: 0 });          // the window, late light
-    box(pic, 1150, 395, 260, 8, '#2a2018', {}); box(pic, 1276, 300, 8, 200, '#2a2018', {});
-    box(pic, 180, 560, 300, 150, '#5a4a40', { round: 0.2, cast: true });                            // tungku (clay stove)
-    pic.light({ x: 1280, y: 400, z: 120, color: '#ffc07a', intensity: 1.3, range: 900, rim: 1, floor: 760 });
-    const ibu = person(pic, IBU, 700, 800, 520, { face: 1, pose: POSE.wary });
-    const g0 = ibu.hand, tb = tampah(pic, g0[0] + 50, g0[1] - 20, 95, { tilt: 0.3 });
-    const rice = pic.bone({});
-    for (let i = 0; i < 14; i++) pic.sparkle({ x: g0[0] + 20 + (i * 37) % 70, y: g0[1] - 60 - (i * 23) % 40, size: 5, kind: 'firefly', color: '#e8dcc0', intensity: 0.0 });
-    // the porch: dusk, Bayu and the tripod in front of the house
-    const pp = picture('dusk');
-    sky(pp, 'dusk'); hills(pp, 'dusk', 600); ground(pp, 'dusk', 660);
-    house(pp, 1050, 720, 560, 300, 'dusk', { door: 0, depth: 0.05, glow: 1.1 });
-    const bayu = person(pp, BAYU, 640, 830, 440, { phone: false, face: 1, pose: POSE.wary });
-    tripod(pp, 860, 830, 1.25, { dir: -1 });
-    const lfI = life(ctx.dur, { seed: 3 }), lfB = life(ctx.dur, { seed: 4 });
-    const stopAt = ctx.L(0, 0.75);
-    const sh = shots([[0, pic, [720, 560, 1.6], [720, 540, 1.9]], [ctx.L(1), pic, [770, 420, 2.6], [770, 410, 3.0]], [ctx.L(2), pp, [760, 600, 1.6], [740, 580, 1.7]],
-      [ctx.L(3), pp, [700, 520, 2.6], [690, 500, 2.9]]], ctx.dur);
-    return { pics: [pic, pp], frame(t) {
-      const w = t < stopAt ? Math.sin(t * 9) * 0.08 : 0;
-      const r = act(pic, ibu, lfI(t, { pose: { ...POSE.winnow, armN: [POSE.winnow.armN[0] + w, POSE.winnow.armN[1]], armF: [POSE.winnow.armF[0] + w, POSE.winnow.armF[1]] },
-        face: t < ctx.L(1) ? { ...K.exprOf('calm'), gaze: [0.3, 0.8] } : t < ctx.L(1, 0.15) ? 'wary' : { ...K.exprOf('sad'), gaze: [0.6, 0], jaw: 0.05 + 0.05 * Math.max(0, Math.sin(t * 13)) * (t < ctx.L(2) ? 1 : 0) },
-        headTurn: t > stopAt ? 0.06 : 0 }));
-      const g = r.grip; tb.set({ x: g[0] - g0[0], y: g[1] - g0[1] - (t < stopAt ? Math.abs(Math.sin(t * 9)) * 10 : 0) });
-      const laugh = t > ctx.L(3);
-      act(pp, bayu, lfB(t, { pose: t < ctx.L(2, 0.5) ? { ...POSE.wary, armN: [1.1, 1.6], armF: [0.9, 1.4] } : laugh ? POSE.laugh : POSE.stand,
-        face: laugh ? { ...K.exprOf('smile'), jaw: 0.1 + 0.08 * Math.abs(Math.sin(t * 11)) } : 'calm', headTurn: laugh ? -0.1 : 0 }));
-      return { views: [sh(t)] };
+    const Kp = kitchenPlate(), L = ctx.L, st = Kp.st, tp = Kp.tampah, hd = Kp.head;
+    const z0 = { x: 0, y: 0, z: 0.55 }, z1 = { x: 0, y: 0, z: 0.7 }, A = { x: 0, y: 0, z: 0.05 }, Bc = { x: 0, y: 0, z: 0.35 }, C = { x: 0, y: 0, z: 0.75 };
+    const go = K.M.keys([[-2.2, { ...z0, zoom: 1.25, pan: st.aim(tp, z0, [0.5, 0.5]) }], [0, { ...z1, zoom: 1.3, pan: st.aim(tp, z1, [0.5, 0.5]) }, 'out'],
+      [L(0, 0.5), { ...A, zoom: 1.02, pan: st.aim([tp[0], tp[1] - 170], A, [0.5, 0.5]) }, 'io'], [L(0, 0.95), { ...Bc, zoom: 1.05, pan: st.aim(hd, Bc, [0.5, 0.42]) }, 'io'],
+      [L(1, 0.9), { ...C, zoom: 1.1, pan: st.aim(hd, C, [0.5, 0.45]) }, 'io']]);
+    const stopAt = L(0, 0.62), sp = (a, b, t) => Math.max(0, Math.min(1, (t - a) / (b - a)));
+    // the porch (wewe/porch.js): Bayu behind the tripod, Ibu small in the lit door
+    const Pp = porchPlate(), ps = Pp.st, ph = Pp.head, tr = Pp.tripod;
+    const P0 = { x: 0, y: 0, z: 0.05 }, P1 = { x: 0, y: 0, z: 0.25 }, P2 = { x: 0, y: 0, z: 0.6 };
+    const porch = K.M.keys([[L(2, 0), { ...P0, zoom: 1.02, pan: ps.aim([(ph[0] + tr[0]) / 2, ph[1] + 120], P0, [0.5, 0.5]) }], [L(3, 0), { ...P1, zoom: 1.05, pan: ps.aim([ph[0] - 60, ph[1] + 80], P1, [0.5, 0.48]) }, 'io'],
+      [ctx.dur, { ...P2, zoom: 1.1, pan: ps.aim(ph, P2, [0.55, 0.45]) }, 'io']]);
+    return { pics: [Kp.pic, Pp.pic], frame(t) {
+      if (t >= L(2)) {
+        const lg = sp(L(2, 0.05), L(2, 0.3), t) * (1 - 0.6 * sp(L(3, 0), L(3, 0.1), t)), talk = t > L(3, 0.02);
+        const say = talk ? 0.1 + 0.25 * Math.abs(Math.sin(t * 11) * Math.sin(t * 2.7 + 0.5)) : 0.3 * lg * Math.abs(Math.sin(t * 9));
+        Pp.tick(t, { laugh: lg, face: t < L(3) ? { lid: 0.35, gaze: [0.3, 0.7], smile: 0.4 + 0.6 * lg, open: say, low: 0.4 * lg } : { lid: 0.1, gaze: [-0.8, -0.1], smile: 0.8, open: say, brow: 0.3, low: 0.3, roll: -0.04 } });
+        return { views: [{ pic: Pp.pic, cam: ps.camera(porch(t)) }] };
+      }
+      const stop = sp(stopAt - 0.25, stopAt + 0.15, t), hold = sp(L(1, 0), L(1, 0.12), t), talk = t > L(1, 0.02) && t < L(1, 1);
+      const say = talk ? 0.08 + 0.22 * Math.abs(Math.sin(t * 10.5) * Math.sin(t * 3.1 + 1)) : 0;
+      Kp.tick(t, { winnow: 1 - stop, hold, face: { lid: 0.5 - 0.55 * stop, gaze: [0, 0.9 - 1.0 * stop], brow: 0.5 * stop, tilt: 0.55 * stop, smile: -0.25 * hold, open: say, low: 0.15 } });
+      return { views: [{ pic: Kp.pic, cam: st.camera(go(t)) }] };
     } };
   },
 

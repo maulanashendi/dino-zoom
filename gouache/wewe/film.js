@@ -55,10 +55,14 @@ function free(inst) {
 function frame(t) {
   const s = sceneAt(t), inst = instance(s), lt = t - s.start;
   const f = inst.frame(lt, s.end - s.start);
-  const views = f.views.map((v) => {
+  // an aperture into the next scene (kit/aperture.js passage): 'next' is that scene's own first view,
+  // at its own time (negative until it begins)
+  const next = () => { const i = tl.scenes.indexOf(s), n = tl.scenes[(i + 1) % tl.scenes.length]; return instance(n).frame(t - n.start, n.end - n.start).views[0]; };
+  const views = f.views.map((v) => (v === 'next' ? next() : v.inner === 'next' ? { ...v, inner: next() } : v)).map((v) => {
     // cam.zoom 1 = the whole picture's width fills the view (in a phone's screen too)
     const r = v.rect ?? [0, 0, W, H];
-    return { picture: v.pic, cam: { x: v.cam.x, y: v.cam.y, zoom: (v.cam.zoom ?? 1) * sc * (r[2] / W) }, rect: { x: ox + r[0] * sc, y: oy + r[1] * sc, w: r[2] * sc, h: r[3] * sc } };
+    const z = sc * (r[2] / W), inner = v.inner ? { picture: v.inner.pic, cam: { x: v.inner.cam.x, y: v.inner.cam.y, zoom: (v.inner.cam.zoom ?? 1) * z } } : null;   // an aperture's next picture (kit/aperture.js)
+    return { picture: v.pic, cam: { x: v.cam.x, y: v.cam.y, zoom: (v.cam.zoom ?? 1) * z }, rect: { x: ox + r[0] * sc, y: oy + r[1] * sc, w: r[2] * sc, h: r[3] * sc }, inner };
   });
   renderer.render(views, t);
   ui.innerHTML = f.ui ?? '';

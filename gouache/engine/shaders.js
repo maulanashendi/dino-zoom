@@ -90,6 +90,8 @@ uniform int uShadowSamples;
 uniform float uScatter, uAirGlow;
 uniform sampler2D uNoise;
 uniform sampler2D uTooth;                 // paper tooth (R), valleys (G), cockle (B); ranked
+uniform sampler2D uPortal, uPortalE;      // the picture behind an aperture (renderer: view.inner), device px
+uniform int uHasPortal;                   // 0: no inner picture this frame, an aperture is its own paint (a pupil)
 uniform vec3 uHaze; uniform float uHazeAmt;
 uniform int uNumLights;
 uniform vec4 uLightPos[${MAX_LIGHTS}];   // xyz, range
@@ -189,6 +191,17 @@ void main() {
     cov *= sa * 0.96;
   }
   if (cov < 0.002) discard;
+  // ---- an aperture: the shape is a hole cut in this picture's paint; the next picture shows
+  // through it, ringed by a rim of the shape's own paint along the ragged edge
+  vec4 T17 = texelFetch(uShapes, ivec2(17, vShape), 0), T18 = texelFetch(uShapes, ivec2(18, vShape), 0);
+  if (T17.a > 0.5 && uHasPortal == 1) {
+    vec2 suv = gl_FragCoord.xy / vec2(textureSize(uPortal, 0));
+    float rimK = smoothstep(-max(T18.a, 0.01), 0.0, de) * T7.y;
+    vec3 pc = mix(texture(uPortal, suv).rgb, T0.rgb * (0.85 + 0.3 * toothL), rimK);
+    oColor = vec4(pc * cov, cov);
+    oEmit = vec4(texture(uPortalE, suv).rgb * (1.0 - rimK) * cov, cov);
+    return;
+  }
 
   // ---- 6. point lights fall on the shape (computed first: they fill the key shade) (diffuse on the facing side, rim on facing edges)
   float rnd = T6.z;

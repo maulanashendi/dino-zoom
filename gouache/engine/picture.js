@@ -142,7 +142,7 @@ export class Picture {
     // far layers get no strokes: their per-stroke variation is ~0 after haze, so they would
     // only cost fragments (overdraw) for nothing. Pass strokes:{} to force them.
     const far = (o.depth ?? 0) >= 0.6 && !o.strokes;
-    const st = o.strokes === false || !tx || far ? [] :
+    const st = o.strokes === false || !tx || far || o.portal ? [] :
       buildStrokes(mesh.poly, f, { angle: tx.angle, ...(o.strokes || {}) }, rng(seed, 4242));
 
     p[12 * 4] = o.cast ? 1 : 0;                               // casts 2D shadows
@@ -152,7 +152,8 @@ export class Picture {
     p[13 * 4 + 3] = (o.strokes && o.strokes.dry) || 0;        // dry brush
     if (o.grade) { set(19, [...hex(o.grade.color), o.grade.amount ?? 1]); p[14 * 4 + 3] = o.grade.from; p[15 * 4 + 3] = o.grade.to; }   // a second paint further down (local y)
     if (o.reflect) set(20, [...hex(o.reflect.color), o.reflect.amount ?? 0.6]);   // the ground's colour in the shade side
-    p[16 * 4 + 3] = o.floor ? 1 : 0;                          // lies on the ground: projected per vertex
+    p[16 * 4 + 3] = o.floor ? 1 : 0;
+    if (o.portal) { p[17 * 4 + 3] = 1; p[18 * 4 + 3] = o.portal.rim ?? 6; }   // an aperture: the view's inner picture shows through it (rim: px of own paint)                          // lies on the ground: projected per vertex
     p[12 * 4 + 3] = o.wash ?? 0;                              // thin wet paint: paper through it, granulation, backruns, a dried edge
     p[10 * 4 + 2] = st.length ? 1 : 0;
     p[10 * 4 + 3] = (o.strokes && o.strokes.contrast) ?? 1;   // how much strokes differ from each other
