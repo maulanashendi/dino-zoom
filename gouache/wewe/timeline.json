@@ -1,0 +1,400 @@
+{
+ "voiced": true,
+ "audio": "wewe/vo/take/joined.wav",
+ "dur": 552.65,
+ "scenes": [
+  {
+   "id": "rongga",
+   "lines": [
+    {
+     "start": 0.3,
+     "end": 5.02,
+     "text": "Kampung ini melarang petak umpet saat maghrib. Bayu malah sembunyi."
+    },
+    {
+     "start": 5.27,
+     "end": 10.63,
+     "text": "Menurutnya, wewe gombel cuma cerita orang tua supaya anak cepat pulang mandi."
+    }
+   ],
+   "start": 0,
+   "end": 10.88
+  },
+  {
+   "id": "bus",
+   "lines": [
+    {
+     "start": 11.13,
+     "end": 18.97,
+     "text": "Bayu pulang ke kampung ibunya di kaki bukit setelah dua tahun tidak pernah pulang, dan alasannya bukan rindu."
+    },
+    {
+     "start": 19.22,
+     "end": 29.14,
+     "text": "Di bus tadi siang layarnya menampilkan dua puluh tiga panggilan tak terjawab dari Ibu, dan ia menggesernya begitu saja untuk membuka email yang jauh lebih penting."
+    },
+    {
+     "start": 29.39,
+     "end": 37.87,
+     "text": "Sebuah sponsor menjanjikan kontrak lima belas juta rupiah, dengan satu syarat: live malam ini harus tembus sepuluh ribu penonton."
+    },
+    {
+     "start": 38.12,
+     "end": 49.84,
+     "text": "Padahal akun uji nyalinya sedang sepi, live terakhirnya cuma ditonton tiga ratus orang. Jadi Bayu butuh sesuatu yang belum pernah berani dilakukan siapa pun di kampung ini."
+    }
+   ],
+   "start": 10.88,
+   "end": 50.09
+  },
+  {
+   "id": "tampah",
+   "lines": [
+    {
+     "start": 50.34,
+     "end": 60.18,
+     "text": "Sore itu ibunya sedang menampi beras dengan tampah bambu tua di dapur, dan begitu mendengar rencana anaknya, tangannya berhenti di tengah gerakan."
+    },
+    {
+     "start": 60.43,
+     "end": 72.47,
+     "text": "\"Jangan, Le. Wewe itu ngambil anak yang sudah tidak dicari. Kalau kamu sampai hilang, Ibu tabuh tampah ini keliling kampung sambil manggil namamu.\""
+    },
+    {
+     "start": 72.72,
+     "end": 77.36,
+     "text": "Bayu cuma tertawa sambil memasang tripod di teras,"
+    },
+    {
+     "start": 77.61,
+     "end": 84.33,
+     "text": "\"Bu, aku sudah dua puluh tiga tahun. Wewe mana mau sama orang yang sudah punya KTP.\""
+    }
+   ],
+   "start": 50.09,
+   "end": 84.58
+  },
+  {
+   "id": "aturan",
+   "lines": [
+    {
+     "start": 84.83,
+     "end": 97.63,
+     "text": "Aturan mainnya ia umumkan di awal live. Ia akan sembunyi di sekitar pohon randu raksasa di ujung kebun, kamera dipasang di tripod menghadap pohon itu, dan penontonlah yang jaga."
+    },
+    {
+     "start": 97.88,
+     "end": 109.48,
+     "text": "Siapa pun yang menemukan Bayu di dalam frame tinggal menulis di kolom chat, dan Bayu akan keluar kalau sudah ketahuan. Sepuluh menit, tepat sejak azan maghrib pertama terdengar dari musala."
+    }
+   ],
+   "start": 84.58,
+   "end": 109.73
+  },
+  {
+   "id": "pintu",
+   "lines": [
+    {
+     "start": 109.98,
+     "end": 115.98,
+     "text": "Sementara Bayu menghitung mundur di depan kamera, satu per satu pintu rumah di kampung itu ditutup."
+    },
+    {
+     "start": 116.23,
+     "end": 128.99,
+     "text": "Seorang ibu menarik anaknya masuk sambil menarik juga sandal kecil dari depan pintu, dan seorang kakek berhenti di ujung kebun, memandang Bayu lama, lalu berjalan pulang tanpa berkata apa-apa."
+    },
+    {
+     "start": 129.24,
+     "end": 139.04,
+     "text": "Chat justru makin ramai. Ada yang menulis settingan, ada yang menulis jangan, Bang, serius, dan angka penonton naik melewati dua ribu."
+    }
+   ],
+   "start": 109.73,
+   "end": 139.29
+  },
+  {
+   "id": "ketahuan",
+   "lines": [
+    {
+     "start": 139.54,
+     "end": 148.78,
+     "text": "Lalu azan berkumandang, dan Bayu berlari masuk ke rongga di antara akar randu, akar yang begitu besar sampai ia bisa jongkok di dalamnya."
+    },
+    {
+     "start": 149.03,
+     "end": 161.35,
+     "text": "Dari ponsel di tangannya ia bisa melihat siaran tripodnya sendiri. Tidak sampai semenit, chat sudah menemukannya: itu, ujung sepatunya kelihatan di balik akar kiri."
+    },
+    {
+     "start": 161.6,
+     "end": 172.16,
+     "text": "Bayu keluar sambil tertawa, pindah tempat, dan permainan diulang. Kali ini ia memanjat dahan rendah, dan lagi-lagi ketahuan dalam hitungan detik."
+    },
+    {
+     "start": 172.41,
+     "end": 180.33,
+     "text": "Penonton suka. Angkanya naik ke lima ribu, lalu tujuh ribu, dan email sponsor terasa sudah ada di genggamannya."
+    }
+   ],
+   "start": 139.29,
+   "end": 180.58
+  },
+  {
+   "id": "belakang",
+   "lines": [
+    {
+     "start": 180.83,
+     "end": 186.71,
+     "text": "Kecuali satu komentar yang terus muncul dari akun berbeda, kalimatnya sama persis:"
+    },
+    {
+     "start": 186.96,
+     "end": 192.88,
+     "text": "\"Bang, yang berdiri di belakang pohon itu siapa?\""
+    },
+    {
+     "start": 193.13,
+     "end": 203.13,
+     "text": "Bayu menoleh ke belakang randu, ke arah kebun yang sudah gelap. Tidak ada siapa-siapa, hanya daun pisang yang bergoyang padahal tidak ada angin."
+    },
+    {
+     "start": 203.38,
+     "end": 216.5,
+     "text": "Ia menganggapnya trik penonton supaya live makin seram, dan untuk ronde berikutnya ia masuk lagi ke rongga akar yang paling dalam, paling gelap, tempat yang ia yakin tidak akan ketahuan secepat tadi."
+    }
+   ],
+   "start": 180.58,
+   "end": 216.75
+  },
+  {
+   "id": "sembunyi",
+   "lines": [
+    {
+     "start": 217,
+     "end": 220.72,
+     "text": "Dan kali ini, ia memang tidak ketahuan."
+    }
+   ],
+   "start": 216.75,
+   "end": 220.97
+  },
+  {
+   "id": "kosong",
+   "lines": [
+    {
+     "start": 221.22,
+     "end": 234.26,
+     "text": "Satu menit lewat, lalu dua menit, dan chat mulai berubah. Ada yang menulis frame-nya kosong, ada yang bertanya Bayu pulang ke mana."
+    },
+    {
+     "start": 234.51,
+     "end": 246.39,
+     "text": "Bayu mengangkat tangannya ke luar rongga, melambai ke arah kamera, tapi di layar ponselnya tangan itu tidak ada. Yang terlihat hanya akar randu dan rongga gelap yang kosong."
+    },
+    {
+     "start": 246.64,
+     "end": 255.96,
+     "text": "Jadi ia keluar, berdiri tepat di depan lensa, wajahnya sejengkal dari kamera, dan chat malah menulis prank gagal, sambil satu per satu pergi."
+    }
+   ],
+   "start": 220.97,
+   "end": 256.21
+  },
+  {
+   "id": "turun",
+   "lines": [
+    {
+     "start": 256.46,
+     "end": 269.18,
+     "text": "Tujuh ribu penonton turun jadi empat ribu, lalu seribu, lalu tinggal enam ratus. Sebuah notifikasi masuk dari sponsor: live terputus? Kontrak kami tinjau ulang."
+    }
+   ],
+   "start": 256.21,
+   "end": 269.43
+  },
+  {
+   "id": "gang",
+   "lines": [
+    {
+     "start": 269.68,
+     "end": 275.76,
+     "text": "Bayu berlari keluar kebun, ke jalan kampung, tepat saat orang-orang pulang dari musala."
+    },
+    {
+     "start": 276.01,
+     "end": 291.65,
+     "text": "Ia memanggil mereka, menarik sarung seorang bapak, berdiri menghalangi jalan seorang pemuda, tapi tidak ada satu pun yang menoleh. Bapak itu hanya merapatkan sarungnya seperti kedinginan, lalu berjalan menembus tempat Bayu berdiri."
+    },
+    {
+     "start": 291.9,
+     "end": 300.82,
+     "text": "Dan setiap kali Bayu berbelok di ujung gang, ia keluar lagi di tempat yang sama: di depan pohon randu, di depan tripodnya sendiri."
+    }
+   ],
+   "start": 269.43,
+   "end": 301.07
+  },
+  {
+   "id": "rambut",
+   "lines": [
+    {
+     "start": 301.32,
+     "end": 307.64,
+     "text": "Saat itulah ia sadar ada yang menyentuh bahunya. Bukan tangan. Rambut."
+    },
+    {
+     "start": 307.89,
+     "end": 321.17,
+     "text": "Rambut panjang, hitam, basah, terjulur dari atas, dari dahan randu, dan pelan-pelan melingkari tubuhnya seperti tirai yang ditutup."
+    },
+    {
+     "start": 321.42,
+     "end": 343.26,
+     "text": "Dari balik tirai itu Bayu mendongak, dan untuk pertama kalinya ia melihat yang selama ini berdiri di belakang pohon: seorang perempuan setinggi dahan, kurus, rambutnya menjuntai sampai tanah, menunduk ke arahnya dengan senyum seorang ibu yang menemukan anak hilang."
+    },
+    {
+     "start": 343.51,
+     "end": 352.51,
+     "text": "\"Sudah, Nak. Sudah tidak ada yang nyari kamu. Sama Ibu saja di sini.\""
+    }
+   ],
+   "start": 301.07,
+   "end": 352.76
+  },
+  {
+   "id": "satu",
+   "lines": [
+    {
+     "start": 353.01,
+     "end": 368.81,
+     "text": "Bayu mencoba berteriak, tapi suaranya hilang ditelan rambut itu. Di layar ponselnya baterai tinggal tiga persen, dan angka penonton terus turun: lima puluh, sepuluh, tiga. Lalu satu."
+    },
+    {
+     "start": 369.06,
+     "end": 382.3,
+     "text": "Satu penonton yang tidak pergi, yang masih memandangi frame kosong di bawah pohon randu itu. Bayu tidak sempat melihat namanya, karena layar itu mati, dan gelap menutup semuanya."
+    }
+   ],
+   "start": 352.76,
+   "end": 382.55
+  },
+  {
+   "id": "kenapa",
+   "lines": [
+    {
+     "start": 382.8,
+     "end": 388,
+     "text": "Tunggu. Kenapa wewe gombel mengambil Bayu, padahal ia bukan anak kecil?"
+    },
+    {
+     "start": 388.25,
+     "end": 399.85,
+     "text": "Konon wewe gombel mengambil anak yang tidak dipedulikan, dan baru mengembalikannya ketika keluarganya sadar lalu mencarinya, menabuh tampah sambil memanggil namanya."
+    },
+    {
+     "start": 400.1,
+     "end": 413.38,
+     "text": "Wewe tidak menghitung umur. Ia menghitung siapa yang masih mencari. Malam itu sepuluh ribu orang mencari Bayu, tapi hanya untuk ditonton, dan semuanya berhenti dalam lima menit."
+    },
+    {
+     "start": 413.63,
+     "end": 426.35,
+     "text": "Sementara ada satu orang yang mencarinya dua tahun penuh, lewat dua puluh tiga panggilan yang selalu ia geser tanpa dilihat. Orang yang sama yang tadi sore memegang tampah di dapur."
+    }
+   ],
+   "start": 382.55,
+   "end": 426.6
+  },
+  {
+   "id": "tabuh",
+   "lines": [
+    {
+     "start": 426.85,
+     "end": 445.49,
+     "text": "Lalu dari kejauhan, di dalam gelap itu, terdengar bunyi yang ia kenal. Dug. Dug. Dug. Bunyi tampah bambu yang ditabuh, makin dekat, dan di sela bunyinya, suara perempuan tua yang memanggil satu nama."
+    },
+    {
+     "start": 445.74,
+     "end": 451.9,
+     "text": "\"Bayuuu. Bayuuu, pulang, Le.\""
+    },
+    {
+     "start": 452.15,
+     "end": 467.07,
+     "text": "Setiap kali nama itu dipanggil, rambut di sekeliling tubuhnya merenggang sedikit. Ibunya berjalan sendirian menyusuri kebun dengan pelita di satu tangan dan tampah di tangan lain, padahal tidak ada satu tetangga pun yang berani keluar."
+    }
+   ],
+   "start": 426.6,
+   "end": 467.32
+  },
+  {
+   "id": "jawab",
+   "lines": [
+    {
+     "start": 467.57,
+     "end": 475.61,
+     "text": "Wewe itu menunduk lebih rendah, rambutnya mengencang lagi, dan kali ini Bayu tahu ia tidak boleh lagi bersembunyi."
+    },
+    {
+     "start": 475.86,
+     "end": 485.54,
+     "text": "Ia merangkak keluar dari rongga akar, menyibak rambut itu dengan kedua tangan, dan untuk pertama kalinya dalam dua tahun, ia menjawab panggilan ibunya."
+    },
+    {
+     "start": 485.79,
+     "end": 489.51,
+     "text": "\"Bu! Aku di sini, Bu!\""
+    }
+   ],
+   "start": 467.32,
+   "end": 489.76
+  },
+  {
+   "id": "pelita",
+   "lines": [
+    {
+     "start": 490.01,
+     "end": 504.45,
+     "text": "Tampah itu berhenti. Pelita terangkat, dan cahayanya jatuh tepat di wajah Bayu, sementara rambut panjang di belakangnya ditarik naik pelan-pelan ke dahan randu, seperti orang yang mengalah."
+    }
+   ],
+   "start": 489.76,
+   "end": 504.7
+  },
+  {
+   "id": "rekaman",
+   "lines": [
+    {
+     "start": 504.95,
+     "end": 517.55,
+     "text": "Besok paginya Bayu membuka rekaman live itu, dan ia melihat sesuatu yang tidak dilihat penontonnya. Sepanjang sepuluh menit, ia tidak pernah keluar dari frame."
+    },
+    {
+     "start": 517.8,
+     "end": 529.92,
+     "text": "Ia jongkok tepat di depan kamera, dan di bahunya ada sepasang tangan pucat yang menutup matanya, seperti orang dewasa yang sedang main petak umpet dengan anak kecil."
+    }
+   ],
+   "start": 504.7,
+   "end": 530.17
+  },
+  {
+   "id": "dering",
+   "lines": [
+    {
+     "start": 530.42,
+     "end": 540.82,
+     "text": "Tiga bulan kemudian, di tengah rapat dengan sponsor yang akhirnya tetap menandatangani kontraknya, ponsel Bayu bergetar. Ibu."
+    },
+    {
+     "start": 541.07,
+     "end": 550.15,
+     "text": "Bayu mengangkatnya di dering pertama, sementara di pohon depan jendela kantor, sesuatu berambut panjang perlahan naik kembali ke dahan."
+    }
+   ],
+   "start": 530.17,
+   "end": 552.65
+  }
+ ]
+}

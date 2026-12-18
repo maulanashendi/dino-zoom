@@ -26,6 +26,8 @@ night.js        the night test picture, composed only from the kit (+ the skin t
 horror.js/.html a 12 s horror film: a graveyard at night, a man with a lantern and a pocong that hops
                 (kit/figure.js), dark DREAD paints; acting() is the timeline (solo page; ?t=7.3 one frame,
                 ?cam=x,y,zoom looks closely, ?notan=1 the silhouette check, ?persona=kakek who acts)
+wewe/           "Petak Umpet Maghrib", a ~9-10 min horror animatic (wewe gombel) on the kit, voiced with
+                Gemini TTS; its own CLAUDE.md
 people.html/.js the persona sheet: every persona at ease and crouched in fear (?t=0..2 the crouch)
 sheet.js        shared harness of the sheets: cells, layout, frame loop, shot hooks
 study.html/.js  the paint-handling dry run: a pomegranate still life in ramp facets on a wash (shots/study.png)
@@ -37,7 +39,8 @@ tools/round.sh  one proof round: shots/rNN.png + per-row crops
 tools/meshcheck.mjs  geometry check without a browser (holes, spill); exit 1 on failure
 tools/crop.py   crop/scale a shot for side-by-side reading (uv run --with pillow; no system PIL)
 tools/film.mjs  many frames in one Chrome session (window.__seek): --times or --from/--to/--fps,
-                --crop, --sheet (contact sheet), --mp4 (ffmpeg)
+                --crop, --sheet (contact sheet), --mp4 (ffmpeg), --audio (mux), --gpu (ANGLE-GL on the
+                RTX: ~0.3 s a 720p frame vs ~4 s SwiftShader; Vulkan gave blank frames); fails on a page error
 tools/motion.mjs  the film's motion measured in node: pops (velocity change per 24 fps frame), dead
                 holds, planted-foot slide, lantern swing, pocong squash/stretch; fails (exit 1) on a
                 joint gap between separate parts, a knee bent backward or a sliding foot (--persona)

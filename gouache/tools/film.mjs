@@ -5,6 +5,9 @@
 //   node tools/film.mjs horror.html --w 960 --h 540 --from 0 --to 12 --fps 24 --out shots/film --mp4 shots/film.mp4
 //   node tools/film.mjs horror.html --times 3.3,3.5,3.7,3.9 --out shots/hop --sheet shots/hop.png --cols 4
 //   --crop x,y,w,h: capture only that part of the page (CSS px)
+//   --gpu: render on the GPU (ANGLE over desktop GL, ~13x faster than SwiftShader here; Vulkan gave
+//     blank frames, 2026-12-17)
+//   --audio file: mux this audio into the --mp4
 //   --label: burn the time into each frame of the sheet (drawtext needs a font; off by default)
 import http from 'node:http';
 import fs from 'node:fs';
@@ -36,7 +39,7 @@ const srv = await new Promise((res) => {
 const chrome = process.env.CHROME || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((p) => fs.existsSync(p));
 const udd = fs.mkdtempSync(path.join(os.tmpdir(), 'film-'));
 const proc = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${udd}`, '--no-first-run', '--no-proxy-server',
-  '--hide-scrollbars', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', `--window-size=${W},${H}`, 'about:blank'],
+  '--hide-scrollbars', ...(args.includes('--gpu') ? ['--use-angle=gl'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), '--ignore-gpu-blocklist', '--no-sandbox', `--window-size=${W},${H}`, 'about:blank'],
   { stdio: ['ignore', 'ignore', 'pipe'] });
 const wsUrl = await new Promise((res, rej) => {
   let buf = '';
@@ -56,7 +59,11 @@ const send = (method, params = {}, sessionId) => new Promise((res, rej) => { con
 const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
 const { sessionId: S } = await send('Target.attachToTarget', { targetId, flatten: true });
 const call = (m, p) => send(m, p, S);
-const evalJS = async (expr) => (await call('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })).result.value;
+const evalJS = async (expr) => {
+  const r = await call('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
+  if (r.exceptionDetails) throw new Error(`page threw: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`);   // never a stale frame
+  return r.result.value;
+};
 await call('Runtime.enable'); await call('Page.enable');
 await call('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
 const sep = page.includes('?') ? '&' : '?';
@@ -73,7 +80,7 @@ for (let i = 0; i < times.length; i++) {
   await evalJS(`new Promise(r => { window.__seek(${times[i]}); requestAnimationFrame(() => r(1)); })`);
   const [cx, cy, cw, ch] = (opt('crop', null) ?? `0,0,${W},${H}`).split(',').map(Number);
   const shot = await call('Page.captureScreenshot', { format: 'png', clip: { x: cx, y: cy, width: cw, height: ch, scale: 1 } });
-  fs.writeFileSync(path.join(out, `f${String(i).padStart(4, '0')}.png`), Buffer.from(shot.data, 'base64'));
+  fs.writeFileSync(path.join(out, `f${String(i).padStart(5, '0')}.png`), Buffer.from(shot.data, 'base64'));
 }
 if (logs.length) console.log('console:\n  ' + logs.slice(0, 20).join('\n  '));
 console.log(`${times.length} frames ${W}x${H} in ${((Date.now() - s0) / 1000).toFixed(1)} s -> ${path.relative(ROOT, out)}`);
@@ -84,11 +91,13 @@ const ff = (a) => { const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', .
 const sheet = opt('sheet', null);
 if (sheet) {
   const cols = +opt('cols', Math.min(times.length, 6)), rows = Math.ceil(times.length / cols), sw = +opt('sw', Math.round(1920 / cols));
-  ff(['-framerate', '1', '-i', path.join(out, 'f%04d.png'), '-vf', `scale=${sw}:-1,tile=${cols}x${rows}:padding=4:color=0x202020`, '-frames:v', '1', path.resolve(ROOT, sheet)]);
+  ff(['-framerate', '1', '-i', path.join(out, 'f%05d.png'), '-vf', `scale=${sw}:-1,tile=${cols}x${rows}:padding=4:color=0x202020`, '-frames:v', '1', path.resolve(ROOT, sheet)]);
   console.log('sheet', sheet, `${cols}x${rows}`, 'times', times.join(' '));
 }
 const mp4 = opt('mp4', null);
 if (mp4) {
-  ff(['-framerate', opt('fps', '24'), '-i', path.join(out, 'f%04d.png'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', path.resolve(ROOT, mp4)]);
+  const au = opt('audio', null);
+  ff(['-framerate', opt('fps', '24'), '-i', path.join(out, 'f%05d.png'), ...(au ? ['-i', path.resolve(ROOT, au), '-c:a', 'aac', '-b:a', '192k', '-shortest'] : []),
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', path.resolve(ROOT, mp4)]);
   console.log('mp4', mp4);
 }
