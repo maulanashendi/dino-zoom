@@ -29,7 +29,8 @@ kit/            reusable objects built on the engine (like ../src/kit/): palette
                 screens), screen (a painted phone / laptop whose glass is a window onto another picture,
                 the live overlay, a broken feed, the dive into it), build (walls: gedek, papan, plester; frames,
                 windows with shutters, doors on hinges, genteng / seng roofs, a kampung house), rope (hair that acts:
-                strands skinned over a chain of bones, laid along paths: hang, reach, wrap, drawn up). Scenes import kit/index.js
+                strands skinned over a chain of bones, laid along paths: hang, reach, wrap, drawn up), head (a head that
+                turns from profile to front in one shot, with the face rig; torso: neck and shoulders under it). Scenes import kit/index.js
 night.js        the night test picture, composed only from the kit (+ the skin test blob)
 horror.js/.html a 12 s horror film: a graveyard at night, a man with a lantern and a pocong that hops
                 (kit/figure.js), dark DREAD paints; acting() is the timeline (solo page; ?t=7.3 one frame,
@@ -40,6 +41,8 @@ build.html, build-sheet.js  the buildings sheet: the three walls, a window and a
                 three houses shutting at maghrib as t runs 0..3 (?time=day|maghrib|night)
 hair.html, hair-sheet.js  the hair sheet: the wewe's hair hangs, reaches Bayu's shoulder, wraps his chest, lets go and is
                 drawn up into the leaves (t 0..9.5)
+turn.html, turn-sheet.js  the turning-head sheet: rows of characters, columns of yaw -1..1 (?set=b the child and the
+                setan, ?turn=1 all turning, ?one=bayu one big head turning with expressions over t 0..8)
 face.html, face-sheet.js  the front-face sheet: turns and expressions, blinking (?ap=1: face 0's pupil opens onto a
                 little day picture, t 1..4)
 cast.html, cast-sheet.js  the cast sheet: every figure of kit/cast.js in the look, people above, setan below,
@@ -368,6 +371,9 @@ const f = K.face(pic, x, y, H, { P, turn, eye, hair: 'veil' | 'long', age, marks
 f.pose({ blink, lid, low, gaze: [x, y], brow, tilt, smile, open, pupil, nod, roll, hairLean }, t); f.pupil(i); f.eye(i)
 K.bust(pic, x, y, H, { P, turn, veil, hood, len }); K.letters(pic, '23', x, y, size, { color, w, bone, align })
 K.face(pic, x, y, H, { ...K.FACES.kunti | K.FACES.wewe, turn })   // setan close-ups: sockets, cover (hair over the face), hair: 'long' (a curtain)
+const hd = K.head(pic, x, y, H, { P, hair: 'short' | 'lank' | 'long' | 'veil' | 'bald', cap: 'peci', beard, age, eye, sockets, cover, iris: false, glow, bone })
+hd.pose({ yaw /* -1 profile left .. 1 profile right */, ...K.face's controls }, t); hd.at(X, y) -> where a point of the head is now
+K.torso(pic, x, y, H, { P, veil, len }).pose(yaw, body)   // neck and shoulders under a turning head; they turn by `body` of its yaw
 const scr = K.screen(pic, { bone, at, w, kind: 'phone' | 'laptop', aspect, fit }); const feed = scr.live({ rows, hot }); feed.set({ viewers, scroll, show })
 scr.glitch(k, t); scr.nest(view) -> { s, h }; scr.covers(view); cam = K.dive(scr, t, [t0, t1], cam)   // a view: { pic, cam, inner: { pic, cam } | 'next', nest }
 K.wall(pic, [x0, y0, x1, y1], { kind: 'gedek' | 'papan' | 'plester', paint: 'maghrib' | 'day' | 'night' | {...}, cell }); K.frame(pic, box, { w, sill })
@@ -408,6 +414,16 @@ two joint bones: `curl` (0 open .. 1 fist), `spread`, `thumb` pose every hand (g
 covering the mouth). The face is built calm and rigged (jaw, mouth corners, upper lid, brow, iris
 bones; the mouth's dark gap rides the head on top and the jaw below, so it opens): an expression
 is a pose of those bones (`EXPR`), keyed on the timeline like any pose, with blinks.
+
+**A head that turns** (`kit/head.js`) (owner, 2026-12-18: face positions for manusia and setan, one
+rig for every direction). Seen from above the skull is an ellipse and the face a relief on its front;
+yaw a sends (X, y, Z) to x = X cos a + Z sin a, which two bones do exactly (`{ sx: cos a, x: -/+K sin a }`,
+a vertex blended by its depth). So parts are of four kinds: depth-skinned (the face mask, shade plane,
+beard, veil wrap: their outlines are points of the surface), silhouettes (skull, hair mass, cap: ellipses
+scaled to this frame's width), features on anchors (eyes, brows, mouth, ears, locks: narrowed by how much
+they face the viewer, folded away when they face away) and the profile (forehead, nose, lips, chin drawn
+once from the side on a bone scaled by sin a). The skull is painted in the hair's paint and the face is a
+mask of skin over it, so the hairline turns by itself.
 
 **Acting** (`kit/motion.js`, `kit/breath.js`, `poseHuman`/`reachMouth` in human.js, `posePocong` in figure.js)
 (owner, 2026-12-17: animation is judged by an LLM judge each round, at least 10 rounds). Meshes are
@@ -675,3 +691,7 @@ is for comparing rounds, not a GPU number; check real fps with the HUD in a brow
     ear-clipper had laid triangles from one end of the thin rest outline to the other, and bent they cut
     across every bend. A strand that bends far is one short piece per segment, overlapping on round caps
     (kit/rope.js); measure the skinned vertices in node before blaming the paths.
+77. **A bone has no bind pose**: a vertex is moved by its bone's whole matrix, so a shape on a bone placed at
+    (x, y) must be built round 0. kit/face.js built its lip line at the mouth on bones at the mouth, and it was
+    drawn twice as low, on the neck, in every front face since; nobody looked at the mouth closely. Build parts
+    round their bone, and check a rig at a zoomed crop, not only at sheet size.

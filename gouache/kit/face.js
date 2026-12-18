@@ -177,13 +177,14 @@ export function face(pic, x, y, H, o = {}) {
   // corners' bones (smile lifts them)
   const mxc = fx(0) + u(tn * 0.03), my = u(0.33), mw = u(0.085) * (1 - 0.15 * Math.abs(tn));
   const mb = pic.bone({ x: mxc, y: my, parent: hb, sy: 0.05 }), jb = pic.bone({ x: mxc, y: my, parent: hb });
-  const cL = pic.bone({ x: mxc - mw, y: my, parent: hb }), cR = pic.bone({ x: mxc + mw, y: my, parent: hb }), cM = pic.bone({ x: mxc, y: my, parent: hb });
-  const cornerSkin = (px) => { const q = (px - mxc) / mw; return q < 0 ? [cM, cL, clamp(-q) ** 1.5] : [cM, cR, clamp(q) ** 1.5]; };
+  const cL = pic.bone({ x: mxc, y: my, parent: hb }), cR = pic.bone({ x: mxc, y: my, parent: hb }), cM = pic.bone({ x: mxc, y: my, parent: hb });
+  const cornerSkin = (px) => { const q = px / mw;   // points are relative to the corners' bones (no bind pose)
+  return q < 0 ? [cM, cL, clamp(-q) ** 1.5] : [cM, cR, clamp(q) ** 1.5]; };
   const inside = []; for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; inside.push([Math.cos(a) * mw * 0.9, (Math.sin(a) > 0 ? 1 : 0.35) * Math.sin(a) * u(0.07)]); }
   pic.shape({ bone: mb, points: inside, color: '#4a2028', shade: null, round: 0, texture: { amount: 0.3 }, strokes: false, edge: { rough: 0.6, inner: 2 }, receive: 0 });
   pic.shape({ bone: mb, points: inside.filter(([, yy]) => yy <= 0.001).map(([xx, yy]) => [xx * 0.85, yy * 0.7]).concat([[mw * 0.7, u(0.012)], [-mw * 0.7, u(0.012)]]), color: '#efe8de', shade: null, round: 0, texture: null, strokes: false, edge: { rough: 0.4, inner: 1.5 }, receive: 0 });
   pic.shape({ bone: jb, points: SH.blob(0, u(0.028), mw * 0.62, u(0.02), { seed: 80, n: 10 }), color: mx(P.skin, P.lip, 0.4), shade: null, round: 0, texture: { amount: 0.3 }, strokes: false, edge: { rough: 0.7, soft: 1.5 }, receive: 0.3 });
-  const lipPath = []; for (let i = 0; i <= 10; i++) { const q = -1 + 2 * i / 10; lipPath.push([mxc + q * mw, my + u(0.006) * (1 - q * q) - u(0.004)]); }
+  const lipPath = []; for (let i = 0; i <= 10; i++) { const q = -1 + 2 * i / 10; lipPath.push([q * mw, u(0.006) * (1 - q * q) - u(0.004)]); }
   pic.shape({ skin: (px) => cornerSkin(px), points: SH.ribbon(lipPath, (t) => Math.max(1.4, u(0.011)) * (0.45 + 0.55 * Math.sin(Math.PI * t)), { cap: { start: 'point', end: 'point' } }), color: mx(P.lip, P.lash, 0.45), shade: null, round: 0, texture: null, strokes: false, edge: { rough: 0.5, inner: 1.5 }, receive: 0 });
   // ---- hair in front: a fringe of tapered locks from the crown, each on its own bone (they stir)
   const nL = veil ? 0 : o.locks ?? 9;
@@ -249,7 +250,7 @@ export function face(pic, x, y, H, o = {}) {
       }
       for (const b of brows) b.bb.set({ y: b.y0 - u(0.03) * (c.brow ?? 0) + u(0.012) * clamp(c.smile ?? 0), rot: -b.s * (c.tilt ?? 0) * 0.35 });
       const sm = c.smile ?? 0, op = clamp(c.open ?? 0);
-      cL.set({ x: mxc - mw * (1 + 0.12 * sm), y: my - u(0.03) * sm }); cR.set({ x: mxc + mw * (1 + 0.12 * sm), y: my - u(0.03) * sm });
+      cL.set({ x: mxc - mw * 0.12 * sm, y: my - u(0.03) * sm }); cR.set({ x: mxc + mw * 0.12 * sm, y: my - u(0.03) * sm });
       cM.set({ y: my + u(0.006) * Math.max(0, sm) });
       mb.set({ sy: 0.05 + op, sx: 1 + 0.1 * sm }); jb.set({ y: my + u(0.07) * op });
       hb.set({ x: rest.hb.x, y: rest.hb.y + u(0.03) * (c.nod ?? 0), rot: c.roll ?? 0, sy: 1 - 0.06 * (c.nod ?? 0) });
