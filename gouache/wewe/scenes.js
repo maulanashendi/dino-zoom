@@ -8,6 +8,7 @@ import { shapes as SH } from '../engine/index.js';
 import { W, H, picture, sky, hills, ground, randuBack, randuFront, pisang, tripod, tampah, pelita, house, wall, box, TIME } from './sets.js';
 import { BAYU, IBU, POSE, person, act, wewe, weweHair, curtain } from './cast.js';
 import * as U from './ui.js';
+import { randuPlate } from './plate.js';
 
 const { keys, noise1 } = K.M;
 const sm = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
@@ -80,14 +81,15 @@ const chatAt = (t, msgs, rate = 1.2, seed = 0) => { const n = Math.max(0, Math.f
 export const SCENES = {
   // 1. Bayu crouched in the hollow, phone live; a lock of hair hangs from the roots above him
   rongga(ctx) {
-    let man, hair;
-    const R = randu('dusk', { inside: (pic, B) => { hair = curtain(pic, B.hollow[0] + 20, B.gy - 520, B.gy - 150, 120, 4, { w: 9 }); man = squatIn(pic, B); } });
-    const lf = life(ctx.dur, { seed: 1 }), hd = R.B.hollow;
-    const sh = shots([[0, R.pic, [hd[0] - 40, hd[1] - 170, 1.7], [hd[0] - 30, hd[1] - 180, 2.6]]], ctx.dur);
-    return { pics: [R.pic], frame(t) {
-      act(R.pic, man, lf(t, { ...SQUAT, face: t < ctx.L(1) ? 'smile' : { ...K.exprOf('smile'), gaze: [0.5, -0.6] }, headTurn: t < ctx.L(1) ? 0 : -0.05 }));
-      hair(0.62 + 0.05 * Math.sin(t * 0.6) + 0.12 * sm(t / ctx.dur), t);
-      return { views: [sh(t)], ui: U.fade(1 - t / 0.6) };
+    // one plate, one walk in: over the fields and the kampung going home (line 0), then down to the
+    // boy in the hollow, her hair on the trunk above him (line 1). Camera keys sit on narrator lines.
+    const P = randuPlate(), lf = life(ctx.dur, { seed: 1 }), L = ctx.L;
+    const walk = keys([[0, { x: 260, y: -70, z: -0.75, zoom: 1, pan: [0, -40] }], [L(0, 0.55), { x: 120, y: -30, z: -0.2, zoom: 1, pan: [0, -10] }, 'cr'],
+      [L(1, 0.1), { x: 20, y: 20, z: 0.3, zoom: 1, pan: [-20, 50] }, 'cr'], [ctx.dur, { x: -40, y: 50, z: 0.62, zoom: 1, pan: [-40, 110] }, 'cr']]);
+    return { pics: [P.pic], frame(t) {
+      act(P.pic, P.man, lf(t, { ...SQUAT, face: t < L(1) ? 'smile' : { ...K.exprOf('smile'), gaze: [0.5, -0.6] }, headTurn: t < L(1) ? 0 : -0.05, handN: { curl: 0.6, thumb: 0.5 } }));
+      P.tick(t);
+      return { views: [{ pic: P.pic, cam: P.st.camera(walk(t)) }], ui: U.fade(1 - t / 0.6) };
     } };
   },
 

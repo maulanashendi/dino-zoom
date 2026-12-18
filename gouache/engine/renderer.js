@@ -173,6 +173,7 @@ export class Renderer {
         gl.viewport(hx, hy, hw, hh); gl.scissor(hx, hy, hw, hh);
         gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
         gl.uniformMatrix3fv(M.u.uView, false, view); gl.uniform2fv(M.u.uKey, pic.key);
+        if (M.u.uCam) { gl.uniform4fv(M.u.uCam, pic.cam3); gl.uniform4f(M.u.uLens, pic.lens.vp[0], pic.lens.vp[1], pic.lens.d0, pic.lens.eye); }
         this._bindTex(0, g.bones, M.u.uBones); this._bindTex(1, g.shapes, M.u.uShapes);
         gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_INT, 0); this.stats.drawCalls++;
         gl.bindFramebuffer(gl.FRAMEBUFFER, this.fPaint); gl.enable(gl.BLEND);
@@ -183,6 +184,7 @@ export class Renderer {
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.uniformMatrix3fv(P.u.uView, false, view);
       gl.uniform2fv(P.u.uKey, pic.key);
+      gl.uniform4fv(P.u.uCam, pic.cam3); gl.uniform4f(P.u.uLens, pic.lens.vp[0], pic.lens.vp[1], pic.lens.d0, pic.lens.eye);
       gl.uniform3fv(P.u.uHaze, pic.haze); gl.uniform1f(P.u.uHazeAmt, pic.hazeAmt);
       gl.uniform1f(P.u.uLightWarm, pic.lightWarm); gl.uniform4fv(P.u.uFill, pic.fill);
       gl.uniform1f(P.u.uBoil, pic.boil > 0 ? Math.floor(time * pic.boilFps) % 3 : 0);

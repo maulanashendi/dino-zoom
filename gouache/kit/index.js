@@ -13,3 +13,4 @@ export { breath } from './breath.js';
 export { ink, hatch, crayon, scribble, outline, dab, INK } from './ink.js';
 export { GAITS, gaitOf, legUnit, mover, stride, stepsToDist } from './gait.js';
 export { figure, hairFollow, CAST, MANUSIA, SETAN, BASE } from './cast.js';
+export { stage } from './stage.js';

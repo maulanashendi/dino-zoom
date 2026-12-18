@@ -50,27 +50,41 @@ export class Picture {
     this.vignette = o.vignette ?? 0.0;
     this.shadowSamples = o.shadowSamples ?? 12;   // 2D shadow quality vs cost (phones: 8)
     this.shapes = []; this.bones = []; this.lights = []; this.sparkles = [];
-    this.planes = []; this._plane = null;
+    this.planes = []; this._plane = null; this.lens = { vp: [0, 0], d0: 1, eye: 0 }; this.cam3 = [0, 0, 0, 0];
     this.root = this.bone();
     this.dirty = true; this.bonesDirty = true;
   }
 
   bone(o = {}) { const b = new Bone(this, this.bones.length, !o.parent && this._plane ? { ...o, parent: this._plane.b } : o); this.bones.push(b); return b; }
 
-  // Multiplane: everything added after plane(k) hangs on that plane. k = how fast it passes the camera:
-  // 1 = the subject's plane, below 1 = farther (0 = stuck to the frame, the sky), above 1 = nearer.
-  // at / s place the whole plane (a set built for another horizon is moved and scaled, not rewritten).
-  plane(k = 1, at = [0, 0], s = 1) {
+  // Depth (kit/stage.js sets it up). stage(): the lens the picture is composed for: vp = the vanishing
+  // point on the horizon, d0 = the subject's distance, eye = px the ground at distance 1 lies under the
+  // horizon. plane(d): everything added after it stands upright at distance d (Infinity = the sky) and
+  // takes that much air; at / s place a ready-made set. A shape with `floor: true` lies on the ground
+  // instead: the vertex shader reads each point's distance from its y and projects it, so the ground
+  // is in true perspective under any camera.
+  stage(o) { this.lens = { vp: o.vp, d0: o.d0 ?? 1, eye: o.eye ?? 0 }; }
+  airOf(d) { return Number.isFinite(d) ? Math.max(0, Math.min(0.55, 0.22 * Math.log2(d / this.lens.d0))) : 0; }
+  plane(d = this.lens.d0, at = [0, 0], s = 1) {
     this._plane = null;
-    const p = { b: this.bone({ x: at[0], y: at[1], s }), k, at, s };
-    this.planes.push(p); this._plane = p; return p.b;
+    const p = { b: this.bone({ x: at[0], y: at[1], s }), d, at, s, air: this.airOf(d) };
+    this.planes.push(p); this._plane = p; return p;
   }
-  // Per frame: cam = { x, y, zoom } looks at the picture; home = the framing it was composed for (no
-  // shift there). A pan slides the planes against each other, a push grows the near ones faster.
-  camera(cam, home) {
-    for (const p of this.planes) {
-      const z = (cam.zoom / home.zoom) ** (p.k - 1), dx = (cam.x - home.x) * (1 - p.k), dy = (cam.y - home.y) * (1 - p.k);
-      p.b.set({ x: cam.x * (1 - z) + z * (p.at[0] + dx), y: cam.y * (1 - z) + z * (p.at[1] + dy), s: p.s * z });
+  // Per frame: where the camera stands, relative to the framing the picture was composed for.
+  // x, y = sideways and down (px as measured at the subject), z = forward (in distance units).
+  // Every plane is scaled about the vanishing point by d / (d - z) and slid by its own share of x, y;
+  // lights stand on the plane they were added in (unless a figure carries them: moveLight).
+  camera(c = {}) {
+    const { vp, d0 } = this.lens, x = c.x ?? 0, y = c.y ?? 0, z = c.z ?? 0;
+    this.cam3 = [x, y, z, 0];
+    const tf = (d) => { const far = !Number.isFinite(d), m = far ? 1 : d / Math.max(0.06, d - z), k = far ? 0 : d0 / d; return [m, vp[0] * (1 - m) - m * x * k, vp[1] * (1 - m) - m * y * k]; };
+    for (const p of this.planes) { const [m, ox, oy] = tf(p.d); p.b.set({ x: ox + m * p.at[0], y: oy + m * p.at[1], s: p.s * m }); }
+    for (const L of this.lights) {
+      if (!L.plane || L.carried) continue;
+      L.home ??= [L.x, L.y, L.range, L.floor];
+      const [m, ox, oy] = tf(L.plane.d);
+      L.x = ox + m * L.home[0]; L.y = oy + m * L.home[1]; L.range = L.home[2] * m; L.floor = L.home[3] ? oy + m * L.home[3] : 0;
+      if (L.spark != null) { const sp = this.sparkles[L.spark]; sp[0] = L.x; sp[1] = L.y; this.sparksDirty = true; }
     }
   }
 
@@ -92,7 +106,7 @@ export class Picture {
     const f = mesh.frame;
     const p = new Float32Array(SHAPE_TEXELS * 4);
     const set = (t, a) => p.set(a, t * 4);
-    set(0, [...(o.base ? hex(o.base) : fam.base), o.depth ?? 0]);
+    set(0, [...(o.base ? hex(o.base) : fam.base), Math.max(o.depth ?? 0, o.floor ? 0 : this._plane?.air ?? 0)]);
     set(1, [...(sh.color ? hex(sh.color) : fam.shade), MODES[sh.mode ?? 'cut']]);
     set(2, [...(li?.color ? hex(li.color) : fam.light), li ? (li.amount ?? 0.85) : 0]);
     const line = o.line;
@@ -105,12 +119,12 @@ export class Picture {
     const spot = o.spot;
     set(8, spot ? [spot.x, spot.y, spot.r, spot.amount ?? 0.6] : [0, 0, 1, 0]);
     set(9, [...(spot?.color ? hex(spot.color) : [1, 0.5, 0.45]), edge.soft ?? 0]);
-    set(10, [o.ground ? 1 : 0, o.receive ?? 1, 0, 0]);
+    set(10, [o.ground ?? o.floor ? 1 : 0, o.receive ?? 1, 0, 0]);
     // colour drift: a second paint the brush picks up in places (blue -> teal -> green)
     const dr = o.drift === undefined ? null : o.drift;
     set(11, dr ? [...hex(dr.color ?? dr), dr.amount ?? 0.35] : [...fam.base, 0]);
 
-    const bones = o.bones ?? [o.bone ?? this._plane?.b ?? this.root];
+    const bones = o.bones ?? [o.bone ?? (o.floor ? this.root : this._plane?.b ?? this.root)];
     const b0 = bones[0].index, b1 = (bones[1] ?? bones[0]).index;
     const nv = mesh.d.length;
     const bw = new Float32Array(nv * 3);
@@ -132,6 +146,7 @@ export class Picture {
     p[13 * 4 + 3] = (o.strokes && o.strokes.dry) || 0;        // dry brush
     if (o.grade) { set(19, [...hex(o.grade.color), o.grade.amount ?? 1]); p[14 * 4 + 3] = o.grade.from; p[15 * 4 + 3] = o.grade.to; }   // a second paint further down (local y)
     if (o.reflect) set(20, [...hex(o.reflect.color), o.reflect.amount ?? 0.6]);   // the ground's colour in the shade side
+    p[16 * 4 + 3] = o.floor ? 1 : 0;                          // lies on the ground: projected per vertex
     p[12 * 4 + 3] = o.wash ?? 0;                              // thin wet paint: paper through it, granulation, backruns, a dried edge
     p[10 * 4 + 2] = st.length ? 1 : 0;
     p[10 * 4 + 3] = (o.strokes && o.strokes.contrast) ?? 1;   // how much strokes differ from each other
@@ -143,7 +158,7 @@ export class Picture {
   light(o) {
     this.lights.push({
       x: o.x, y: o.y, z: o.z ?? 60, color: hex(o.color ?? '#ffc46b'), intensity: o.intensity ?? 1,
-      range: o.range ?? 400, rim: o.rim ?? 1.0, floor: o.floor ?? 0,
+      range: o.range ?? 400, rim: o.rim ?? 1.0, floor: o.floor ?? 0, plane: this._plane,
     });
     if (o.bloom) this.lights[this.lights.length - 1].spark = this.sparkle({ x: o.x, y: o.y, size: o.bloom, kind: 'core', color: o.color ?? '#ffc46b' });
     return this.lights.length - 1;
@@ -152,7 +167,7 @@ export class Picture {
   // animate a light (and its bloom core): position, and intensity as a factor of the built one
   moveLight(i, x, y, k = 1) {
     const L = this.lights[i];
-    L.base ??= L.intensity; L.x = x; L.y = y; L.intensity = L.base * k;
+    L.base ??= L.intensity; L.carried = true; L.x = x; L.y = y; L.intensity = L.base * k;
     if (L.spark != null) this.moveSparkle(L.spark, x, y, k);
   }
 

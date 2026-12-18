@@ -22,6 +22,14 @@ uniform sampler2D uBones;            // 2 texels per bone: (a,b,c,d) (tx,ty,_,_)
 uniform sampler2D uShapes;
 uniform mat3 uView;                  // picture -> clip
 uniform vec2 uKey;                   // direction toward the key light, picture space
+uniform vec4 uCam;                   // the camera: x, y (px at the subject), z (distance units)
+uniform vec4 uLens;                  // vanishing point x, y; the subject's distance; px the ground at distance 1 lies under the horizon
+// a point lying on the ground: its distance is read from its y, then it is projected for this camera
+vec2 onFloor(vec2 p) {
+  float dy = p.y - uLens.y; if (dy < 1.0 || uLens.w <= 0.0) return p;
+  float d = uLens.w / dy, m = d / max(d - uCam.z, 0.06);
+  return uLens.xy + m * (p - uLens.xy - uCam.xy * uLens.z / d);
+}
 out vec2 vLocal; out float vD; out vec2 vP; out vec2 vLk; out float vS; out vec2 vWorld; out vec2 vNw; out vec2 vEdgeNw;
 flat out int vShape;
 out vec2 vUV; flat out vec4 vStroke; flat out vec2 vCenter; out vec2 vWorldF;
@@ -64,7 +72,9 @@ void main() {
   vec2 g = R * (pc / t4.zw);                          // ellipse / cylinder gradient in local space
   vNw = normalize(transpose(Li) * g + 1e-6) * length(pc);
   vEdgeNw = dot(aN, aN) > 0.0 ? normalize(transpose(Li) * aN) : vec2(0.0);
-  vWorld = isStroke ? mix(L0 * shp + T0, L1 * shp + T1, w) : wp; vWorldF = wp; vLocal = aLocal; vD = aD;
+  vWorld = isStroke ? mix(L0 * shp + T0, L1 * shp + T1, w) : wp;
+  if (texelFetch(uShapes, ivec2(16, sid), 0).a > 0.5) { wp = onFloor(wp); vWorld = onFloor(vWorld); }
+  vWorldF = wp; vLocal = aLocal; vD = aD;
   gl_Position = vec4((uView * vec3(wp, 1.0)).xy, 0.0, 1.0);
 }`;
 

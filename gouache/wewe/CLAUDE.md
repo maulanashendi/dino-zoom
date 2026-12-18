@@ -21,9 +21,10 @@ ui.js         the screens: live stream + chat, calls, mail, notification, incomi
 still.html/js the look frame (owner, 2026-12-18): Bayu in the hollow at maghrib, the wewe's hand over his head; `TIME.maghrib`.
               Cold, alone, quiet (owner, 2026-12-18): blue-greys, mist on the fields, a pale sun, a wide frame, the
               boy's red shirt the only warm paint, hair down the trunk; not dark (mean luma 122)
-plate.html/js the staging and camera dry run (owner, 2026-12-18; ../CLAUDE.md "Staging and camera"): the still's sets and
-              paints on a receding ground in seven planes, the wewe near and cut by the frame, Ibu far off; `SHOTS` is the
-              camera path (t 0 wide over her shoulder, t 8 down on the boy). The film's scenes are not plates yet
+plate.html/js the randu at maghrib as a plate (../CLAUDE.md "Staging and camera"): `randuPlate({ her })` builds it on `K.stage`
+              (sky, hills, palms, kampung with a mother and child, fields on the floor, the randu and the boy, tripod, near
+              leaves), returns { pic, st, man, tick }. Scene 1 (`rongga`) is this plate with a walk-in keyed on its two
+              narrator lines; plate.html is the look frame with her in it. The other 18 scenes are not plates yet
 vo/, out/     voice take and renders (gitignored)
 ```
 

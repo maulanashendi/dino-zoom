@@ -21,7 +21,8 @@ kit/            reusable objects built on the engine (like ../src/kit/): palette
                 the wind moves), plants, trees (species grown from numbers), props, land,
                 figure (tube, the pocong), human (the standard human: one rig, personas as data),
                 motion (principles of animation as pure functions of t),
-                breath (the breathing kit), cast (who can be in a picture: manusia and setan, one
+                breath (the breathing kit), stage (a ground in perspective, things placed by distance,
+                the camera that walks through them), cast (who can be in a picture: manusia and setan, one
                 entry point), gait (how each one gets from here to there). Scenes import kit/index.js
 night.js        the night test picture, composed only from the kit (+ the skin test blob)
 horror.js/.html a 12 s horror film: a graveyard at night, a man with a lantern and a pocong that hops
@@ -87,18 +88,28 @@ of 255; the still is 122). So:
 **Staging and camera** (owner, 2026-12-18, after Kurzgesagt After Dark, "The Fall of the Last Zulu
 King" 0:10-0:59: one cut in 50 s, the rest is a camera crossing big layered paintings; proved by
 `wewe/plate.html`). The still was a flat stage: everyone side-on, one size, one ground line. So:
-- A sequence is a **plate**: one painting in planes of depth (`pic.plane(k)`) and a camera path over
-  it (`pic.camera(cam, home)` every frame). Several framings come from one build; a new shot is a
-  camera key, not a new picture. Cut only when the place changes; a near dark shape that fills the
-  frame can carry the camera from one plate into the next.
-- The ground recedes: horizon high or low on purpose (whose eye is it?), things placed by distance
-  (`at(d)` in wewe/plate.js: feet and size from one number), bands and strokes that shrink with it.
+- A sequence is a **plate**: one painting on a stage (`K.stage`, kit/stage.js) and a camera that
+  walks through it. Several framings come from one build; a new shot is a camera key, not a new
+  picture. Cut only when the place changes; a near dark shape that fills the frame can carry the
+  camera from one plate into the next.
+- One number places a thing: its distance `d` (the subject stands at `d0`). From it come where its
+  feet are and how big it is (`st.at(d, X)`), its air (haze, set by the plane), and how it answers
+  the camera. Never type a parallax factor or a per-shape `depth` for it.
+- Upright things stand on planes (`st.plane(d)`, the sky at `Infinity`); what lies on the ground is
+  `floor: true` (`st.ground / row / lane`) and is projected per vertex, so dykes, shadows and
+  brush strokes close up with distance and stay right when the camera walks, steps aside or rises.
+- The camera: `z` walks in (near things grow fast and leave the frame, the hills barely move),
+  `x, y` step sideways and down, `pan` and `zoom` only turn and tighten the lens. Walking in and
+  zooming are different shots. Keys sit on narrator lines (`ctx.L`), never on seconds.
+- Told by the narrator (owner, 2026-12-18): figures hold a pose and stay alive (breath, blink, hair,
+  leaves); the camera and the voice carry the story. Full acting only where the story peaks.
 - At least three sizes of figure in a frame: one near and cut by the frame, the subject, one far.
   The side-view rig is enough for this; a three-quarter or back view is a later, separate cost.
-- Things that touch live on the same plane, or the contact slides apart when the camera moves (her
-  hand left the boy at k 1.8; at 1.4 it creeps, which the story can use).
+- Things that touch stand at the same distance, or the contact slides apart when the camera moves.
 - Near things keep the still's brush size (more strokes, not bigger ones): stroke 42 on a figure
   twice the size gave it a lumpy outline.
+- Leave the frame's edges to what is near: a near thing in the middle of the frame cannot leave
+  when the camera walks past it, it only swells.
 
 A picture is stacked opaque painted shapes, not lines. Per shape:
 
@@ -244,10 +255,12 @@ pic.light({ x, y, z: 46, color: '#ffbf66', intensity: 2.2, range: 640, rim: 1,
   bloom: 46 /* core size */, floor: 600 /* y of ground under the light */ });
 pic.sparkle({ x, y, size: 20, kind: 'star' | 'firefly', color, intensity });
 
-pic.plane(k, at = [0, 0], s = 1)                  // everything added after it hangs on this plane: k 1 = the subject,
-                                                  // below 1 farther (0 = stuck to the frame), above 1 nearer; at/s move a ready-made set
-pic.camera({ x, y, zoom }, home)                  // per frame: a pan slides the planes, a push grows the near ones faster;
-                                                  // home = the framing the picture was composed for. Lights do not follow a plane yet
+const st = K.stage(pic, { horizon: 340, eye: 570 /* px the ground at d = 1 lies under the horizon */, d0: 1.5, vp: 700, home: { x: 800, y: 450 } });
+st.at(d, X)                                       // -> { x, y, s }: feet and size at distance d (X = its x as measured at d0)
+st.plane(d, at, s); st.set(d, y0, { s, x })       // what follows stands upright at d; set() moves a ready-made set whose ground line is y0
+st.ground(far, near, { ramp, stroke }); st.row(d, w, paint); st.lane(X, far, near, w, paint)   // paint lying on the floor
+pic.shape({ floor: true, ... })                   // any shape lying on the ground (a shadow, a mound): authored as seen from home
+view.cam = st.camera({ x, y, z, pan: [dx, dy], zoom })   // per frame; lights stand on the plane they were added in
 b.set({ rot: t * 0.5 });                          // animate bones only; mesh is built once
 r.resize(w * dpr, h * dpr);
 r.render([{ picture: pic, rect: { x, y, w, h } /* CSS px */, cam: { x, y, zoom } }], t);
