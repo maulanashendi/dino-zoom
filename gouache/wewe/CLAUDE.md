@@ -18,7 +18,8 @@ sets.js       places (randu, kampung house, kitchen wall, tripod, tampah, pelita
 cast.js       Bayu, Ibu, the wewe (personas + her hair, the hair curtain), person()/act()
 ui.js         the screens: live stream + chat, calls, mail, notification, incoming call, laptop
 still.html/js the look frame (owner, 2026-12-18): Bayu in the hollow at maghrib, the wewe's hand over his head; `TIME.maghrib`.
-              Horror by colour and shape, not darkness (blood sun, bruised sky, hair down the trunk; mean luma 106)
+              Cold, alone, quiet (owner, 2026-12-18): blue-greys, mist on the fields, a pale sun, a wide frame, the
+              boy's red shirt the only warm paint, hair down the trunk; not dark (mean luma 122)
 vo/, out/     voice take and renders (gitignored)
 ```
 

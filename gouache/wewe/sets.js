@@ -20,9 +20,9 @@ export const TIME = {
     key: [0.4, -1], fill: { color: '#4a6688', amount: 0.22 }, vignette: 0.7, bloom: 1.1, lightWarm: 0.22, leaf: '#121a14', far: '#0e1622' },
   dark: { bg: '#030406', sky: ['#020305', '#04060a', '#070a10'], haze: '#0a0f16', hazeAmt: 0.85, ground: '#07090a', groundShade: '#030404', wood: '#100e0c',
     key: [0.4, -1], fill: { color: '#22324a', amount: 0.05 }, vignette: 0.85, bloom: 1.2, lightWarm: 0.25, leaf: '#080c0a', far: '#06090f' },
-  // maghrib, the look of the still frame (wewe/still.js): a low blood-red sun in a bruised sky, sour greens, light shade (threat by colour and shape, not by darkness)
-  maghrib: { bg: '#d86a40', sky: ['#33274f', '#96284a', '#e8562c'], haze: '#d07a5c', hazeAmt: 0.45, ground: '#7c7a44', groundShade: '#34404a', wood: '#5e4048',
-    key: [-0.95, -0.3], fill: { color: '#9a84b8', amount: 0.3 }, vignette: 0.34, bloom: 0.55, lightWarm: 0.24, leaf: '#3a5a4a', far: '#583868', wash: 0.6 },
+  // maghrib, the look of the still frame (wewe/still.js): the sun gone pale behind mist, cold blue-greys, one warm thing (the boy's shirt): cold, alone, quiet, and still not dark
+  maghrib: { bg: '#8fa0b0', sky: ['#3c4a68', '#6f8098', '#b4bcc0'], haze: '#a8b4bc', hazeAmt: 0.6, ground: '#5e7468', groundShade: '#2c3c48', wood: '#4a4a5c',
+    key: [-0.95, -0.3], fill: { color: '#a0b4d0', amount: 0.3 }, vignette: 0.4, bloom: 0.45, lightWarm: 0.08, leaf: '#38545a', far: '#56647c', wash: 0.6 },
   room: { bg: '#2a2420', sky: ['#2a2420', '#2a2420', '#2a2420'], haze: '#3a302a', hazeAmt: 0.3, ground: '#3a2e24', groundShade: '#1c150f', wood: '#4a3828',
     key: [-0.6, -1], fill: { color: '#d8b890', amount: 0.25 }, vignette: 0.45, bloom: 0.8, lightWarm: 0.25, leaf: '#3a4a2a', far: '#5a5048' },
 };

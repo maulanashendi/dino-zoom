@@ -56,7 +56,7 @@ Run: `node tools/shot.mjs --serve` then open http://localhost:8123/lab.html
 **The look** (owner, 2026-12-18; proved by `wewe/still.html`, the frame every new scene is matched
 against before it is animated). The first film read as amateur CG next to dino-zoom: modelled
 semi-real people, strokes too fine to see at 854 x 480, half the frames near black (mean luma 52
-of 255; the still is 106). So:
+of 255; the still is 122). So:
 - One frame that is beautiful as a thumbnail comes first; acting and engine features after.
 - Figures are flat designed shapes (`K.human(..., { flat: true })`, `painter()` in kit/figure.js):
   one base and one hard-cut shade per shape, no value planes on the face, no strokes on skin.
