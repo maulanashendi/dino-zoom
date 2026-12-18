@@ -31,7 +31,8 @@ kit/            reusable objects built on the engine (like ../src/kit/): palette
                 windows with shutters, doors on hinges, genteng / seng roofs, a kampung house), rope (hair that acts:
                 strands skinned over a chain of bones, laid along paths: hang, reach, wrap, drawn up), head (a head that
                 turns from profile to front in one shot, with the face rig; torso: neck and shoulders under it), upper (the
-                waist up for close-ups: the turning head, a chest, arms solved in 3D, front hands). Scenes import kit/index.js
+                waist up for close-ups: the turning head, a chest, arms solved in 3D, front hands), warga (an ordinary
+                villager from a seed, as a close-up and as a side-view persona). Scenes import kit/index.js
 night.js        the night test picture, composed only from the kit (+ the skin test blob)
 horror.js/.html a 12 s horror film: a graveyard at night, a man with a lantern and a pocong that hops
                 (kit/figure.js), dark DREAD paints; acting() is the timeline (solo page; ?t=7.3 one frame,
@@ -46,6 +47,7 @@ turn.html, turn-sheet.js  the turning-head sheet: rows of characters, columns of
                 setan, ?turn=1 all turning, ?one=bayu one big head turning with expressions over t 0..8)
 upper.html, upper-sheet.js  close-up gestures: a phone held up, a hand over the mouth, stop, pointing, a kuntilanak
                 reaching at the camera (?one=N one big, ?turn=1)
+warga.html, warga-sheet.js  twelve warga from seeds, two per peran, in close-up (?side=1 the same twelve side on, ?seed=N)
 closeup.html, closeup-sheet.js  the whole cast in close-up (K.closeup), people above, setan below (?one=wewe, ?turn=1)
 face.html, face-sheet.js  the front-face sheet: turns and expressions, blinking (?ap=1: face 0's pupil opens onto a
                 little day picture, t 1..4)
@@ -380,6 +382,8 @@ hd.pose({ yaw /* -1 profile left .. 1 profile right */, ...K.face's controls }, 
 K.torso(pic, x, y, H, { P, veil, hood, len }).pose(yaw, body)   // neck and shoulders under a turning head; they turn by `body` of its yaw
 const up = K.upper(pic, x, y, H, { P, sleeve, arms, armless, hood, hands: { len, thick, claws, nail }, ...K.head's }); up.hand('L' | 'R') -> palm bone
 up.pose({ yaw, body, L: { at: [X, Y, Z], elbow: [X, Y, Z], hand: { curl, spread, thumb, point, palm, up, rot } }, R, ...face }, t)   // head units, body frame, Z at the viewer
+const w = K.warga(seed, { peran: 'bapak' | 'ibu' | 'pemuda' | 'pemudi' | 'anak' | 'kakek' | 'nenek' }); K.upper(pic, x, y, H, w.close); K.human(pic, x, y, h, { persona: w.persona })
+K.upper(..., { top: { kind: K.TOPS[i] /* kaos kemeja koko daster hoodie */, motif: K.MOTIFS[j] /* polos garis kotak batik */ }, wide, nose, mouth, build })
 K.closeup(pic, 'wewe', x, y, H, extra)   // anyone of the cast from K.CLOSE: one feature catalog for both classes (eyes, hands, mouth: mouth, torn, teeth: 'sharp', arms)
 const scr = K.screen(pic, { bone, at, w, kind: 'phone' | 'laptop', aspect, fit }); const feed = scr.live({ rows, hot }); feed.set({ viewers, scroll, show })
 scr.glitch(k, t); scr.nest(view) -> { s, h }; scr.covers(view); cam = K.dive(scr, t, [t0, t1], cam)   // a view: { pic, cam, inner: { pic, cam } | 'next', nest }
@@ -436,7 +440,9 @@ projected with a little perspective (a hand reaching at the camera grows), drawn
 the projected joints, built twice (behind and in front of the chest; one folds away by where the hand is).
 Hands are front on: a curl foreshortens the fingers toward the palm. A setan is a person's features with
 one broken (`CLOSE` in kit/cast.js): no iris, sockets, lit eyes, fingers too long, claws, a torn grin, sharp
-teeth, arms too long, a pocong armless in its shroud.
+teeth, arms too long, a pocong armless in its shroud. A crowd is `K.warga(seed)`: one seed is one person,
+the same as a close-up and as a side-view persona, so a neighbour far behind can later turn to the camera.
+Motifs are painted on the chest only (not yet on sleeves, nor on the side-view figure).
 
 **Acting** (`kit/motion.js`, `kit/breath.js`, `poseHuman`/`reachMouth` in human.js, `posePocong` in figure.js)
 (owner, 2026-12-17: animation is judged by an LLM judge each round, at least 10 rounds). Meshes are

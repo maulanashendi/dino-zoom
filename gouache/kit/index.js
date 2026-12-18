@@ -23,3 +23,5 @@ export { wall, frame, window, door, roof, house, BUILD, rect } from './build.js'
 export { rope, hair, HAIR } from './rope.js';
 export { head, torso, depth as headDepth } from './head.js';
 export { upper, ik, ARM, REST } from './upper.js';
+export { warga, PERAN, SKIN } from './warga.js';
+export { TOPS, MOTIFS } from './head.js';

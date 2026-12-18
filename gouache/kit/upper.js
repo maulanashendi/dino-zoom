@@ -1,7 +1,7 @@
 // A person from the waist up, front on or turned, for close-ups: the turning head (kit/head.js) on a
 // chest that turns less, two arms solved in 3D and two hands seen from the front (owner, 2026-12-18:
 // the side-view rig cannot hold a phone to the camera or cover its mouth in a front close-up).
-//   const up = K.upper(pic, x, y, H, { P, sleeve: 0 .. 1 (bare .. to the wrist), arms (length), armless,
+//   const up = K.upper(pic, x, y, H, { P, sleeve: 0 .. 1 (bare .. to the wrist), arms (length), build (chest width), armless,
 //     hands: { len, thick, claws, nail }, ...K.head's options })   // K.closeup(pic, name, ...) takes them from K.CLOSE
 //   up.pose({ yaw, body, L: arm, R: arm, ...K.head's face controls }, t)
 //     yaw: the head's turn (-1 .. 1); body: the chest's (default 0.45 of yaw)
@@ -82,7 +82,7 @@ export function upper(pic, x, y, H, o = {}) {
   };
   // behind the chest: both arms; the chest and neck; the head; in front: both arms again
   const back = { L: arm(true), R: arm(true) };
-  const body = torso(pic, x, y, H, { P, veil: o.hair === 'veil', hood: o.hood ?? false, len: o.len ?? 3.3, bone: o.bone });
+  const body = torso(pic, x, y, H, { P, veil: o.hair === 'veil', hood: o.hood ?? (o.top?.kind === 'hoodie'), top: o.top, build: o.build, len: o.len ?? 3.3, bone: o.bone });
   const hd = head(pic, x, y, H, { ...o, P, bone: o.bone });
   const front = { L: arm(false), R: arm(false) };
   const hide = (A) => { for (const b of [A.ub, A.fb, A.wb]) b.set({ sx: 0, sy: 0 }); };
@@ -100,9 +100,10 @@ export function upper(pic, x, y, H, o = {}) {
       // a little perspective about the chest (the camera ~D heads away): a hand that reaches at us grows
       const D = o.camera ?? 8, Y0 = 1.3, depthOf = (p) => -p[0] * sb + p[2] * cb, kOf = (p) => D / (D - clamp(depthOf(p), -3, D * 0.7));
       const proj = (p) => { const k = kOf(p); return [u((p[0] * cb + p[2] * sb) * k), u(Y0 + (p[1] - Y0) * k)]; };
+      const cb2 = 1;
       for (const k of ['L', 'R']) {
         if (o.armless) { hide(front[k]); hide(back[k]); continue; }
-        const s = k === 'L' ? -1 : 1, a = c[k] ?? {}, S = [s * ARM.shoulder[0], ARM.shoulder[1], ARM.shoulder[2]];
+        const s = k === 'L' ? -1 : 1, a = c[k] ?? {}, S = [s * ARM.shoulder[0] * (o.build ?? 1) * cb2, ARM.shoulder[1], ARM.shoulder[2]];
         const rest = a.at ?? [s * 0.92, 1.04 + (3.5 - 1.04) * AL, 0.15];
         const { E, W } = ik(S, rest, ARM.upper * AL, ARM.fore * AL, a.elbow ?? REST.elbow(s));
         // in front of the chest when the hand is (or the shoulder is the near one)

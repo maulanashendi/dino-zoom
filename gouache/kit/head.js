@@ -106,11 +106,12 @@ export function head(pic, x, y, H, o = {}) {
   // (bald, the mask's back edge lies on skin: no line, or it shows as a seam down the cheek)
   turned({ points: mask.map(([a, b]) => [u(a), u(b)]), ...flat(P.skin, null), round: 0.7, texture: { amount: 0.18, angle: 0.3 }, ...(hairKind === 'bald' || hairKind === 'none' ? {} : { line: { width: Math.max(1.2, u(0.006)), color: lineC } }) });
   // the profile: forehead, brow, nose, lips, chin as seen from the side, its back edge inside the face
-  const prof = [...PROFILE, [0.24, 0.5], [0.24, 0.3], [0.26, 0.0], [0.24, -0.3]];
+  const NS = o.nose ?? 1, nz = ([a, b]) => (b > 0.0 && b < 0.26 && a > 0.37 ? [0.37 + (a - 0.37) * NS, b] : [a, b]);
+  const prof = [...PROFILE.map(nz), [0.24, 0.5], [0.24, 0.3], [0.26, 0.0], [0.24, -0.3]];
   pic.shape({ bone: side, points: prof.map(([a, b]) => [u(a), u(b)]), ...flat(P.skin, null), round: 0.5, texture: { amount: 0.18 }, edge: { rough: 0.8, pool: 0 } });
   // the nose's edge and its wing, under it the shade (on the side bone: they come with the profile)
-  ribbon(pic, [[0.375, 0.0], [0.425, 0.1], [0.48, 0.17], [0.512, 0.215], [0.485, 0.24]].map(([a, b]) => [u(a), u(b)]), (t) => Math.max(1, u(0.008)) * (0.4 + 0.6 * Math.sin(Math.PI * t)), { bone: side, ...plain(lineC) });
-  pic.shape({ bone: side, points: SH.blob(u(0.455), u(0.225), u(0.02), u(0.011), { seed: 3, n: 8 }), ...plain(mx(P.skinShade, P.lash, 0.35)) });
+  ribbon(pic, [[0.375, 0.0], [0.425, 0.1], [0.48, 0.17], [0.512, 0.215], [0.485, 0.24]].map(nz).map(([a, b]) => [u(a), u(b)]), (t) => Math.max(1, u(0.008)) * (0.4 + 0.6 * Math.sin(Math.PI * t)), { bone: side, ...plain(lineC) });
+  pic.shape({ bone: side, points: SH.blob(u(0.37 + 0.085 * NS), u(0.225), u(0.02), u(0.011), { seed: 3, n: 8 }), ...plain(mx(P.skinShade, P.lash, 0.35)) });
   ribbon(pic, [[0.405, 0.335], [0.37, 0.338], [0.345, 0.335]].map(([a, b]) => [u(a), u(b)]), (t) => Math.max(1, u(0.008)) * (0.3 + 0.7 * Math.sin(Math.PI * t)), { bone: side, ...plain(mx(P.lip, P.lash, 0.45)) });
 
   // ---- the shade plane on the side away from the key (a painter's plane: temple, under the cheekbone,
@@ -309,7 +310,7 @@ export function head(pic, x, y, H, o = {}) {
       cL.set({ x: -mw * 0.12 * sm, y: -u(0.03) * sm }); cR.set({ x: mw * 0.12 * sm, y: -u(0.03) * sm });
       cM.set({ y: u(0.006) * Math.max(0, sm) });
       mb.set({ sy: 0.05 + op, sx: 1 + 0.1 * sm }); jb.set({ y: u(0.07) * op });
-      hb.set({ x: rest.x, y: rest.y + u(0.03) * (c.nod ?? 0), rot: c.roll ?? 0, sy: 1 - 0.06 * (c.nod ?? 0) });
+      hb.set({ x: rest.x, y: rest.y + u(0.03) * (c.nod ?? 0), rot: c.roll ?? 0, sx: o.wide ?? 1, sy: 1 - 0.06 * (c.nod ?? 0) });
       for (const L of locks) L.bone.set({ rot: 0.05 * Math.sin(t * 1.3 + L.phase) + (c.hairLean ?? 0) });
       return this;
     },
@@ -341,6 +342,7 @@ export function torso(pic, x, y, H, o = {}) {
   const wst = (yy) => 0.9 - 0.2 * Math.max(0, Math.min(1, (yy - 1.3) / 1.1));
   const half = [[0.15, 0.69], [0.42, 0.74], [0.72, 0.86], [0.88, 0.98], [0.93, 1.18], [0.9, 1.45], ...[1.8, 2.2, 2.6, 3.0].filter((v) => v < L).map((v) => [wst(v), v]), [wst(L), L]];
   pic.shape({ bone: ch, points: [...half, [0, L + 0.01], ...half.slice().reverse().map(([a, c]) => [-a, c])].map(([a, c]) => [u(a), u(c)]), ...cloth(P.shirt, P.shirtShade) });
+  clothes(pic, ch, half, L, u, P, o.top ?? {});
   if (o.veil) pic.shape({ bone: ch, points: [[-0.5, 0.3], [-0.66, 0.8], [-0.8, 1.3], [-0.3, 1.42], [0, 1.5], [0.3, 1.42], [0.8, 1.3], [0.66, 0.8], [0.5, 0.3]].map(([a, c]) => [u(a), u(c)]), ...cloth(P.veil ?? '#8a9a8c', P.veilShade ?? '#4a5450') });
   else if (o.hood !== false) {   // a hoodie: the neckline and its strings
     pic.shape({ bone: fr, points: SH.ribbon([[-0.3, 0.74], [0, 0.84], [0.3, 0.74]].map(([a, c]) => [u(a), u(c)]), () => Math.max(2, u(0.02)), { cap: { start: 'round', end: 'round' } }), color: mx(P.shirtShade, '#000000', 0.15), shade: null, round: 0, texture: null, strokes: false, edge: { rough: 0.5 }, receive: 0 });
@@ -349,7 +351,42 @@ export function torso(pic, x, y, H, o = {}) {
   return { bone: b, pose(yaw = 0, body = 0.45) {
     const a = yaw * body * Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a);
     nk.set({ sx: Math.hypot(ca, 1.05 * sa) });
-    ch.set({ sx: Math.hypot(ca, 0.42 * sa) });
+    ch.set({ sx: (o.build ?? 1) * Math.hypot(ca, 0.42 * sa) });
     fr.set({ x: u(0.3 * sa), sx: Math.max(0, ca) });
   } };
+}
+
+// What a shirt adds over the chest's shape (head units, front on, on the chest's bone): a motif inside the
+// silhouette (`half`: its right edge, top to bottom) and the neck of its kind.
+//   top: { kind: 'kaos' | 'kemeja' | 'koko' | 'daster' | 'hoodie', motif: 'polos' | 'garis' | 'kotak' | 'batik', color2 }
+export const TOPS = ['kaos', 'kemeja', 'koko', 'daster', 'hoodie'], MOTIFS = ['polos', 'garis', 'kotak', 'batik'];
+function clothes(pic, ch, half, L, u, P, top) {
+  const W = (yy) => { for (let i = 1; i < half.length; i++) if (half[i][1] >= yy) { const [a0, b0] = half[i - 1], [a1, b1] = half[i]; return a0 + (a1 - a0) * (yy - b0) / ((b1 - b0) || 1); } return half[half.length - 1][0]; };
+  const c2 = top.color2 ?? mx(P.shirt, '#f4ecdc', 0.55), flat = (color) => ({ color, shade: null, round: 0, texture: { amount: 0.4 }, strokes: false, edge: { rough: 0.9, pool: 0.15 }, receive: 0.3 });
+  const band = (y0, y1, x0 = null, x1 = null) => {   // a band across the chest between y0 and y1, kept inside it
+    const pts = [], n = 4; for (let i = 0; i <= n; i++) { const yy = y0 + (y1 - y0) * i / n, w = W(yy) - 0.03; pts.push([x1 === null ? w : Math.min(x1, w), yy]); }
+    for (let i = n; i >= 0; i--) { const yy = y0 + (y1 - y0) * i / n, w = W(yy) - 0.03; pts.push([x0 === null ? -w : Math.max(x0, -w), yy]); }
+    return pts.map(([a, b]) => [u(a), u(b)]);
+  };
+  const m = top.motif ?? 'polos';
+  if (m === 'garis') for (let yy = 1.0; yy < L - 0.1; yy += 0.32) pic.shape({ bone: ch, points: band(yy, yy + 0.12), ...flat(c2) });
+  if (m === 'kotak') {
+    for (let yy = 1.0; yy < L - 0.1; yy += 0.4) pic.shape({ bone: ch, points: band(yy, yy + 0.16), ...flat(mx(P.shirt, c2, 0.6)) });
+    for (let xx = -0.8; xx < 0.8; xx += 0.4) pic.shape({ bone: ch, points: band(0.95, L - 0.04, xx, xx + 0.16), ...flat(mx(P.shirt, c2, 0.45)) });
+  }
+  if (m === 'batik') for (let yy = 1.05; yy < L - 0.15; yy += 0.3) for (let xx = -0.75; xx < 0.8; xx += 0.3) {
+    const ox = xx + ((Math.round(yy / 0.3) % 2) ? 0.15 : 0); if (Math.abs(ox) > W(yy) - 0.12) continue;
+    pic.shape({ bone: ch, points: SH.blob(u(ox), u(yy), u(0.07), u(0.05), { seed: Math.round((xx + 2) * 50 + yy * 9), n: 8 }), ...flat(c2) });
+    pic.shape({ bone: ch, points: SH.blob(u(ox), u(yy), u(0.025), u(0.025), { seed: 3, n: 6 }), ...flat(mx(P.shirtShade, '#000000', 0.2)) });
+  }
+  const k = top.kind ?? 'kaos', dk = mx(P.shirtShade, '#000000', 0.2);
+  const line = (pts, w) => pic.shape({ bone: ch, points: SH.ribbon(pts.map(([a, b]) => [u(a), u(b)]), () => Math.max(1.5, u(w)), { cap: { start: 'round', end: 'round' } }), ...flat(dk) });
+  if (k === 'kaos') line([[-0.22, 0.72], [0, 0.82], [0.22, 0.72]], 0.025);
+  if (k === 'kemeja' || k === 'koko') {
+    line([[0, 0.8], [0, L - 0.05]], 0.012);                               // the placket
+    for (let yy = 1.0; yy < L - 0.2; yy += 0.35) pic.shape({ bone: ch, points: SH.blob(u(0.04), u(yy), u(0.018), u(0.018), { seed: 5, n: 6 }), ...flat(c2) });
+    if (k === 'kemeja') for (const s of [-1, 1]) pic.shape({ bone: ch, points: [[s * 0.06, 0.8], [s * 0.26, 0.7], [s * 0.3, 0.92], [s * 0.1, 0.98]].map(([a, b]) => [u(a), u(b)]), ...flat(mx(P.shirt, '#fff4e4', 0.15)), line: { width: Math.max(1, u(0.006)), color: dk } });
+    else pic.shape({ bone: ch, points: SH.ribbon([[-0.2, 0.72], [0, 0.78], [0.2, 0.72]].map(([a, b]) => [u(a), u(b)]), () => u(0.06), { cap: { start: 'round', end: 'round' } }), ...flat(mx(P.shirt, '#fff4e4', 0.2)) });
+  }
+  if (k === 'daster') line([[-0.3, 0.72], [0, 0.95], [0.3, 0.72]], 0.02);
 }
