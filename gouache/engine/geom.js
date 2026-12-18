@@ -405,6 +405,16 @@ export function buildStrokes(poly, frame, o, rnd) {
   const du = (L0 * 0.45) / dens, dv = (W0 * 0.5) / dens;
   const sd = distanceGrid(poly, W0 * 1.2 + 4, Math.max(0.75, Math.min(4, W0 * 0.2)));
   const ok = (q, m) => sd(q[0], q[1]) >= m;
+  // facets are laid in patches, as a painter loads one mix and lays several planes of it side by side
+  // in one direction: neighbours in a patch share the paint (the seed the ramp step reads) and a turn.
+  // One paint per stroke in even rows read as brick walls (bus wall, kitchen, every big ground).
+  const P = L0 * 2.6, patches = new Map();
+  const patchOf = (u, v) => {
+    const wu = u + Math.sin(v * 0.013 + 1.7) * P * 0.35, wv = v + Math.sin(u * 0.011 + 0.4) * P * 0.35;   // wavy borders, not a grid
+    const k = Math.floor(wu / P) * 7919 + Math.floor(wv / (P * 0.75));
+    if (!patches.has(k)) patches.set(k, { seed: rnd() * 1000, turn: rnd.signed(o.straight ? 0.1 : 0.3), share: 0.55 + rnd() * 0.35 });
+    return patches.get(k);
+  };
   const make = (Wb, Lb, kind) => {
     const out = [];
     // jittered rows with a random phase per row: a regular stagger reads as bricks/scales
@@ -412,12 +422,13 @@ export function buildStrokes(poly, frame, o, rnd) {
       for (let u = u0 - rnd() * du; u < u1; u += du * rnd.range(0.7, 1.3)) {
         const uu = u + rnd.signed(du * 0.45), vv = v + rnd.signed(dv * 0.5);
         const x = frame.cx + uu * ca - vv * sa, y = frame.cy + uu * sa + vv * ca;
-        const wid = Wb * rnd.range(0.8, 1.15);
+        const pa = facets ? patchOf(uu, vv) : null;
+        const wid = Wb * (facets ? rnd.range(0.7, 1.3) : rnd.range(0.8, 1.15));
         if (!ok([x, y], wid * (facets ? 0.3 : 0.42))) continue;   // facets are laid closer to the edge, never over it
         const blades = flow === 'blades';
         let ang = blades ? -Math.PI / 2 : flow === 'contour' || (facets && !o.straight) ? Math.atan2(y - frame.cy, x - frame.cx) + Math.PI / 2 : base;
-        ang += rnd.signed(jit);
-        let len = Lb * rnd.range(0.55, 1.4) * (blades ? rnd.range(0.45, 1.5) : 1);
+        ang += rnd.signed(jit) * (pa ? 0.5 : 1) + (pa ? pa.turn : 0);
+        let len = Lb * (pa ? rnd.range(0.5, 1.6) : rnd.range(0.55, 1.4)) * (blades ? rnd.range(0.45, 1.5) : 1);
         const dx = Math.cos(ang), dy = Math.sin(ang);
         while (len > wid * 1.1) {
           const e1 = [x - dx * len * 0.5, y - dy * len * 0.5], e2 = [x + dx * len * 0.5, y + dy * len * 0.5];
@@ -428,7 +439,8 @@ export function buildStrokes(poly, frame, o, rnd) {
         // random stroke direction (start end) so loads/tails don't all line up
         // (blades always start loaded at the root and lift off at the tip)
         if (!blades && rnd() < 0.5) ang += Math.PI;
-        out.push({ x, y, angle: ang, len, wid, kind: blades ? 3 : facets ? 4 : kind, seed: rnd() * 1000 });
+        const own = rnd() * 1000;
+        out.push({ x, y, angle: ang, len, wid, kind: blades ? 3 : facets ? 4 : kind, seed: pa && rnd() < pa.share ? pa.seed : own });
       }
     }
     // shuffle: painters don't lay strokes in raster order
