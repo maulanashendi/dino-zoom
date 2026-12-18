@@ -88,13 +88,17 @@ export const SCENES = {
     // boy in the hollow, her hair on the trunk above him (line 1). Camera keys sit on narrator lines.
     const P = randuPlate(), lf = life(ctx.dur, { seed: 1 }), L = ctx.L;
     const go = walk(L, ctx.dur, P);
-    const lid = K.aperture(P.pic, { bone: P.pic.root, kind: 'lid', w: 260, h: 90, from: [0.7, 0.03], rim: 6, color: '#0e1220' });
+    // the lid is a place in the crown's dark (its plane, 1.2), not a stencil on the screen: the camera rises
+    // and flies at it while it parts, and the bus inside grows with the same push (kit/aperture.js)
+    const lid = K.aperture(P.pic, { bone: P.crown, at: [640, -600], kind: 'lid', w: 240, h: 80, from: [0.7, 0.03], rim: 0.08, color: '#2f5a5c' });   // its lip is the crown's leaf paint
+    const span = [ctx.dur - 2.6, ctx.dur - 0.9], r = K.rate(span), ease = (a, b, t) => { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
     return { pics: [P.pic], frame(t) {
       act(P.pic, P.man, lf(t, { ...SQUAT, face: t < L(1) ? 'smile' : { ...K.exprOf('smile'), gaze: [0.5, -0.6] }, headTurn: t < L(1) ? 0 : -0.05, handN: { curl: 0.6, thumb: 0.5 } }));
       P.tick(t);
       // the dark of the crown parts like a lid, and the bus at midday is behind it (kit/aperture.js)
-      const cam = P.st.camera(go(t)); lid.bone.set({ x: cam.x, y: cam.y + 30 });
-      return { views: K.passage(lid, t, [ctx.dur - 1.2, ctx.dur - 0.08], { pic: P.pic, cam }), ui: U.fade(1 - t / 0.6) };
+      const cam = P.st.camera(go(t)), c = lid.center(), e = ease(ctx.dur - 3.8, span[0] + 0.15, t);   // the lid is in the middle when it parts
+      cam.x += (c[0] - cam.x) * e; cam.y += (c[1] - cam.y) * e; cam.zoom *= Math.exp(K.glide(t, ctx.dur - 3.8, span[0], r));
+      return { views: K.passage(lid, t, span, { pic: P.pic, cam }), ui: U.fade(1 - t / 0.6) };
     } };
   },
 
@@ -107,8 +111,9 @@ export const SCENES = {
     const A = { x: 0, y: 0, z: 0.1 }, Bc = { x: 0, y: 0, z: 0.35 }, C = { x: -20, y: 0, z: 0.55 }, D = { x: 0, y: 0, z: 0.75 }, E = { x: 0, y: 0, z: 1.3 };
     const go = K.M.keys([[-1.2, { ...A, zoom: 1.15, pan: [-430, -90] }], [L(0, 0.08), { ...A, z: 0.16, zoom: 1.15, pan: [-380, -80] }, 'io'],
       [L(0, 0.6), { ...Bc, zoom: 1.2, pan: st.aim(head, Bc, [0.56, 0.42]) }, 'io'], [L(1, 0), { ...C, zoom: 1.25, pan: st.aim([head[0], head[1] + 150], C, [0.5, 0.5]) }, 'cr']]);
-    const close = K.M.keys([[L(3, 0.42), { ...D, zoom: 1.2, pan: st.aim(head, D, [0.5, 0.48]) }], [ctx.dur - 2.6, { ...D, z: 1.05, zoom: 1.4, pan: st.aim(eye, { ...D, z: 1.05 }, [0.5, 0.5]) }, 'io'],
-      [ctx.dur, { ...E, zoom: 2.4, pan: st.aim(eye, E, [0.5, 0.5]) }, 'in']]);
+    // into his pupil: one push that never stops; the tampah inside grows with it (kit/aperture.js)
+    const span = [ctx.dur - 2.9, ctx.dur - 0.9], PO = { s0: 1 / 6 }, r = K.rate(span, PO), ease = (a, b, t) => { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
+    const close = K.M.keys([[L(3, 0.42), { ...D, zoom: 1.2, pan: st.aim(head, D, [0.5, 0.48]) }], [ctx.dur, { ...E, zoom: 1.5, pan: st.aim(eye, E, [0.5, 0.5]) }, 'io']]);
     const pov = K.M.keys([[L(1, 0), { x: 800, y: 450, zoom: 1.0 }], [L(3, 0.42), { x: 800, y: 440, zoom: 1.22 }, 'io']]);
     const sp = (a, b, t) => Math.max(0, Math.min(1, (t - a) / (b - a)));
     return { pics: [B.pic, Ph.pic], frame(t) {
@@ -117,9 +122,10 @@ export const SCENES = {
         return { views: [{ pic: Ph.pic, cam: pov(t) }] };
       }
       const late = t >= L(3, 0.42), up = sp(L(3, 0.5), L(3, 0.7), t);
-      B.tick(t, { noBlink: t > ctx.dur - 2.6, face: late ? { lid: 0.45 - 0.55 * up, gaze: [0.15 - 0.55 * up, 0.95 - 1.15 * up], brow: 0.25 * up, smile: 0.35 * sp(L(3, 0.75), L(3, 0.95), t), pupil: 1 + 0.35 * sp(ctx.dur - 3, ctx.dur - 2, t) } : {} });
+      B.tick(t, { noBlink: t > ctx.dur - 3.6, face: late ? { lid: 0.45 - 0.55 * up, gaze: [0.15 - 0.55 * up, 0.95 - 1.15 * up], brow: 0.25 * up, smile: 0.35 * sp(L(3, 0.75), L(3, 0.95), t), pupil: 1 + 0.35 * sp(ctx.dur - 3, ctx.dur - 2, t) } : {} });
       const cam = st.camera(late ? close(t) : go(t));
-      return { views: K.passage(B.ap, t, [ctx.dur - 1.8, ctx.dur - 0.1], { pic: B.pic, cam }) };
+      if (late) { const c = B.ap.center(), e = ease(ctx.dur - 4.4, span[1], t); cam.x += (c[0] - cam.x) * e; cam.y += (c[1] - cam.y) * e; cam.zoom *= Math.exp(K.glide(t, ctx.dur - 4.4, span[0], r)); }
+      return { views: K.passage(B.ap, t, span, { pic: B.pic, cam }, 'next', PO) };
     } };
   },
 

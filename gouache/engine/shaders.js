@@ -196,8 +196,14 @@ void main() {
   vec4 T17 = texelFetch(uShapes, ivec2(17, vShape), 0), T18 = texelFetch(uShapes, ivec2(18, vShape), 0);
   if (T17.a > 0.5 && uHasPortal == 1) {
     vec2 suv = gl_FragCoord.xy / vec2(textureSize(uPortal, 0));
-    float rimK = smoothstep(-max(T18.a, 0.01), 0.0, de) * T7.y;
-    vec3 pc = mix(texture(uPortal, suv).rgb, T0.rgb * (0.85 + 0.3 * toothL), rimK);
+    // the hole's own edge sits inside the mesh's and wanders (two scales of noise, shape-local so it
+    // grows with the hole and never swims); between them a lip of the shape's paint, dry where it meets
+    // the hole: it breaks on the paper's tooth and pools darker at its inner edge
+    float R = max(T18.a, 0.01), pn = N(lp * (1.0 / 90.0) + 71.0).r * 0.65 + N(lp * (1.0 / 22.0) + 13.0).g * 0.35;
+    float eD = vD + R * 0.55 + (pn - 0.5) * R * 1.1, fw = max(fwidth(vD), 1e-4);
+    float rimK = smoothstep(-fw, fw, eD + (toothL - 0.55) * R * 0.35);
+    vec3 lip = T0.rgb * (0.8 + 0.35 * toothL) * mix(1.0, 0.6, smoothstep(R * 0.3, 0.0, eD) * T7.y);
+    vec3 pc = mix(texture(uPortal, suv).rgb, lip, rimK);
     oColor = vec4(pc * cov, cov);
     oEmit = vec4(texture(uPortalE, suv).rgb * (1.0 - rimK) * cov, cov);
     return;

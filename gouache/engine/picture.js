@@ -153,7 +153,7 @@ export class Picture {
     if (o.grade) { set(19, [...hex(o.grade.color), o.grade.amount ?? 1]); p[14 * 4 + 3] = o.grade.from; p[15 * 4 + 3] = o.grade.to; }   // a second paint further down (local y)
     if (o.reflect) set(20, [...hex(o.reflect.color), o.reflect.amount ?? 0.6]);   // the ground's colour in the shade side
     p[16 * 4 + 3] = o.floor ? 1 : 0;
-    if (o.portal) { p[17 * 4 + 3] = 1; p[18 * 4 + 3] = o.portal.rim ?? 6; }   // an aperture: the view's inner picture shows through it (rim: px of own paint)                          // lies on the ground: projected per vertex
+    if (o.portal) { p[17 * 4 + 3] = 1; p[18 * 4 + 3] = Math.min(o.portal.rim ?? 6, 0.85 * -Math.min(...mesh.d)); }   // the lip must fit in the edge band (a sharp tip narrows it)   // an aperture: the view's inner picture shows through it (rim: px of own paint)                          // lies on the ground: projected per vertex
     p[12 * 4 + 3] = o.wash ?? 0;                              // thin wet paint: paper through it, granulation, backruns, a dried edge
     p[10 * 4 + 2] = st.length ? 1 : 0;
     p[10 * 4 + 3] = (o.strokes && o.strokes.contrast) ?? 1;   // how much strokes differ from each other

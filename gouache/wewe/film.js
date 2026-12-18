@@ -5,6 +5,7 @@
 //   film.html            plays with the voice (click to start)
 //   film.html?t=123.4    one frame;  ?scene=gang&lt=3  a time inside one scene
 import { Renderer } from '../engine/index.js';
+import * as K from '../kit/index.js';
 import { W, H } from './sets.js';
 import { SCENES } from './scenes.js';
 
@@ -58,7 +59,9 @@ function frame(t) {
   // an aperture into the next scene (kit/aperture.js passage): 'next' is that scene's own first view,
   // at its own time (negative until it begins)
   const next = () => { const i = tl.scenes.indexOf(s), n = tl.scenes[(i + 1) % tl.scenes.length]; return instance(n).frame(t - n.start, n.end - n.start).views[0]; };
-  const views = f.views.map((v) => (v === 'next' ? next() : v.inner === 'next' ? { ...v, inner: next() } : v)).map((v) => {
+  // a passage's nest (kit/aperture.js) scales the inner view's own camera about the hole
+  const nested = (iv, n) => ({ ...iv, cam: K.nest(iv.cam, n) });
+  const views = f.views.map((v) => (v === 'next' ? next() : v.next ? nested(next(), v.nest) : v.inner ? { ...v, inner: nested(v.inner === 'next' ? next() : v.inner, v.nest) } : v.nest ? nested(v, v.nest) : v)).map((v) => {
     // cam.zoom 1 = the whole picture's width fills the view (in a phone's screen too)
     const r = v.rect ?? [0, 0, W, H];
     const z = sc * (r[2] / W), inner = v.inner ? { picture: v.inner.pic, cam: { x: v.inner.cam.x, y: v.inner.cam.y, zoom: (v.inner.cam.zoom ?? 1) * z } } : null;   // an aperture's next picture (kit/aperture.js)

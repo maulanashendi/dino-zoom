@@ -89,7 +89,7 @@ export function randuPlate() {
   const tp = st.at(1.12, 340); st.plane(1.12); paintedTripod(pic, tp.x, tp.y, 1.1 * tp.s);
   tufts(1.25, [80, 1250, 1620]); banana(1.0, 1780, 360); tufts(0.9, [330, 1100]);
   // the crown's near side: dark masses over the top of the frame, and the dark the camera rises into at the end
-  st.plane(1.2); K.canopy(pic, [-700, -560, 2300, -300], { paint: K.LEAVES.near, n: 34, size: 260, stroke: 22, seed: 8 });
+  const crown = st.plane(1.2); K.canopy(pic, [-700, -560, 2300, -300], { paint: K.LEAVES.near, n: 34, size: 260, stroke: 22, seed: 8 });
   pic.shape({ points: [[-1500, -2600], [3100, -2600], [3100, -450], [2300, -400], [1500, -440], [700, -395], [-100, -440], [-900, -400], [-1500, -450]], color: '#12182a', shade: null, round: 0, texture: { amount: 0.8 }, strokes: false, edge: { rough: 4 }, receive: 0 });
   boughs.push(K.bough(pic, [[1750, -420], [1420, -330], [1180, -200]], { w: 30, paint: K.LEAVES.near, leaf: 120, n: 9, vines: 4, seed: 72 }),
     K.bough(pic, [[-360, -380], [0, -300], [260, -160]], { w: 30, paint: K.LEAVES.near, leaf: 120, n: 9, vines: 4, seed: 73 }));
@@ -106,7 +106,7 @@ export function randuPlate() {
     heaven.at[0] = -250 - 5 * t;                                   // the clouds drift
     hang(1, t); K.stir(boughs, t); fall(t); sways.forEach((f, i) => f(0.02 * Math.sin(t * 0.9 + i * 1.3))); K.animate(pic, t);
   };
-  return { pic, st, man, B, tick, W, H, her: hp, boy: [B.hollow[0] - 40, gy - 150] };
+  return { pic, st, man, B, tick, W, H, her: hp, boy: [B.hollow[0] - 40, gy - 150], crown: crown.b };
 }
 
 // The camera of scene 1, keyed on its narrator lines (L(i, f) = the time at fraction f of line i):
@@ -117,8 +117,7 @@ export function walk(L, dur, P) {
   return K.M.keys([[0, { x: 60, y: 0, z: -1.0, zoom: 1, pan: [-40, -10] }], [L(0, 0.55), { x: 40, y: 10, z: -0.4, zoom: 1, pan: [-30, 60] }, 'cr'],
     [L(0, 1), { x: 15, y: 20, z: 0.2, zoom: 1, pan: st.aim(P.boy, { x: 15, y: 20, z: 0.2 }, [0.5, 0.52]) }, 'cr'], [L(1, 0.14), { ...A, zoom: 1, pan: st.aim(P.boy, A, [0.5, 0.42]) }, 'cr'],
     [L(1, 0.22), { ...A, z: 0.54, zoom: 1, pan: st.aim(P.boy, { ...A, z: 0.54 }, [0.5, 0.42]) }, 'io'],
-    [L(1, 0.74), { ...C, zoom: 1, pan: st.aim(P.her, C, [0.56, 0.42]) }, 'io'], [dur - 2.1, { ...D, zoom: 1, pan: st.aim(P.her, D, [0.6, 0.5]) }, 'io'],
-    [dur - 1.25, { ...D, y: -420, zoom: 1, pan: [40, -1500] }, 'in'], [dur, { ...D, y: -440, zoom: 1.05, pan: [40, -1540] }, 'linear']]);   // in the dark by then: scene 1 opens the next out of it (kit/aperture.js)
+    [L(1, 0.74), { ...C, zoom: 1, pan: st.aim(P.her, C, [0.56, 0.42]) }, 'io'], [dur, { ...D, zoom: 1, pan: st.aim(P.her, D, [0.6, 0.5]) }, 'io']]);   // no stop: scene 1 flies on into the crown's dark (wewe/scenes.js, kit/aperture.js)
 }
 // The solo page plays it on the film's own line times.
 export function plate() {

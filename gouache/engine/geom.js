@@ -253,12 +253,32 @@ export function buildShapeMesh(points, o = {}) {
   const tMin = ray.map((_, i) => { let m = Infinity; for (let k = -3; k <= 3; k++) m = Math.min(m, ray[(i + k + n0) % n0]); return m; });
   const thick = tMin.map((t) => Math.min(t * 0.5, 1e4));   // local half-thickness
   const wIn = tMin.map((t) => Math.max(0.15, Math.min(inW, 0.42 * t)));
-  // every inner point must lie inside: one outside makes the band ring stick out of the shape
-  const inner = poly.map((p, i) => {
-    let q = [p[0] - N[i][0] * wIn[i], p[1] - N[i][1] * wIn[i]];
-    if (!pointInPoly(q, poly)) { wIn[i] = 0.15; q = [p[0] - N[i][0] * 0.15, p[1] - N[i][1] * 0.15]; }
-    return q;
-  });
+  // every inner point must lie inside: one outside makes the band ring stick out of the shape.
+  // A ring that still folds (sharp tips) is tried again narrower (f): a narrower band keeps the
+  // ragged, pooled edge; only if even a thin one folds does the silhouette itself fill (below)
+  const ringAt = (f) => {
+    const w = wIn.map((x) => x * f);
+    const q = poly.map((p, i) => {
+      let r = [p[0] - N[i][0] * w[i], p[1] - N[i][1] * w[i]];
+      if (!pointInPoly(r, poly)) { w[i] = 0.15; r = [p[0] - N[i][0] * 0.15, p[1] - N[i][1] * 0.15]; }
+      return r;
+    });
+    let rg = q, rev = false;
+    if (area(rg) < 0) { rg = q.slice().reverse(); rev = true; }
+    const it = earClip(rg);
+    let triA = 0;
+    for (let k = 0; k < it.length; k += 3) {
+      const a = rg[it[k]], b = rg[it[k + 1]], c = rg[it[k + 2]];
+      triA += Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2;
+      if (!pointInPoly([(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3], poly)) return null;
+    }
+    if (triA > Math.abs(area(rg)) * 1.02 + 1) return null;
+    return { w, q, rg, rev, it };
+  };
+  let R0 = null;
+  for (const f of [1, 0.5, 0.25, 0.12]) if ((R0 = ringAt(f))) break;
+  if (R0) for (let i = 0; i < n; i++) wIn[i] = R0.w[i];
+  const inner = R0 ? R0.q : poly.map((p, i) => [p[0] - N[i][0] * 0.15, p[1] - N[i][1] * 0.15]);
   const outer = poly.map((p, i) => [p[0] + N[i][0] * outW, p[1] + N[i][1] * outW]);
 
   // thk per vertex: the fragment shader limits the ragged edge by it, or the edge noise eats
@@ -276,27 +296,18 @@ export function buildShapeMesh(points, o = {}) {
     tris.push(I[i], I[j], S[i], S[i], I[j], S[j]);
     tris.push(S[i], S[j], O[i], O[i], S[j], O[j]);
   }
-  // interior: ear clip inner ring (orientation may flip on degenerate rings; fix)
-  let ring = inner, map = I;
-  if (area(ring) < 0) { ring = inner.slice().reverse(); map = I.slice().reverse(); }
-  let it = earClip(ring);
-  // a folded inner ring (sharp tips, tight bends) ear-clips into triangles outside the
-  // silhouette. Then triangulate the silhouette itself: always simple, and its vertices
-  // keep the inner depth -wIn so the fill stays solid (only the band ring makes the edge).
-  let spill = false, triA = 0;
-  for (let k = 0; k < it.length && !spill; k += 3) {
-    const a = ring[it[k]], b = ring[it[k + 1]], c = ring[it[k + 2]];
-    triA += Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2;
-    if (!pointInPoly([(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3], poly)) spill = true;
-  }
-  if (spill || triA > Math.abs(area(ring)) * 1.02 + 1) {
+  // interior: the inner ring ear-clipped (ringAt checked it stays inside the silhouette)
+  if (!R0) {
+    // even a thin ring folds: triangulate the silhouette itself (always simple); its vertices keep
+    // the inner depth so the fill stays solid
     const C = poly.map((p, i) => push(p, -wIn[i], [0, 0], thick[i]));
     for (const k of earClip(poly)) tris.push(C[k]);
     return { pos, d, nrm, tris, thk, poly, frame: frameOf(poly, o.angle) };
   }
+  const map = R0.rev ? I.slice().reverse() : I;
   // interior vertices: own copies with zero normal so rim/edge terms vanish inside
-  const C = ring.map((p, k) => { const j = I.indexOf(map[k]); return push(p, -wIn[j], [0, 0], thick[j]); });
-  for (const k of it) tris.push(C[k]);
+  const C = R0.rg.map((p, k) => { const j = I.indexOf(map[k]); return push(p, -wIn[j], [0, 0], thick[j]); });
+  for (const k of R0.it) tris.push(C[k]);
   return { pos, d, nrm, tris, thk, poly, frame: frameOf(poly, o.angle) };
 }
 

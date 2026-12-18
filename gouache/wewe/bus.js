@@ -114,7 +114,7 @@ export function busPlate() {
   pic.shape({ bone: bust.bone, points: rrect(-60, 560, 50, 700, 14).map(([x, y]) => [x, y]), color: '#1c1e26', shade: null, round: 0, texture: { amount: 0.3 }, strokes: false, edge: { rough: 1 }, receive: 0.2 });
   pic.light({ x: fx - 10, y: fy + 560, z: 60, color: '#d8ecff', intensity: 0.7, range: 420, rim: 0.4, floor: 0 });
   // the pupil that opens into the kitchen (scene 3): his near eye
-  const ap = K.aperture(pic, { bone: face.pupil(0), w: face.eyes[0].ri * 0.4, h: face.eyes[0].ri * 0.4, from: 0, rim: 4, color: '#1c1014' });
+  const ap = K.aperture(pic, { bone: face.pupil(0), w: face.eyes[0].ri * 0.4, h: face.eyes[0].ri * 0.4, from: 0, rim: 0.07, color: '#5a3622' });   // its lip is the iris's dark ring
   // ---- near: the seat in front of his, its grab bar, a pole by the aisle
   st.plane(1.05);
   pic.shape({ points: rrect(980, 760, 2200, 1500, 80), ramp: DAY.seat.map((c) => mx(c, '#1a2a34', 0.35)), rampVariety: 0.8, shade: { mode: 'cut', at: 0.1 }, round: 0.7, texture: { amount: 0.9 }, strokes: { flow: 'facet', size: 18, len: 2 }, edge: { rough: 1.6 }, receive: 0.2 });
