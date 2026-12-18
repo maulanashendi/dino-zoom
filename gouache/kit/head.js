@@ -206,9 +206,16 @@ export function head(pic, x, y, H, o = {}) {
   const cornerSkin = (px) => { const q = px / mw; return q < 0 ? [cM, cL, clamp(-q) ** 1.5] : [cM, cR, clamp(q) ** 1.5]; };
   const inside = []; for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; inside.push([Math.cos(a) * mw * 0.9, (Math.sin(a) > 0 ? 1 : 0.35) * Math.sin(a) * u(0.07)]); }
   pic.shape({ bone: mb, points: inside, ...plain(o.maw ?? '#4a2028', { texture: { amount: 0.3 }, edge: { rough: 0.6, inner: 2 } }) });
-  pic.shape({ bone: mb, points: inside.filter(([, yy]) => yy <= 0.001).map(([xx, yy]) => [xx * 0.85, yy * 0.7]).concat([[mw * 0.7, u(0.012)], [-mw * 0.7, u(0.012)]]), ...plain(o.teeth ?? '#efe8de', { edge: { rough: 0.4, inner: 1.5 } }) });
+  if (o.teeth === 'sharp') for (const top of [true, false]) {   // a row of points, upper and lower
+    const row = [], n = 7, yb = top ? -u(0.05) : u(0.06), dir = top ? 1 : -1;
+    for (let i = 0; i <= n * 2; i++) { const xx = -mw * 0.8 + 1.6 * mw * i / (n * 2); row.push([xx, yb + (i % 2 ? dir * u(0.05) : 0)]); }
+    row.push([mw * 0.8, yb - dir * u(0.02)], [-mw * 0.8, yb - dir * u(0.02)]);
+    pic.shape({ bone: mb, points: row, ...plain('#e6dcc4', { edge: { rough: 0.4, inner: 1.2 } }) });
+  } else pic.shape({ bone: mb, points: inside.filter(([, yy]) => yy <= 0.001).map(([xx, yy]) => [xx * 0.85, yy * 0.7]).concat([[mw * 0.7, u(0.012)], [-mw * 0.7, u(0.012)]]), ...plain(o.teeth ?? '#efe8de', { edge: { rough: 0.4, inner: 1.5 } }) });
   pic.shape({ bone: jb, points: SH.blob(0, u(0.028), mw * 0.62, u(0.02), { seed: 80, n: 10 }), color: mx(P.skin, P.lip, 0.4), shade: null, round: 0, texture: { amount: 0.3 }, strokes: false, edge: { rough: 0.7, soft: 1.5 }, receive: 0.3 });
   const lipPath = []; for (let i = 0; i <= 10; i++) { const q = -1 + 2 * i / 10; lipPath.push([q * mw, u(0.006) * (1 - q * q) - u(0.004)]); }
+  // a torn grin: the mouth's line carries on up into the cheeks, a cut that was never a mouth
+  if (o.torn) for (const s of [-1, 1]) pic.shape({ bone: s < 0 ? cL : cR, points: SH.ribbon([[s * mw * 0.9, 0], [s * mw * 1.5, -u(0.03)], [s * mw * 2.1, -u(0.09)]], (t) => Math.max(1.2, u(0.012)) * (1 - t) + 0.5, { cap: { start: 'round', end: 'point' } }), ...plain(mx(P.lip, P.lash, 0.6)) });
   pic.shape({ skin: (px) => cornerSkin(px), points: SH.ribbon(lipPath, (t) => Math.max(1.4, u(0.011)) * (0.45 + 0.55 * Math.sin(Math.PI * t)), { cap: { start: 'point', end: 'point' } }), ...plain(mx(P.lip, P.lash, 0.45)) });
   // ---- a goatee and moustache, depth-skinned (they turn with the chin)
   if (o.beard) {
@@ -335,7 +342,7 @@ export function torso(pic, x, y, H, o = {}) {
   const half = [[0.15, 0.69], [0.42, 0.74], [0.72, 0.86], [0.88, 0.98], [0.93, 1.18], [0.9, 1.45], ...[1.8, 2.2, 2.6, 3.0].filter((v) => v < L).map((v) => [wst(v), v]), [wst(L), L]];
   pic.shape({ bone: ch, points: [...half, [0, L + 0.01], ...half.slice().reverse().map(([a, c]) => [-a, c])].map(([a, c]) => [u(a), u(c)]), ...cloth(P.shirt, P.shirtShade) });
   if (o.veil) pic.shape({ bone: ch, points: [[-0.5, 0.3], [-0.66, 0.8], [-0.8, 1.3], [-0.3, 1.42], [0, 1.5], [0.3, 1.42], [0.8, 1.3], [0.66, 0.8], [0.5, 0.3]].map(([a, c]) => [u(a), u(c)]), ...cloth(P.veil ?? '#8a9a8c', P.veilShade ?? '#4a5450') });
-  else {
+  else if (o.hood !== false) {   // a hoodie: the neckline and its strings
     pic.shape({ bone: fr, points: SH.ribbon([[-0.3, 0.74], [0, 0.84], [0.3, 0.74]].map(([a, c]) => [u(a), u(c)]), () => Math.max(2, u(0.02)), { cap: { start: 'round', end: 'round' } }), color: mx(P.shirtShade, '#000000', 0.15), shade: null, round: 0, texture: null, strokes: false, edge: { rough: 0.5 }, receive: 0 });
     for (const s of [-1, 1]) pic.shape({ bone: fr, points: SH.ribbon([[s * 0.12, 0.95], [s * 0.14, 1.2], [s * 0.12, 1.42]].map(([a, c]) => [u(a), u(c)]), () => Math.max(2, u(0.022)), { cap: { start: 'round', end: 'round' } }), color: '#efe4d4', shade: null, round: 0, texture: null, strokes: false, edge: { rough: 0.5 }, receive: 0 });
   }

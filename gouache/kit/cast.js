@@ -154,3 +154,30 @@ export function figure(pic, name, x, y, h, o = {}) {
   hair?.front();
   return Object.assign(man, meta, { rig: 'human', hair, h: hh, x, y, tick(trail = 0) { hairFollow(man, trail); } });
 }
+
+// Close-ups (owner, 2026-12-18): every member of the cast as a turning head on a chest with front arms
+// (kit/upper.js), from one catalog of features shared by manusia and setan. A person picks ordinary
+// ones; a setan breaks a person's face or hand in one way more: eyes (no iris, sunk in sockets, lit),
+// hands (fingers too long, claws), the mouth (too wide, a torn grin, sharp teeth), the arms (too long).
+//   K.closeup(pic, 'wewe', x, y, H, extra).pose({ yaw, L, R, ...face }, t)
+import { upper } from './upper.js';
+import { FACES } from './face.js';
+const skinOf = (k) => { const p = { ...BASE, ...MANUSIA[k].persona.paint }; return { skin: p.skin, shirt: p.shirt, shirtShade: p.shirtShade }; };
+export const CLOSE = {
+  bapak: { P: { ...skinOf('bapak'), hair: '#2a1c26' }, hair: 'lank', age: 0.3, sleeve: 0.5 },
+  kakek: { P: { ...skinOf('kakek'), hair: '#c4c4bc', hairShade: '#7a7a74', cap: '#2a2238' }, hair: 'bald', cap: 'peci', beard: true, age: 0.9, sleeve: 1 },
+  ibu: { P: { ...skinOf('ibu'), veil: '#c88a90', veilShade: '#7a4a60' }, hair: 'veil', sleeve: 1 },
+  pemuda: { P: skinOf('pemuda'), hair: 'short', sleeve: 0.45, hood: true },
+  anak: { P: skinOf('anak'), hair: 'short', eye: 1.2, locks: 7, sleeve: 0.35, hands: { len: 0.85 } },
+  kunti: { ...FACES.kunti, P: { ...FACES.kunti.P, shirt: '#e8e6de', shirtShade: '#a8acb0' }, sleeve: 1, glow: 0.3, hands: { len: 1.25, thick: 0.85, claws: true, nail: '#e8e2d2' } },
+  wewe: { ...FACES.wewe, P: { ...FACES.wewe.P, shirt: '#3a3848', shirtShade: '#1e1c28' }, sleeve: 0.2, arms: 1.3, mouth: 1.25, torn: true, teeth: 'sharp',
+    hands: { len: 1.55, thick: 0.75, claws: true, nail: '#3a3020' } },
+  genderuwo: { P: { skin: '#5a3440', skinShade: '#2a1a30', lip: '#2a1420', blush: '#5a3440', hair: '#4a2a3c', hairShade: '#30192e', iris: '#ffb838', irisDark: '#7a3a10', white: '#1c1020', lash: '#1a0e18', shirt: '#4a2a3c', shirtShade: '#30192e' },
+    hair: 'short', locks: 14, sockets: 0.6, glow: 0.7, mouth: 1.35, teeth: 'sharp', sleeve: 0.5, arms: 1.15, hands: { thick: 1.45, claws: true, nail: '#2a2020' } },
+  tuyul: { P: { skin: '#b4c4b0', skinShade: '#56687a', lip: '#6a5a6a', blush: '#b4c4b0', white: '#16101c', iris: '#e8402c', irisDark: '#6a1010', lash: '#2a2a3a', shirt: '#b4c4b0', shirtShade: '#56687a' },
+    hair: 'bald', eye: 1.75, glow: 0.5, mouth: 0.8, sleeve: 0, hands: { len: 0.85 } },
+  // the pocong: a corpse's face in the shroud, the arms bound inside it
+  pocong: { P: { skin: '#8fa08c', skinShade: '#44505e', lip: '#3a3040', blush: '#8fa08c', white: '#1a1424', iris: '#d8402c', irisDark: '#5a1010', lash: '#1a1424',
+    veil: '#d9dccf', veilShade: '#7d86a0', shirt: '#d9dccf', shirtShade: '#7d86a0' }, hair: 'veil', sockets: 0.9, eye: 0.8, glow: 0.4, armless: true },
+};
+export const closeup = (pic, name, x, y, H, extra = {}) => upper(pic, x, y, H, { ...CLOSE[name], ...extra, P: { ...CLOSE[name].P, ...(extra.P ?? {}) } });

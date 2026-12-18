@@ -30,7 +30,8 @@ kit/            reusable objects built on the engine (like ../src/kit/): palette
                 the live overlay, a broken feed, the dive into it), build (walls: gedek, papan, plester; frames,
                 windows with shutters, doors on hinges, genteng / seng roofs, a kampung house), rope (hair that acts:
                 strands skinned over a chain of bones, laid along paths: hang, reach, wrap, drawn up), head (a head that
-                turns from profile to front in one shot, with the face rig; torso: neck and shoulders under it). Scenes import kit/index.js
+                turns from profile to front in one shot, with the face rig; torso: neck and shoulders under it), upper (the
+                waist up for close-ups: the turning head, a chest, arms solved in 3D, front hands). Scenes import kit/index.js
 night.js        the night test picture, composed only from the kit (+ the skin test blob)
 horror.js/.html a 12 s horror film: a graveyard at night, a man with a lantern and a pocong that hops
                 (kit/figure.js), dark DREAD paints; acting() is the timeline (solo page; ?t=7.3 one frame,
@@ -43,6 +44,9 @@ hair.html, hair-sheet.js  the hair sheet: the wewe's hair hangs, reaches Bayu's 
                 drawn up into the leaves (t 0..9.5)
 turn.html, turn-sheet.js  the turning-head sheet: rows of characters, columns of yaw -1..1 (?set=b the child and the
                 setan, ?turn=1 all turning, ?one=bayu one big head turning with expressions over t 0..8)
+upper.html, upper-sheet.js  close-up gestures: a phone held up, a hand over the mouth, stop, pointing, a kuntilanak
+                reaching at the camera (?one=N one big, ?turn=1)
+closeup.html, closeup-sheet.js  the whole cast in close-up (K.closeup), people above, setan below (?one=wewe, ?turn=1)
 face.html, face-sheet.js  the front-face sheet: turns and expressions, blinking (?ap=1: face 0's pupil opens onto a
                 little day picture, t 1..4)
 cast.html, cast-sheet.js  the cast sheet: every figure of kit/cast.js in the look, people above, setan below,
@@ -373,7 +377,10 @@ K.bust(pic, x, y, H, { P, turn, veil, hood, len }); K.letters(pic, '23', x, y, s
 K.face(pic, x, y, H, { ...K.FACES.kunti | K.FACES.wewe, turn })   // setan close-ups: sockets, cover (hair over the face), hair: 'long' (a curtain)
 const hd = K.head(pic, x, y, H, { P, hair: 'short' | 'lank' | 'long' | 'veil' | 'bald', cap: 'peci', beard, age, eye, sockets, cover, iris: false, glow, bone })
 hd.pose({ yaw /* -1 profile left .. 1 profile right */, ...K.face's controls }, t); hd.at(X, y) -> where a point of the head is now
-K.torso(pic, x, y, H, { P, veil, len }).pose(yaw, body)   // neck and shoulders under a turning head; they turn by `body` of its yaw
+K.torso(pic, x, y, H, { P, veil, hood, len }).pose(yaw, body)   // neck and shoulders under a turning head; they turn by `body` of its yaw
+const up = K.upper(pic, x, y, H, { P, sleeve, arms, armless, hood, hands: { len, thick, claws, nail }, ...K.head's }); up.hand('L' | 'R') -> palm bone
+up.pose({ yaw, body, L: { at: [X, Y, Z], elbow: [X, Y, Z], hand: { curl, spread, thumb, point, palm, up, rot } }, R, ...face }, t)   // head units, body frame, Z at the viewer
+K.closeup(pic, 'wewe', x, y, H, extra)   // anyone of the cast from K.CLOSE: one feature catalog for both classes (eyes, hands, mouth: mouth, torn, teeth: 'sharp', arms)
 const scr = K.screen(pic, { bone, at, w, kind: 'phone' | 'laptop', aspect, fit }); const feed = scr.live({ rows, hot }); feed.set({ viewers, scroll, show })
 scr.glitch(k, t); scr.nest(view) -> { s, h }; scr.covers(view); cam = K.dive(scr, t, [t0, t1], cam)   // a view: { pic, cam, inner: { pic, cam } | 'next', nest }
 K.wall(pic, [x0, y0, x1, y1], { kind: 'gedek' | 'papan' | 'plester', paint: 'maghrib' | 'day' | 'night' | {...}, cell }); K.frame(pic, box, { w, sill })
@@ -424,6 +431,12 @@ scaled to this frame's width), features on anchors (eyes, brows, mouth, ears, lo
 they face the viewer, folded away when they face away) and the profile (forehead, nose, lips, chin drawn
 once from the side on a bone scaled by sin a). The skull is painted in the hair's paint and the face is a
 mask of skin over it, so the hairline turns by itself.
+Close-ups (`kit/upper.js`, `K.closeup`): the chest turns less than the head; each arm is two-bone IK in 3D,
+projected with a little perspective (a hand reaching at the camera grows), drawn as short tubes on bones at
+the projected joints, built twice (behind and in front of the chest; one folds away by where the hand is).
+Hands are front on: a curl foreshortens the fingers toward the palm. A setan is a person's features with
+one broken (`CLOSE` in kit/cast.js): no iris, sockets, lit eyes, fingers too long, claws, a torn grin, sharp
+teeth, arms too long, a pocong armless in its shroud.
 
 **Acting** (`kit/motion.js`, `kit/breath.js`, `poseHuman`/`reachMouth` in human.js, `posePocong` in figure.js)
 (owner, 2026-12-17: animation is judged by an LLM judge each round, at least 10 rounds). Meshes are

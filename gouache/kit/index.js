@@ -12,7 +12,7 @@ export * as M from './motion.js';
 export { breath } from './breath.js';
 export { ink, hatch, crayon, scribble, outline, dab, INK } from './ink.js';
 export { GAITS, gaitOf, legUnit, mover, stride, stepsToDist } from './gait.js';
-export { figure, hairFollow, CAST, MANUSIA, SETAN, BASE } from './cast.js';
+export { figure, hairFollow, CAST, MANUSIA, SETAN, BASE, CLOSE, closeup } from './cast.js';
 export { stage } from './stage.js';
 export { bough, stir, thicket, canopy, leafFall, LEAVES } from './thicket.js';
 export { aperture, passage, nest, glide, rate } from './aperture.js';

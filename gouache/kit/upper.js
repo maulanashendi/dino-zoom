@@ -1,7 +1,8 @@
 // A person from the waist up, front on or turned, for close-ups: the turning head (kit/head.js) on a
 // chest that turns less, two arms solved in 3D and two hands seen from the front (owner, 2026-12-18:
 // the side-view rig cannot hold a phone to the camera or cover its mouth in a front close-up).
-//   const up = K.upper(pic, x, y, H, { P, sleeve: 0 .. 1 (bare .. to the wrist), ...K.head's options })
+//   const up = K.upper(pic, x, y, H, { P, sleeve: 0 .. 1 (bare .. to the wrist), arms (length), armless,
+//     hands: { len, thick, claws, nail }, ...K.head's options })   // K.closeup(pic, name, ...) takes them from K.CLOSE
 //   up.pose({ yaw, body, L: arm, R: arm, ...K.head's face controls }, t)
 //     yaw: the head's turn (-1 .. 1); body: the chest's (default 0.45 of yaw)
 //     arm: { at: [X, Y, Z] where the wrist goes, elbow: [X, Y, Z] which way the elbow points,
@@ -44,38 +45,44 @@ export function upper(pic, x, y, H, o = {}) {
   const skin = (c) => ({ color: c, shade: { mode: 'cut', at: 0.2, color: mx(c, P.skinShade, 0.6) }, round: 0.6, texture: { amount: 0.4 }, strokes: false, edge: { rough: 0.9, pool: 0.3 }, receive: 0.3 });
   const cloth = (c, sh) => ({ ramp: [mx(c, '#fff2dc', 0.15), c, mx(c, sh, 0.55), sh], rampVariety: 0.7, round: 0.7, shade: null, texture: { amount: 0.8 },
     strokes: { flow: 'facet', size: Math.max(10, u(0.05)), len: 1.8, jitter: 0.3 }, edge: { rough: 1.4, pool: 0.3 }, receive: 0.3 });
-  const sleeve = o.sleeve ?? 0.45;
+  const sleeve = o.sleeve ?? 0.45, AL = o.arms ?? 1;
   const tube = (L, r0, r1) => SH.ribbon([[0, -u(r0) * 0.6], [0, u(L) * 0.5], [0, u(L) + u(r1) * 0.4]], (t) => 2 * u(r0 + (r1 - r0) * t), { cap: { start: 'round', end: 'round' } });
 
   // a hand seen from the front: the palm, four fingers on knuckle bones (a curl foreshortens them toward
   // the palm), the thumb on its own bone. Built fingers down along +y from the wrist; thumb side +x.
+  const HD = { len: 1, thick: 1, claws: false, nail: '#e4dccc', ...(o.hands ?? {}) };
+  const nail = (bone, at, r) => { if (HD.claws) pic.shape({ bone, points: SH.ribbon([[0, at - u(r) * 0.6], [0, at + u(0.05)], [0, at + u(0.12)]], (t) => 2 * u(r) * 0.85 * (1 - t), { cap: { start: 'round', end: 'point' } }),
+    color: HD.nail, shade: { mode: 'cut', at: 0.3, color: mx(HD.nail, '#000000', 0.4) }, round: 0.4, texture: { amount: 0.3 }, strokes: false, edge: { rough: 0.5, pool: 0.3 }, receive: 0.3 }); };
   const hand = (parent, dark) => {
     const c = dark ? mx(P.skin, P.skinShade, 0.25) : P.skin, hb = pic.bone({ parent }), fingers = [];
     pic.shape({ bone: hb, points: [[-0.1, 0.0], [0.1, 0.0], [0.15, 0.12], [0.15, 0.3], [0.11, 0.38], [-0.12, 0.38], [-0.16, 0.3], [-0.15, 0.1]].map(([a, b]) => [u(a), u(b)]), ...skin(c), line: { width: Math.max(0.8, u(0.006)), color: mx(P.skinShade, P.lash, 0.3) } });
-    [[0.1, 0.3, 0.045], [0.035, 0.34, 0.046], [-0.035, 0.32, 0.044], [-0.1, 0.26, 0.04]].forEach(([fx, L, r], i) => {
-      const kb = pic.bone({ x: u(fx), y: u(0.36), parent: hb });
+    [[0.1, 0.3, 0.045], [0.035, 0.34, 0.046], [-0.035, 0.32, 0.044], [-0.1, 0.26, 0.04]].forEach(([fx, L0, r0], i) => {
+      const L = L0 * HD.len, r = r0 * HD.thick, kb = pic.bone({ x: u(fx), y: u(0.36), parent: hb });
       pic.shape({ bone: kb, points: SH.ribbon([[0, -u(r)], [0, u(L) * 0.5], [0, u(L)]], (t) => 2 * u(r) * (1 - 0.25 * t), { cap: { start: 'round', end: 'round' } }), ...skin(mx(c, P.skinShade, i * 0.06)),
         line: { width: Math.max(0.7, u(0.005)), color: mx(P.skinShade, P.lash, 0.3) } });
+      nail(kb, u(L), r);
       fingers.push({ kb, fx, i });
     });
     const tb = pic.bone({ x: u(0.14), y: u(0.12), parent: hb });
-    pic.shape({ bone: tb, points: SH.ribbon([[0, 0], [u(0.06), u(0.1)], [u(0.1), u(0.22)]], (t) => 2 * u(0.055) * (1 - 0.3 * t), { cap: { start: 'round', end: 'round' } }), ...skin(mx(c, P.skinShade, 0.1)),
+    const tl = HD.len;
+    pic.shape({ bone: tb, points: SH.ribbon([[0, 0], [u(0.06 * tl), u(0.1 * tl)], [u(0.1 * tl), u(0.22 * tl)]], (t) => 2 * u(0.055 * HD.thick) * (1 - 0.3 * t), { cap: { start: 'round', end: 'round' } }), ...skin(mx(c, P.skinShade, 0.1)),
       line: { width: Math.max(0.7, u(0.005)), color: mx(P.skinShade, P.lash, 0.3) } });
+    if (HD.claws) { const tc = pic.bone({ x: u(0.1 * tl), y: u(0.22 * tl), rot: -0.42, parent: tb }); nail(tc, 0, 0.045); }
     return { hb, fingers, tb };
   };
   // an arm: upper arm, forearm, hand, each on its bone; the sleeve over them by `sleeve`
   const arm = (dark) => {
     const ub = pic.bone({ parent: root }), fb = pic.bone({ parent: root }), wb = pic.bone({ parent: root });
     const sk = dark ? mx(P.skin, P.skinShade, 0.25) : P.skin, sc = dark ? mx(P.shirt, P.shirtShade, 0.35) : P.shirt;
-    pic.shape({ bone: ub, points: tube(ARM.upper, ...ARM.rU), ...skin(sk) });
-    pic.shape({ bone: fb, points: tube(ARM.fore, ...ARM.rF), ...skin(sk) });
-    if (sleeve > 0) pic.shape({ bone: ub, points: tube(ARM.upper * Math.min(1, sleeve * 2), ARM.rU[0] + 0.03, ARM.rU[1] + 0.035), ...cloth(sc, P.shirtShade) });
-    if (sleeve > 0.5) pic.shape({ bone: fb, points: tube(ARM.fore * (sleeve - 0.5) * 2, ARM.rF[0] + 0.035, ARM.rF[1] + 0.03), ...cloth(sc, P.shirtShade) });
+    pic.shape({ bone: ub, points: tube(ARM.upper * AL, ...ARM.rU), ...skin(sk) });
+    pic.shape({ bone: fb, points: tube(ARM.fore * AL, ...ARM.rF), ...skin(sk) });
+    if (sleeve > 0) pic.shape({ bone: ub, points: tube(ARM.upper * AL * Math.min(1, sleeve * 2), ARM.rU[0] + 0.03, ARM.rU[1] + 0.035), ...cloth(sc, P.shirtShade) });
+    if (sleeve > 0.5) pic.shape({ bone: fb, points: tube(ARM.fore * AL * (sleeve - 0.5) * 2, ARM.rF[0] + 0.035, ARM.rF[1] + 0.03), ...cloth(sc, P.shirtShade) });
     return { ub, fb, wb, h: hand(wb, dark) };
   };
   // behind the chest: both arms; the chest and neck; the head; in front: both arms again
   const back = { L: arm(true), R: arm(true) };
-  const body = torso(pic, x, y, H, { P, veil: o.hair === 'veil', len: o.len ?? 3.3, bone: o.bone });
+  const body = torso(pic, x, y, H, { P, veil: o.hair === 'veil', hood: o.hood ?? false, len: o.len ?? 3.3, bone: o.bone });
   const hd = head(pic, x, y, H, { ...o, P, bone: o.bone });
   const front = { L: arm(false), R: arm(false) };
   const hide = (A) => { for (const b of [A.ub, A.fb, A.wb]) b.set({ sx: 0, sy: 0 }); };
@@ -94,14 +101,16 @@ export function upper(pic, x, y, H, o = {}) {
       const D = o.camera ?? 8, Y0 = 1.3, depthOf = (p) => -p[0] * sb + p[2] * cb, kOf = (p) => D / (D - clamp(depthOf(p), -3, D * 0.7));
       const proj = (p) => { const k = kOf(p); return [u((p[0] * cb + p[2] * sb) * k), u(Y0 + (p[1] - Y0) * k)]; };
       for (const k of ['L', 'R']) {
+        if (o.armless) { hide(front[k]); hide(back[k]); continue; }
         const s = k === 'L' ? -1 : 1, a = c[k] ?? {}, S = [s * ARM.shoulder[0], ARM.shoulder[1], ARM.shoulder[2]];
-        const { E, W } = ik(S, a.at ?? REST.at(s), ARM.upper, ARM.fore, a.elbow ?? REST.elbow(s));
+        const rest = a.at ?? [s * 0.92, 1.04 + (3.5 - 1.04) * AL, 0.15];
+        const { E, W } = ik(S, rest, ARM.upper * AL, ARM.fore * AL, a.elbow ?? REST.elbow(s));
         // in front of the chest when the hand is (or the shoulder is the near one)
         const inFront = W[2] > 0.25 || depthOf(S) > -0.05;
         const show = inFront ? front[k] : back[k];
         hide(inFront ? back[k] : front[k]);
         const s2 = proj(S), e2 = proj(E), w2 = proj(W);
-        placeSeg(show.ub, s2, e2, ARM.upper, (kOf(S) + kOf(E)) / 2); placeSeg(show.fb, e2, w2, ARM.fore, (kOf(E) + kOf(W)) / 2);
+        placeSeg(show.ub, s2, e2, ARM.upper * AL, (kOf(S) + kOf(E)) / 2); placeSeg(show.fb, e2, w2, ARM.fore * AL, (kOf(E) + kOf(W)) / 2);
         const kw = kOf(W);
         // the hand carries on from the forearm unless it points at the camera (then its own rot)
         const fd = Math.hypot(w2[0] - e2[0], w2[1] - e2[1]), hp = a.hand ?? {};
