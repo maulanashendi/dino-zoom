@@ -21,6 +21,7 @@ kit/            reusable objects built on the engine (like ../src/kit/): palette
                 the wind moves), plants, trees (species grown from numbers), props, land,
                 figure (tube, the pocong), human (the standard human: one rig, personas as data),
                 motion (principles of animation as pure functions of t),
+                thicket (boughs, a thicket to push through, a canopy, falling leaves),
                 breath (the breathing kit), stage (a ground in perspective, things placed by distance,
                 the camera that walks through them), cast (who can be in a picture: manusia and setan, one
                 entry point), gait (how each one gets from here to there). Scenes import kit/index.js
@@ -113,6 +114,18 @@ King" 0:10-0:59: one cut in 50 s, the rest is a camera crossing big layered pain
   (`st.put(d, X, make)`), pale when far and in shade when near, off the middle of the path.
 - The floor exists only in front of the home camera: a camera pulled back (z < 0) must look up
   (`pan`) far enough that the frame's bottom edge stays on painted ground, or a bare corner shows.
+- Push through, land, rise (owner, 2026-12-18; scene 1 of wewe/): the camera enters through a
+  thicket (`K.thicket`: frames of boughs and trunks round a gap, on five to seven near planes,
+  each nearer one darker), lands on the subject, then a second subject is found by moving the
+  camera (up the hair to her), not by a cut. `st.aim(point, camera, [fx, fy])` gives the pan that
+  holds a point at a place in the frame, so a key says what it looks at.
+- A scene ends by moving into a dark painted mass (the crown) and the next opens out of the same
+  dark, still moving the same way (`U.drop` / `U.lift`): the reference's continuity between scenes.
+- Small motion everywhere, all the time: boughs stir on their roots (`K.stir`), hair, leaves that
+  fall (`K.leafFall`), clouds that drift (move the sky plane's `at`), fireflies, a hand that curls.
+- A pale face needs a dark ground: the trunk under the crown is painted in shade behind her. And
+  what the camera will rise through stays open (`thicket({ open: 'top' })`): boughs of the planes
+  in front of the subject covered her face.
 - Leave the frame's edges to what is near: a near thing in the middle of the frame cannot leave
   when the camera walks past it, it only swells.
 
@@ -265,6 +278,9 @@ st.at(d, X)                                       // -> { x, y, s }: feet and si
 st.plane(d, at, s); st.set(d, y0, { s, x })       // what follows stands upright at d; set() moves a ready-made set whose ground line is y0
 st.ground(far, near, { ramp, stroke }); st.row(d, w, paint); st.lane(X, far, near, w, paint)   // paint lying on the floor
 pic.shape({ floor: true, ... })                   // any shape lying on the ground (a shadow, a mound): authored as seen from home
+st.put(d, X, (x, y, s) => ...)                    // one thing on its own plane; st.aim(p, cam, [fx, fy]) -> the pan that holds p there
+K.thicket(pic, { gap, n, paint: K.LEAVES.near, trunks, open }); K.bough(pic, path, o); K.canopy(pic, box, o); K.leafFall(pic, n, box)
+K.stir(boughs, t)                                 // per frame
 view.cam = st.camera({ x, y, z, pan: [dx, dy], zoom })   // per frame; lights stand on the plane they were added in
 b.set({ rot: t * 0.5 });                          // animate bones only; mesh is built once
 r.resize(w * dpr, h * dpr);

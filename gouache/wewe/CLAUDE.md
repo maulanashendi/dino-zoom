@@ -21,12 +21,16 @@ ui.js         the screens: live stream + chat, calls, mail, notification, incomi
 still.html/js the look frame (owner, 2026-12-18): Bayu in the hollow at maghrib, the wewe's hand over his head; `TIME.maghrib`.
               Cold, alone, quiet (owner, 2026-12-18): blue-greys, mist on the fields, a pale sun, a wide frame, the
               boy's red shirt the only warm paint, hair down the trunk; not dark (mean luma 122)
-plate.html/js the randu at maghrib as a plate (../CLAUDE.md "Staging and camera"): `randuPlate({ her })` builds it on `K.stage`
-              (sky, hills, palms, kampung with a mother and child, fields on the floor, the randu and the boy, tripod, near
-              leaves), returns { pic, st, man, tick }. Scene 1 (`rongga`) is this plate with a walk-in keyed on its two
-              narrator lines; plate.html is the look frame with her in it. The other 18 scenes are not plates yet
+plate.html/js the randu at maghrib as a plate (../CLAUDE.md "Staging and camera"): `randuPlate()` builds it on `K.stage`
+              (sky, hills, palms, kampung with a mother and child, fields on the floor, the crown, the randu with the boy
+              in the hollow and the wewe on a limb above him, her hair down the trunk, a thicket of seven planes) and
+              `walk(L, dur, P)` is scene 1's camera: through the thicket to the boy (line 0), up the hair to her (line 1),
+              on into the dark of the crown; scene 2 opens out of that dark. The other 18 scenes are not plates yet
 vo/, out/     voice take and renders (gitignored)
 ```
+
+The wewe is shown in scene 1 (owner, 2026-12-18: the camera finds Bayu, then rises to her), although naskah.md
+still says she is not seen whole before scene 12; later scenes must not treat her first full view as a reveal.
 
 Shots are timed by narrator lines, never seconds: `ctx.L(i, f)` = fraction f of line i, so a
 new voice take re-times the film (`node wewe/timeline.mjs` after voicing).

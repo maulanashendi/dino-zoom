@@ -49,6 +49,10 @@ export function incoming(name, o = {}) {
 export function caption(text, o = {}) {
   return `<div class="cap" style="opacity:${o.a ?? 1}">${esc(text)}</div>`;
 }
+// the dark of the last scene's end leaving downward, as the camera goes on rising (a 0 = covering, 1 = gone)
+export function lift(a, color = '#12182a') { return a < 1 ? `<div style="left:0;top:0;width:1600px;height:960px;background:${color};transform:translateY(${Math.max(0, a) ** 2 * 100}%)"></div>` : ''; }
+// ...and that dark coming down over the frame's top as the camera rises into it (a 0 = none, 1 = covering)
+export function drop(a, color = '#12182a') { return a > 0 ? `<div style="left:0;top:0;width:1600px;height:960px;background:${color};transform:translateY(${-(1 - Math.min(1, a) ** 2) * 100}%)"></div>` : ''; }
 export function fade(a) { return a > 0.001 ? `<div class="fade" style="opacity:${Math.min(1, a)}"></div>` : ''; }
 
 // a laptop playing back the recording: frame and scrub bar round a screen hole

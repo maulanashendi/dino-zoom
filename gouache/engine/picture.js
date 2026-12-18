@@ -84,7 +84,13 @@ export class Picture {
       L.home ??= [L.x, L.y, L.range, L.floor];
       const [m, ox, oy] = tf(L.plane.d);
       L.x = ox + m * L.home[0]; L.y = oy + m * L.home[1]; L.range = L.home[2] * m; L.floor = L.home[3] ? oy + m * L.home[3] : 0;
-      if (L.spark != null) { const sp = this.sparkles[L.spark]; sp[0] = L.x; sp[1] = L.y; this.sparksDirty = true; }
+      if (L.spark != null) { const sp = this.sparkles[L.spark]; sp.plane = null; sp[0] = L.x; sp[1] = L.y; this.sparksDirty = true; }
+    }
+    for (const sp of this.sparkles) {
+      if (!sp.plane) continue;
+      sp.home ??= [sp[0], sp[1], sp[2]];
+      const [m, ox, oy] = tf(sp.plane.d);
+      sp[0] = ox + m * sp.home[0]; sp[1] = oy + m * sp.home[1]; sp[2] = sp.home[2] * Math.min(m, 3); this.sparksDirty = true;
     }
   }
 
@@ -183,6 +189,7 @@ export class Picture {
     const kinds = { star: 0, firefly: 1, core: 2 };
     this.sparkles.push([o.x, o.y, o.size ?? 10, kinds[o.kind ?? 'star'], ...hex(o.color ?? '#fff3b0').map((v) => v * (o.intensity ?? 1)),
       hash01(this.seed, this.sparkles.length, 991) * 1000]);
+    this.sparkles[this.sparkles.length - 1].plane = this._plane;   // a firefly stands at its plane's distance (camera())
     this.dirty = true;
     return this.sparkles.length - 1;
   }

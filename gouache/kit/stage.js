@@ -44,6 +44,11 @@ export function stage(pic, o) {
       const a = at(far, X), b = at(near, X);
       return pic.shape(paint(Math.sqrt(far * near), { points: SH.ribbon([[a.x, a.y], [b.x, b.y]], (t) => w * (a.s + (b.s - a.s) * t) + 1.5, { cap: { start: 'flat', end: 'flat' } }), ...p }));
     },
+    // the pan that puts point p (of a thing at distance d) at `on` of the frame (0.5, 0.5 = its middle) for camera c
+    aim(p, c = {}, on = [0.5, 0.5], d = d0) {
+      const m = d / Math.max(0.06, d - (c.z ?? 0)), k = d0 / d;
+      return [vx + m * (p[0] - vx - (c.x ?? 0) * k) - home.x * 2 * on[0], hz + m * (p[1] - hz - (c.y ?? 0) * k) - home.y * 2 * on[1]];
+    },
     camera(c = {}) { pic.camera(c); return { x: home.x + (c.pan?.[0] ?? 0), y: home.y + (c.pan?.[1] ?? 0), zoom: c.zoom ?? 1 }; },
   };
 }

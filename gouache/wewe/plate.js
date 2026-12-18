@@ -3,15 +3,18 @@
 // 0:10-0:59: one cut in 50 s, the rest is a camera crossing big layered paintings).
 // Every thing has a distance: the sky (Infinity), hills, palms, the kampung with a mother taking her
 // child home, the fields lying on the floor, the randu with the boy (d0), the tripod, leaves against
-// the lens. o.her: the wewe near and cut by the frame (the look frame; the film hides her until scene 12).
+// a thicket the camera pushes through. She is on a limb over the hollow, her hair down the trunk (owner, 2026-12-18: shown in scene 1).
 import { shapes as SH } from '../engine/index.js';
 import * as K from '../kit/index.js';
 import { picture, hills, randuBack, randuFront, house, pisang } from './sets.js';
 import { rng } from '../engine/hash.js';
 import { IBU, POSE, person, act, wewe, weweHair, curtain } from './cast.js';
-import { sky, distance, near, childHand, paintedTripod, RANDU, BOY, HER, REACH } from './still.js';
+import { sky, distance, childHand, paintedTripod, RANDU, BOY, HER as HER_PAINT, REACH } from './still.js';
 
 const W = 1600, H = 900;
+const HER_POSE = { face: { smile: 0.3, jaw: 0.1, lid: -1, brow: -0.5, tilt: -0.3, gaze: [0.5, 1] }, handN: { curl: 0.12, spread: 1, thumb: 0 }, handF: { curl: 0.2, spread: 1, thumb: 0 } };
+// where her head is once she is posed (the hair hangs from it, the camera rises to it)
+const HEAD = (ww) => K.poseHuman(ww, REACH, HER_POSE).head([ww.J.headBase[0], ww.J.headBase[1] - 0.5 * ww.J.u]);
 const FAR = { skin: '#b88868', skinShade: '#6a4650', shirt: '#4e5a84', shirtShade: '#323c64', sarong: '#3c4668', sarongShade: '#262e50', veil: '#dfe2dc', veilShade: '#8e98ac' };
 
 // The fields: bands whose brush shrinks with distance, flooded paddies that hold the sky, dykes.
@@ -33,10 +36,10 @@ function fields(pic, st) {
     texture: { amount: 1, angle: 0.1 }, strokes: { flow: 'facet', straight: true, size: 26, len: 3, jitter: 0.1, dry: 0.4 }, edge: { rough: 4 }, receive: 0.05 });
 }
 
-export function randuPlate(o = {}) {
+export function randuPlate() {
   const pic = picture('maghrib', { scatter: 0.2, airGlow: 0.03, shadows: true }), flat = { stroke: 11, facet: true };
   const st = K.stage(pic, { horizon: 340, eye: 570, d0: 1.5, vp: 700, home: { x: W / 2, y: H / 2 } });
-  st.plane(Infinity, [-250, -488], 1.5); sky(pic);                 // a bigger sun, half behind the trunk
+  const heaven = st.plane(Infinity, [-250, -488], 1.5); sky(pic);                 // a bigger sun, half behind the trunk
   pic.light({ x: 560, y: 190, z: 260, color: '#e4ecf4', intensity: 0.9, range: 2400, rim: 1.6, bloom: 60, floor: st.at(st.d0).y });
   st.plane(60, [0, st.horizon - 606]); hills(pic, 'maghrib', 610);
   for (const [x, y, rx, ry] of [[420, 354, 620, 13], [1280, 360, 560, 15]])      // mist where the fields end
@@ -63,38 +66,66 @@ export function randuPlate(o = {}) {
     colors: d < st.d0 ? ['#1f3340', '#27424a', '#35584a', '#2f5250'] : ['#4a5e5c', '#5a7066', '#6a8274', '#7c9484'] })));
   banana(5.6, 2300, 420); banana(4.1, -900, 460); banana(3.1, 1900); banana(2.5, -250, 430); tufts(2.2, [-300, 300, 1500, 2100]); banana(1.9, 1560, 400);
   tufts(1.7, [100, 1350, 1800]);
-  const gy = st.at(st.d0).y; st.plane(st.d0);                      // the subject: the randu, the boy in the hollow
-  const B = randuBack(pic, 'maghrib', 720, gy, RANDU);
+  const gy = st.at(st.d0).y, cx = 720, boughs = [];
+  st.plane(2.1); K.canopy(pic, [-600, -640, 2100, 150], { paint: { leaf: ['#8494a2', '#74869a', '#66788e', '#566880'] }, n: 80, size: 170, stroke: 20, seed: 3, variety: 0.5, depth: 0.25 });   // the crown, behind the trunk: paler than her
+  st.plane(st.d0);                                                 // the subject: the randu, the boy in the hollow, her on the limb above him
+  const B = randuBack(pic, 'maghrib', cx, gy, RANDU);
   childHand(pic, B, B.roots.slice(0, 2), true);
-  const hang = curtain(pic, B.hollow[0] - 10, gy - 710, gy - 124, 190, 9, { color: '#1e2234', shade: '#0e1020', w: 11 });   // her hair, down the trunk
+  // the trunk under the crown is in its shade: her pale face needs a dark ground
+  const up = B.trunk.filter(([, y]) => y < gy - 470);
+  if (up.length > 3) pic.shape({ points: up, ramp: ['#666e94', '#525a84', '#424a76', '#343c66'], rampVariety: 1, shade: null, round: 0, texture: { amount: 1.2 }, strokes: { flow: 'facet', straight: true, size: 26, len: 2.6, jitter: 0.1 },
+    edge: { rough: 5 }, receive: 0.05 });
+  const LY = gy - 318, limb = [[cx - 20, LY - 26], [cx + 190, LY - 6], [cx + 420, LY + 6], [cx + 640, LY - 30], [cx + 860, LY - 110]];
+  pic.shape({ points: SH.ribbon(limb, (t) => 58 * (1 - 0.6 * t) + 6, { cap: { start: 'flat', end: 'point' } }), ramp: ['#a0a8b8', '#8088a4', '#666e94', '#4e5684', '#3a4070'], rampVariety: 1.1, shade: { mode: 'cut', at: 0.1, color: '#3a4070' },
+    round: 0.8, texture: { amount: 1.3 }, strokes: { flow: 'facet', straight: true, size: 20, len: 2.4, jitter: 0.15 }, edge: { rough: 2 }, receive: 0.12, cast: true });
+  boughs.push(K.bough(pic, [[cx + 700, LY - 50], [cx + 900, LY - 150], [cx + 1100, LY - 170]], { w: 16, paint: K.LEAVES.mid, leaf: 80, n: 7, seed: 71 }));
+  const hp = [cx + 12, LY - 470];                                 // where her head comes to (HEAD() checks it below)
+  const hang = curtain(pic, hp[0] - 10, hp[1] + 30, gy - 128, 130, 9, { color: '#1e2234', shade: '#0e1020', w: 11 });   // her hair, down the trunk to the hollow, behind her face
+  const ww = wewe(pic, cx + 190, LY - 30, 400, { face: -1, pose: POSE.bend, line: 2.8, ...HER_PAINT, flat: { stroke: 22, facet: true, lift: 0.12, variety: 0.7 } });
+  Object.assign(hp, HEAD(ww));
   const man = person(pic, BOY, B.hollow[0] - 6, gy - 4, 330, { phone: false, face: -1, pose: POSE.wary, flat, line: 3 });
   randuFront(pic, B); childHand(pic, B, B.roots.slice(2), false);
+  const fall = K.leafFall(pic, 7, [cx - 380, -300, cx + 520, gy + 30], { paint: K.LEAVES.far, seed: 4 });
   const tp = st.at(1.12, 340); st.plane(1.12); paintedTripod(pic, tp.x, tp.y, 1.1 * tp.s);
-  let ww = null;
-  if (o.her) {                                                     // her: near, in shade, cut by the frame; we look over her shoulder
-    const h = st.at(0.72); st.plane(1.1);
-    ww = wewe(pic, 1330, h.y + 60, 400 * h.s, { face: -1, pose: POSE.bend, line: 5, ...HER, flat: { stroke: 24, facet: true, lift: 0.1, variety: 0.7 },
-      hairStrokes: { flow: 'facet', straight: true, size: 24, len: 2.6, jitter: 0.15 } });
-  }
   tufts(1.25, [80, 1250, 1620]); banana(1.0, 1780, 360); tufts(0.9, [330, 1100]);
-  st.plane(0.75, [-60, -40]); const sway = near(pic);              // leaves and grass against the lens
-  banana(0.62, 60, 340); tufts(0.55, [420, 1010, 1240]); banana(0.45, 1330, 330); tufts(0.36, [470, 960]); banana(0.3, 330, 300); tufts(0.24, [520, 890]);
+  // the crown's near side: dark masses over the top of the frame, and the dark the camera rises into at the end
+  st.plane(1.2); K.canopy(pic, [-700, -560, 2300, -300], { paint: K.LEAVES.near, n: 34, size: 260, stroke: 22, seed: 8 });
+  pic.shape({ points: [[-1500, -2600], [3100, -2600], [3100, -450], [2300, -400], [1500, -440], [700, -395], [-100, -440], [-900, -400], [-1500, -450]], color: '#12182a', shade: null, round: 0, texture: { amount: 0.8 }, strokes: false, edge: { rough: 4 }, receive: 0 });
+  boughs.push(K.bough(pic, [[1750, -420], [1420, -330], [1180, -200]], { w: 30, paint: K.LEAVES.near, leaf: 120, n: 9, vines: 4, seed: 72 }),
+    K.bough(pic, [[-360, -380], [0, -300], [260, -160]], { w: 30, paint: K.LEAVES.near, leaf: 120, n: 9, vines: 4, seed: 73 }));
+  // the thicket the camera pushes through: frames of boughs round a gap, each nearer one darker
+  for (const [d, paint, seed, gap, trunks] of [[1.3, K.LEAVES.far, 9, [800, 520, 700, 430], []], [1.12, K.LEAVES.mid, 10, [800, 500, 620, 390], [[-420, 50]]], [0.92, K.LEAVES.mid, 11, [800, 470, 520, 330], [[-260, 60]]], [0.68, K.LEAVES.mid, 12, [800, 480, 480, 300], [[1900, 70]]], [0.5, K.LEAVES.near, 13, [800, 500, 450, 280], [[150, 90]]], [0.34, K.LEAVES.near, 14, [800, 500, 430, 270], [[1400, 110]]], [0.2, K.LEAVES.lens, 15, [800, 500, 420, 260], []]]) {
+    const s = st.d0 / d; pic.plane(d, [700 * (1 - s), st.horizon * (1 - s)], s);
+    boughs.push(...K.thicket(pic, { gap, paint, seed, n: d > 1 ? 9 : 6, turn: seed, trunks, open: d > 1 ? 'top' : null }));
+    K.fireflies(pic, 2, [300, 250, 1300, 700], { color: '#d8f0b0', intensity: 0.5 });
+  }
   // what is alive in every frame, whoever acts: the far walkers, her, hair and leaves
   const tick = (t) => {
     act(pic, ibu, { pose: POSE.wary, face: 'wary', handN: { curl: 0.5 } }); act(pic, anak, { pose: POSE.wary, face: 'calm' });
-    if (ww) { K.poseHuman(ww, REACH, { face: { smile: 1, jaw: 0.1, lid: -1, brow: -0.5, tilt: -0.3, gaze: [0.5, 1] }, handN: { curl: 0.12, spread: 1, thumb: 0 }, handF: { curl: 0.2, spread: 1, thumb: 0 } }); weweHair(ww); }
-    hang(1, t); sway(t); sways.forEach((f, i) => f(0.02 * Math.sin(t * 0.9 + i * 1.3))); K.animate(pic, t);
+    { const k = 0.5 + 0.5 * Math.sin(t * 0.45); K.poseHuman(ww, { ...REACH, neck: REACH.neck + 0.06 * k, head: REACH.head + 0.1 * k }, { face: { smile: Math.min(1, 0.3 + t * 0.08), jaw: 0.1, lid: -1, brow: -0.5, tilt: -0.3, gaze: [0.5, 1] }, handN: { curl: 0.12 + 0.2 * k, spread: 1, thumb: 0 }, handF: { curl: 0.2 + 0.25 * (1 - k), spread: 1, thumb: 0 } }); weweHair(ww); }
+    heaven.at[0] = -250 - 5 * t;                                   // the clouds drift
+    hang(1, t); K.stir(boughs, t); fall(t); sways.forEach((f, i) => f(0.02 * Math.sin(t * 0.9 + i * 1.3))); K.animate(pic, t);
   };
-  return { pic, st, man, B, tick, W, H };
+  return { pic, st, man, B, tick, W, H, her: hp, boy: [B.hollow[0] - 40, gy - 150] };
 }
 
-// The solo page: the look frame with her in it, and a walk in (t 0 wide, t 8 at the boy).
-export const SHOTS = K.M.keys([[0, { x: 0, y: 0, z: 0, zoom: 1, pan: [0, 0] }], [8, { x: -60, y: 40, z: 0.55, zoom: 1, pan: [-40, 90] }, 'io']]);
+// The camera of scene 1, keyed on its narrator lines (L(i, f) = the time at fraction f of line i):
+// through the thicket to the boy (line 0), a breath on him, then up the hair to her (line 1), and on
+// up into the dark of the crown, which the next scene opens from.
+export function walk(L, dur, P) {
+  const st = P.st, A = { x: 0, y: 30, z: 0.5 }, C = { x: 0, y: -250, z: 0.42 }, D = { x: 0, y: -270, z: 0.9 };
+  return K.M.keys([[0, { x: 60, y: 0, z: -1.0, zoom: 1, pan: [-40, -10] }], [L(0, 0.55), { x: 40, y: 10, z: -0.4, zoom: 1, pan: [-30, 60] }, 'cr'],
+    [L(0, 1), { x: 15, y: 20, z: 0.2, zoom: 1, pan: st.aim(P.boy, { x: 15, y: 20, z: 0.2 }, [0.5, 0.52]) }, 'cr'], [L(1, 0.14), { ...A, zoom: 1, pan: st.aim(P.boy, A, [0.5, 0.42]) }, 'cr'],
+    [L(1, 0.22), { ...A, z: 0.54, zoom: 1, pan: st.aim(P.boy, { ...A, z: 0.54 }, [0.5, 0.42]) }, 'io'],
+    [L(1, 0.74), { ...C, zoom: 1, pan: st.aim(P.her, C, [0.56, 0.42]) }, 'io'], [dur - 0.8, { ...D, zoom: 1, pan: st.aim(P.her, D, [0.6, 0.5]) }, 'io'],
+    [dur, { ...D, y: -420, zoom: 1, pan: [40, -1500] }, 'in']]);
+}
+// The solo page plays it on the film's own line times.
 export function plate() {
-  const P = randuPlate({ her: true }), cam = { x: 800, y: 450, zoom: 1 };
+  const P = randuPlate(), cam = { x: 800, y: 450, zoom: 1 }, T = [[0.3, 5.02], [5.27, 10.63]], go = walk((i, f = 0) => T[i][0] + f * (T[i][1] - T[i][0]), 10.88, P);
   const update = (t) => {
-    Object.assign(cam, P.st.camera(SHOTS(t)));
-    act(P.pic, P.man, { pose: POSE.squat, hip: [-0.35, 2.7], face: 'fear', headTurn: 0, handN: { curl: 0.6, thumb: 0.5 } });
+    Object.assign(cam, P.st.camera(go(t)));
+    act(P.pic, P.man, { pose: POSE.squat, hip: [-0.35, 2.7], face: 'smile', headTurn: 0, handN: { curl: 0.6, thumb: 0.5 } });
     P.tick(t);
   };
   return { pic: P.pic, W, H, update, cam };

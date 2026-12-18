@@ -8,7 +8,7 @@ import { shapes as SH } from '../engine/index.js';
 import { W, H, picture, sky, hills, ground, randuBack, randuFront, pisang, tripod, tampah, pelita, house, wall, box, TIME } from './sets.js';
 import { BAYU, IBU, POSE, person, act, wewe, weweHair, curtain } from './cast.js';
 import * as U from './ui.js';
-import { randuPlate } from './plate.js';
+import { randuPlate, walk } from './plate.js';
 
 const { keys, noise1 } = K.M;
 const sm = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
@@ -84,12 +84,11 @@ export const SCENES = {
     // one plate, one walk in: over the fields and the kampung going home (line 0), then down to the
     // boy in the hollow, her hair on the trunk above him (line 1). Camera keys sit on narrator lines.
     const P = randuPlate(), lf = life(ctx.dur, { seed: 1 }), L = ctx.L;
-    const walk = keys([[0, { x: 180, y: -40, z: -1.0, zoom: 1, pan: [0, -110] }], [L(0, 0.6), { x: 110, y: -20, z: -0.45, zoom: 1, pan: [0, -40] }, 'cr'],
-      [L(1, 0.15), { x: 30, y: 20, z: 0.2, zoom: 1, pan: [-20, 40] }, 'cr'], [ctx.dur, { x: -40, y: 50, z: 0.8, zoom: 1, pan: [-50, 150] }, 'cr']]);
+    const go = walk(L, ctx.dur, P);
     return { pics: [P.pic], frame(t) {
       act(P.pic, P.man, lf(t, { ...SQUAT, face: t < L(1) ? 'smile' : { ...K.exprOf('smile'), gaze: [0.5, -0.6] }, headTurn: t < L(1) ? 0 : -0.05, handN: { curl: 0.6, thumb: 0.5 } }));
       P.tick(t);
-      return { views: [{ pic: P.pic, cam: P.st.camera(walk(t)) }], ui: U.fade(1 - t / 0.6) };
+      return { views: [{ pic: P.pic, cam: P.st.camera(go(t)) }], ui: U.fade(1 - t / 0.6) + U.drop((t - ctx.dur + 0.3) / 0.3) };
     } };
   },
 
@@ -127,7 +126,7 @@ export const SCENES = {
         const p = U.phone(560, 30, 480, 840, t < ctx.L(2) ? U.calls(23, { swipe: Math.max(0, (t - ctx.L(1, 0.55)) * 900) }) : U.mail({ last: 300 }), { dim: true });
         ui = p;
       }
-      return { views: [v], ui };
+      return { views: [v], ui: ui + U.lift(t / 0.6) };
     } };
   },
 
