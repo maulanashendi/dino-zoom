@@ -60,7 +60,9 @@ export class Picture {
   shape(o) {
     const id = this.shapes.length;
     const seed = o.seed ?? Math.floor(hash01(this.seed, id, 77) * 1e6);
-    const fam = family(o.color ?? '#7aa0b0', o.family);
+    // ramp: 2-6 paints, light to dark; the form is painted in these and nothing between (see shaders 2./3.)
+    const ramp = (o.ramp ?? []).slice(0, 6);
+    const fam = family(o.color ?? ramp[Math.floor(ramp.length / 2)] ?? '#7aa0b0', o.family);
     const edge = o.edge ?? {};
     const mesh = buildShapeMesh(o.points, {
       step: o.step, wobble: o.wobble ?? edge.wobble, seed, angle: o.frameAngle,
@@ -106,6 +108,10 @@ export class Picture {
       buildStrokes(mesh.poly, f, { angle: tx.angle, ...(o.strokes || {}) }, rng(seed, 4242));
 
     p[12 * 4] = o.cast ? 1 : 0;                               // casts 2D shadows
+    ramp.forEach((c, i) => set(13 + i, [...hex(c), 0]));
+    p[12 * 4 + 1] = ramp.length;
+    p[12 * 4 + 2] = o.rampVariety ?? 0.8;                     // how far a stroke may step off its place in the ramp
+    p[12 * 4 + 3] = o.wash ?? 0;                              // thin wet paint: paper through it, granulation, backruns, a dried edge
     p[10 * 4 + 2] = st.length ? 1 : 0;
     p[10 * 4 + 3] = (o.strokes && o.strokes.contrast) ?? 1;   // how much strokes differ from each other
     this.shapes.push({ id, mesh, params: p, bw, skin, strokes: st });

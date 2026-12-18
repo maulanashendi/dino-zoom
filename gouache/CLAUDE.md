@@ -28,6 +28,7 @@ horror.js/.html a 12 s horror film: a graveyard at night, a man with a lantern a
                 ?cam=x,y,zoom looks closely, ?notan=1 the silhouette check, ?persona=kakek who acts)
 people.html/.js the persona sheet: every persona at ease and crouched in fear (?t=0..2 the crouch)
 sheet.js        shared harness of the sheets: cells, layout, frame loop, shot hooks
+study.html/.js  the paint-handling dry run: a pomegranate still life in ramp facets on a wash (shots/study.png)
 lab.html/.js    medium test sheet (rows 1-5), ?t=2 freezes time, ?solo=4 night at full screen,
                 ?cam=x,y,zoom (solo) looks closely at one spot
 kit.html/kit-lab.js  kit test sheet: every object alone under a small lamp, then the scene at 2x
@@ -108,6 +109,17 @@ A picture is stacked opaque painted shapes, not lines. Per shape:
    from the stroke's center toward the fragment (smooth skin instead of patchwork). Fill texture (streaks, mottle, rare grains)
    remains underneath, stronger where paint is thin. Far layers (depth >= 0.6) get no
    strokes; per-stroke variation fades as (1 - depth)^2.
+   **Value ramp and facets** (owner's references, 2026-12-18; `study.html` is the dry run): a real
+   gouache form is a few mixed paints laid side by side, never blended. `ramp: [light .. dark]`
+   (2-6 paints) replaces base/shade: every fragment, and every stroke as a whole, takes exactly
+   one of them, picked by its place on the form (key shade + a dome term from `round`) and
+   stepped off by its own seed (`rampVariety`), so neighbours differ and the planes show.
+   `strokes.flow: 'facet'` lays those strokes as flat-brush planes: nearly square, both ends
+   blunt, loaded, turning with the form (`straight: true` keeps one direction, e.g. a shadow).
+   Highlights are opaque pale shapes put on last; a hue shift inside a ramp comes from `drift`.
+   **Wash** (`wash: 0..1`): thin wet paint for grounds and skies: paper through it where the
+   brush was light, granulation in the tooth, backruns with a crinkled rim, a dark dried edge
+   (with `edge.pool`). Leave the sheet bare round it. A wash takes no strokes.
 5. **Line** (optional): shade-family color, broken, varying width, never black.
 6. **Light**: one key direction per picture + up to 8 point lights. A point light lights
    the facing side (wrapped diffuse on a pseudo-normal: dome, cylinder or ground plane, so
@@ -170,7 +182,9 @@ pic.shape({
   cast: false,                 // casts 2D shadows and contact shadows from point lights
   spot: { x, y, r, amount, color },  // soft painted spot, e.g. cheek blush
   drift: { color: '#3f8a6a', amount: 0.35 },  // second paint picked up in places
-  strokes: { size, len /* x size */, density: 1, flow: 'axis' | 'contour' | 'blades', jitter,
+  ramp: ['#f7c6cc', '#d2304a', '#4c0f3c'], rampVariety: 0.8,  // 2-6 paints light to dark, unblended (replaces base/shade)
+  wash: 0,                     // thin wet paint: paper through it, backruns, a dried edge
+  strokes: { size, len /* x size */, density: 1, flow: 'axis' | 'contour' | 'blades' | 'facet', jitter,
              accent: 0.18, contrast: 1 },     // false = no strokes; defaults adapt to shape
   step,                        // spline sample step; default adapts to size
 });

@@ -1,7 +1,7 @@
 // GLSL for the three passes: paint (shapes + sparkles), light (bloom), composite.
 
 export const MAX_LIGHTS = 8;
-export const SHAPE_TEXELS = 13;
+export const SHAPE_TEXELS = 19;   // 0-12 paint and form, 13-18 the value ramp
 
 const common = /* glsl */ `#version 300 es
 precision highp float;
@@ -107,6 +107,7 @@ void main() {
   vec4 T9 = texelFetch(uShapes, ivec2(9, vShape), 0);  // spot color, edge softness
   vec4 T10 = texelFetch(uShapes, ivec2(10, vShape), 0); // ground, receive, hasStrokes
   vec4 T11 = texelFetch(uShapes, ivec2(11, vShape), 0); // drift colour, amount
+  vec4 T12 = texelFetch(uShapes, ivec2(12, vShape), 0); // cast, ramp steps, ramp variety, wash
   bool isStroke = vStroke.x > 0.5;
 
   float depth = T0.a;
@@ -153,20 +154,22 @@ void main() {
     float along = u * Ls, across = v * Ws * 0.5;
     bristle = N(vec2(along * (32.0 / 55.0), across * (32.0 / 1.1)) + vec2(sd * 3.1, sd * 1.7)).r;
     float wu = sqrt(clamp(u / 0.10, 0.0, 1.0)) * (1.0 - 0.5 * smoothstep(0.45, 1.0, u));
-    bool blade = vStroke.x > 2.5;      // a grass blade: pressed at the root, flicked off to a point
+    bool blade = vStroke.x > 2.5 && vStroke.x < 3.5;      // a grass blade: pressed at the root, flicked off to a point
+    bool facet = vStroke.x > 3.5;      // a facet: one flat pull of a loaded flat brush, square at both ends
     if (blade) wu = sqrt(clamp(u / 0.06, 0.0, 1.0)) * pow(max(1.0 - u, 0.0), 0.75);
+    if (facet) wu = smoothstep(0.0, 0.05, u) * (1.0 - 0.12 * smoothstep(0.7, 1.0, u));
     float rag = (N(vec2(along * (16.0 / 5.0), sd * 7.0 + v * 3.0)).a - 0.5) * 0.35;
     float r = abs(v) / max(wu, 1e-3) + rag;
     // paint load across the stroke: full in the middle, thinning to the sides; a dry brush
     // along the tail. Where the load runs out, paint holds only on the paper's tooth peaks
     // and in bristle lanes, so the stroke's sides and tail break up instead of ending in a
     // clean vector edge (the crayon lesson from dino-zoom: tooth decides which grains take it).
-    float dry = (blade ? 0.1 + 0.3 * u : 0.12 + 0.8 * smoothstep(0.3, 1.0, u)) * clamp(T5.z, 0.15, 1.2);
+    float dry = (blade ? 0.1 + 0.3 * u : facet ? 0.06 + 0.3 * smoothstep(0.6, 1.0, u) : 0.12 + 0.8 * smoothstep(0.3, 1.0, u)) * clamp(T5.z, 0.15, 1.2);
     float lane = N(vec2(across * (32.0 / 1.4) + sd * 5.3, along * (32.0 / 400.0) + sd)).r;
     float load = clamp((0.95 - r) * 4.5, 0.0, 1.0);
     load *= 1.0 - smoothstep(0.62, 0.92, lane) * dry * 0.9;
     load *= 1.0 - smoothstep(0.72 - dry * 0.35, 0.93, bristle) * dry * 0.8;
-    load *= 1.0 - smoothstep(0.86, 1.0, u + (bristle - 0.5) * 0.2);
+    load *= 1.0 - smoothstep(facet ? 0.95 : 0.86, 1.0, u + (bristle - 0.5) * (facet ? 0.08 : 0.2));
     float th = TP(vec2(along, across) * 0.85 + vec2(sd * 17.0, sd * 29.0)).r;
     float need = (1.0 - th) * (0.35 + 0.6 * dry);
     float wn = max(0.07, fwidth(load - need));
@@ -289,8 +292,19 @@ void main() {
   }
   m *= 1.0 - smoothstep(0.05, 0.9, litL) * 0.85;        // lamp light fills the key shade
   if (lw > 0.0 && mode != 0 && T6.w <= 0.0) m = max(m, smoothstep(-0.7, 0.95, sL - T6.x + (blot - 0.5) * 0.2) * lw * 0.88);
-  col = mix(col, T1.rgb, m);
-  if (T2.a > 0.0) {
+  int nR = int(T12.y + 0.5);
+  if (nR > 0) {
+    // a value ramp: the form is painted in a few mixed paints, light to dark, never blended.
+    // Every stroke (a facet) takes exactly one of them, chosen by where it sits on the form and
+    // nudged a step by its own seed, so neighbours differ and the planes of the form show.
+    float hq = isStroke ? fract(sin(vStroke.y * 51.73) * 9173.3) : blot;
+    float tone = 0.5 + 0.5 * (s - T6.x) / 0.85 + T6.z * 0.32 * (dot(vP, vP) - 0.45);
+    float fi = clamp(tone, 0.0, 0.999) * float(nR) + (hq - 0.5) * T12.z * (isStroke ? 1.7 : 0.5);
+    int idx = clamp(int(floor(fi)), 0, nR - 1);
+    col = texelFetch(uShapes, ivec2(13 + idx, vShape), 0).rgb;
+    m = clamp(tone, 0.0, 1.0) * (1.0 - smoothstep(0.05, 0.9, litL) * 0.85);
+  } else col = mix(col, T1.rgb, m);
+  if (T2.a > 0.0 && nR == 0) {
     float j = (blot - 0.5) * 0.3 + (strA - 0.5) * 0.25;
     float x = -s - 0.38 + j;
     float l = mode == 2 ? smoothstep(-0.35, 0.35, x) : smoothstep(-fwidth(s) - 0.003, fwidth(s) + 0.003, x);
@@ -313,12 +327,12 @@ void main() {
   if (isStroke) {
     float sd = vStroke.y, jv = (1.0 - depth) * (1.0 - depth) * T10.w;   // far layers: strokes melt into the haze
     float h1 = fract(sin(sd * 12.9898) * 43758.5453), h2 = fract(sin(sd * 78.233) * 12345.678);
-    col *= 1.0 + (h1 - 0.5) * (vStroke.x > 2.5 ? 0.42 : 0.13) * jv;   // blades: each its own value
+    col *= 1.0 + (h1 - 0.5) * (vStroke.x > 2.5 && vStroke.x < 3.5 ? 0.42 : vStroke.x > 3.5 ? 0.07 : 0.13) * jv;   // blades: each its own value
     col *= mix(vec3(1.0), h2 > 0.5 ? vec3(1.035, 1.0, 0.94) : vec3(0.96, 1.0, 1.05), abs(h2 - 0.5) * 2.0 * jv);
     if (vStroke.x > 1.5 && vStroke.x < 2.5) col = s < T6.x ? mix(col, T2.rgb, 0.16 * jv) : mix(col, T1.rgb, 0.18 * jv);
     col *= 1.0 + (bristle - 0.5) * 0.18 * T5.z * jv;   // ridges of the bristles
     col *= 1.0 - (1.0 - vUV.x) * 0.04;                  // more paint where the stroke starts
-    if (vStroke.x > 2.5) col *= mix(0.82, 1.14, vUV.x * vUV.x) * (1.0 - depth) + depth;   // blade: dark root, light tip
+    if (vStroke.x > 2.5 && vStroke.x < 3.5) col *= mix(0.82, 1.14, vUV.x * vUV.x) * (1.0 - depth) + depth;   // blade: dark root, light tip
   }
 
   // ---- 4. brush texture, stronger where paint is thin
@@ -334,6 +348,21 @@ void main() {
   col = mix(col, min(col * 1.15 + 0.03, vec3(1.0)), smoothstep(0.10, 0.01, speck) * spk * (0.25 + 0.75 * max(thin, m)));
   float pool = exp(-abs(de + 1.1) * 0.9) * T7.y;
   col *= 1.0 - pool * 0.28;
+
+  // ---- 4b. wash: thin wet paint. The paper shows through where the brush was light, the
+  // pigment settles in the tooth (granulation), runs to the edge and dries there as a dark line,
+  // and a later touch of water pushes it back into a bloom with a crinkled rim (a backrun).
+  if (T12.w > 0.0 && !isStroke) {
+    float wsh = T12.w;
+    float wet = N(lp * (64.0 / 520.0) + 611.0).b, wet2 = N(lp * (64.0 / 150.0) + 87.0).g;
+    vec3 paperC = vec3(0.965, 0.945, 0.9);
+    col = mix(col, paperC, wsh * clamp(0.18 + 0.75 * (wet - 0.35) + 0.25 * (wet2 - 0.5), 0.0, 0.85));
+    col *= 1.0 - smoothstep(0.35, 0.9, 1.0 - toothL) * 0.10 * wsh;
+    float br = N(lp * (64.0 / 360.0) + 905.0).r + (wet2 - 0.5) * 0.10;
+    col *= 1.0 - exp(-pow((br - 0.62) / 0.03, 2.0)) * 0.11 * wsh * step(br, 0.63);
+    col = mix(col, paperC, smoothstep(0.62, 0.66, br) * 0.2 * wsh);
+    col *= 1.0 - exp(-abs(de + 2.5) * 0.3) * 0.3 * wsh;
+  }
 
   // ---- 5. line in the shade color, broken, varying width
   if (T3.a > 0.0) {

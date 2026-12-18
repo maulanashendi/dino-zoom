@@ -377,10 +377,11 @@ export function buildStrokes(poly, frame, o, rnd) {
   const el = Math.min(1, Math.max(0, (aspect - 1.4) / 1.6));
   const Wauto = (1 - el) * (Math.sqrt(A) / 11) + el * (minHalf * 0.13 + 2.5);
   const W0 = o.size ?? Math.min(24, Math.max(5, Wauto));
-  const L0 = W0 * (o.len ?? 3.0 + el * 9.0);
+  const facets = o.flow === 'facet';   // flat-brush planes: nearly square, turning with the form
+  const L0 = W0 * (o.len ?? (facets ? 1.5 : 3.0 + el * 9.0));
   if (minHalf < W0 * 0.8) return [];
   const dens = o.density ?? 1, flow = o.flow ?? 'axis', base = o.angle ?? frame.angle;
-  const jit = o.jitter ?? (0.25 - el * 0.17), accent = o.accent ?? (0.18 - el * 0.12);
+  const jit = o.jitter ?? (facets ? 0.45 : 0.25 - el * 0.17), accent = o.accent ?? (facets ? 0 : 0.18 - el * 0.12);
   const ca = Math.cos(base), sa = Math.sin(base);
   let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
   for (const p of poly) {
@@ -400,7 +401,7 @@ export function buildStrokes(poly, frame, o, rnd) {
         const wid = Wb * rnd.range(0.8, 1.15);
         if (!ok([x, y], wid * 0.42)) continue;
         const blades = flow === 'blades';
-        let ang = blades ? -Math.PI / 2 : flow === 'contour' ? Math.atan2(y - frame.cy, x - frame.cx) + Math.PI / 2 : base;
+        let ang = blades ? -Math.PI / 2 : flow === 'contour' || (facets && !o.straight) ? Math.atan2(y - frame.cy, x - frame.cx) + Math.PI / 2 : base;
         ang += rnd.signed(jit);
         let len = Lb * rnd.range(0.55, 1.4) * (blades ? rnd.range(0.45, 1.5) : 1);
         const dx = Math.cos(ang), dy = Math.sin(ang);
@@ -413,7 +414,7 @@ export function buildStrokes(poly, frame, o, rnd) {
         // random stroke direction (start end) so loads/tails don't all line up
         // (blades always start loaded at the root and lift off at the tip)
         if (!blades && rnd() < 0.5) ang += Math.PI;
-        out.push({ x, y, angle: ang, len, wid, kind: blades ? 3 : kind, seed: rnd() * 1000 });
+        out.push({ x, y, angle: ang, len, wid, kind: blades ? 3 : facets ? 4 : kind, seed: rnd() * 1000 });
       }
     }
     // shuffle: painters don't lay strokes in raster order
