@@ -25,10 +25,11 @@ plate.html/js the randu at maghrib as a plate (../CLAUDE.md "Staging and camera"
               (sky, hills, palms, kampung with a mother and child, fields on the floor, the crown, the randu with the boy
               in the hollow and the wewe on a limb above him, her hair down the trunk, a thicket of seven planes) and
               `walk(L, dur, P)` is scene 1's camera: through the thicket to the boy (line 0), up the hair to her (line 1),
-              on into the dark of the crown; scene 2 opens out of that dark (a lid that parts, kit/aperture.js). Scenes 2 and 3 are plates too (below); 4-19 are not yet
+              back down to the live phone on the tripod (its screen faces us: the back camera looks at the tree) and into
+              its screen (kit/screen.js): the feed shows this plate, breaks up, and the bus is behind it. Scenes 2 and 3 are plates too (below); 4-19 are not yet
 bus.js        scene 2 as two plates: `busPlate()` (Bayu at the window seat, front face, the land sliding past: each
               outside plane slides at V * d0 / d) and `phonePlate()` (his hands, the phone, its screen painted with
-              K.letters: Ibu 23, Rp15.000.000, 10.000, 300); opens out of scene 1's dark through a lid, ends in his pupil
+              K.letters: Ibu 23, Rp15.000.000, 10.000, 300); opens out of scene 1's phone screen, ends in his pupil
 kitchen.js    scene 3, lines 0-1: Ibu facing us in her kerudung, winnowing; the tampah's round meets Bayu's pupil
 porch.js      scene 3, lines 2-3: Bayu laughing behind the tripod at sore, Ibu small in the lit door
 vo/, out/     voice take and renders (gitignored)
@@ -84,4 +85,5 @@ scene to the still's look (../CLAUDE.md "The look") and compare it side by side 
 - A passage's tail (the inner picture growing to its own camera) must end inside the outer scene's
   time (`span[1] + tail <= dur`): once the next scene is current it draws its own camera, and a tail
   still running would jump. Scene 1's lid is on the crown plane (`randuPlate().crown`), scene 2's pupil
-  on Bayu's face; both scenes centre the hole and push with `K.glide` from ~1 s before the span (2026-12-18).
+  on Bayu's face; scene 2 centres the hole and pushes with `K.glide` from ~1 s before the span (2026-12-18).
+  Scene 1 now ends in the tripod's screen (`K.dive`), whose push ends at rest on scene 2's first camera.

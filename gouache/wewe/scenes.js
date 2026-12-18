@@ -88,17 +88,18 @@ export const SCENES = {
     // boy in the hollow, her hair on the trunk above him (line 1). Camera keys sit on narrator lines.
     const P = randuPlate(), lf = life(ctx.dur, { seed: 1 }), L = ctx.L;
     const go = walk(L, ctx.dur, P);
-    // the lid is a place in the crown's dark (its plane, 1.2), not a stencil on the screen: the camera rises
-    // and flies at it while it parts, and the bus inside grows with the same push (kit/aperture.js)
-    const lid = K.aperture(P.pic, { bone: P.crown, at: [640, -600], kind: 'lid', w: 240, h: 80, from: [0.7, 0.03], rim: 0.08, color: '#2f5a5c' });   // its lip is the crown's leaf paint
-    const span = [ctx.dur - 2.6, ctx.dur - 0.9], r = K.rate(span), ease = (a, b, t) => { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
+    // the tripod's phone is live: its screen is a window onto this plate (the tripod's view), and the scene
+    // ends by flying into it; the feed breaks up and the bus at midday is behind it (kit/screen.js)
+    const span = [L(1, 0.7), ctx.dur], swap = ctx.dur - 0.75, ease = (a, b, t) => { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
     return { pics: [P.pic], frame(t) {
       act(P.pic, P.man, lf(t, { ...SQUAT, face: t < L(1) ? 'smile' : { ...K.exprOf('smile'), gaze: [0.5, -0.6] }, headTurn: t < L(1) ? 0 : -0.05, handN: { curl: 0.6, thumb: 0.5 } }));
       P.tick(t);
-      // the dark of the crown parts like a lid, and the bus at midday is behind it (kit/aperture.js)
-      const cam = P.st.camera(go(t)), c = lid.center(), e = ease(ctx.dur - 3.8, span[0] + 0.15, t);   // the lid is in the middle when it parts
-      cam.x += (c[0] - cam.x) * e; cam.y += (c[1] - cam.y) * e; cam.zoom *= Math.exp(K.glide(t, ctx.dur - 3.8, span[0], r));
-      return { views: K.passage(lid, t, span, { pic: P.pic, cam }), ui: U.fade(1 - t / 0.6) };
+      const cam = K.dive(P.phone, t, span, P.st.camera(go(t)));
+      P.feed.set({ viewers: 1840 + 37 * t, scroll: 1.2 * t, show: 1 - ease(swap - 0.3, swap - 0.05, t) });
+      P.phone.glitch(Math.max(0, 1 - Math.abs(t - swap) / 0.22), t);
+      const n = P.phone.nest(cam);
+      if (P.phone.covers(cam)) return { views: [{ next: true, nest: n }] };
+      return { views: [{ pic: P.pic, cam, inner: t < swap ? { pic: P.pic, cam: P.liveCam() } : 'next', nest: n }], ui: U.fade(1 - t / 0.6) };
     } };
   },
 

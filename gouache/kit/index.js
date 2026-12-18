@@ -18,3 +18,4 @@ export { bough, stir, thicket, canopy, leafFall, LEAVES } from './thicket.js';
 export { aperture, passage, nest, glide, rate } from './aperture.js';
 export { face, bust, FACE_PAINT, FACES } from './face.js';
 export { letters } from './letters.js';
+export { screen, dive, rrect } from './screen.js';

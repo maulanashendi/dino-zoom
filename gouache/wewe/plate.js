@@ -68,7 +68,7 @@ export function randuPlate() {
   tufts(1.7, [100, 1350, 1800]);
   const gy = st.at(st.d0).y, cx = 720, boughs = [];
   st.plane(2.1); K.canopy(pic, [-600, -640, 2100, 150], { paint: { leaf: ['#8494a2', '#74869a', '#66788e', '#566880'] }, n: 80, size: 170, stroke: 20, seed: 3, variety: 0.5, depth: 0.25 });   // the crown, behind the trunk: paler than her
-  st.plane(st.d0);                                                 // the subject: the randu, the boy in the hollow, her on the limb above him
+  const subj = st.plane(st.d0);                                    // the subject: the randu, the boy in the hollow, her on the limb above him
   const B = randuBack(pic, 'maghrib', cx, gy, RANDU);
   childHand(pic, B, B.roots.slice(0, 2), true);
   // the trunk under the crown is in its shade: her pale face needs a dark ground
@@ -86,7 +86,11 @@ export function randuPlate() {
   const man = person(pic, BOY, B.hollow[0] - 6, gy - 4, 330, { phone: false, face: -1, pose: POSE.wary, flat, line: 3 });
   randuFront(pic, B); childHand(pic, B, B.roots.slice(2), false);
   const fall = K.leafFall(pic, 7, [cx - 380, -300, cx + 520, gy + 30], { paint: K.LEAVES.far, seed: 4 });
-  const tp = st.at(1.12, 340); st.plane(1.12); paintedTripod(pic, tp.x, tp.y, 1.1 * tp.s);
+  // the tripod's phone, turned on its side, its screen to us (the back camera looks at the tree): the live
+  // feed is a window onto this same plate, and scene 1 ends by flying into it (kit/screen.js)
+  const tp = st.at(1.12, 340), tpl = st.plane(1.12), th = paintedTripod(pic, tp.x, tp.y, 1.1 * tp.s, { phone: false });
+  const phone = K.screen(pic, { bone: tpl.b, at: [th[0], th[1] - 40 * tp.s], w: 96 * tp.s, kind: 'phone', seed: 2 });
+  const feed = phone.live({ rows: 6, hot: [2, 5] });
   tufts(1.25, [80, 1250, 1620]); banana(1.0, 1780, 360); tufts(0.9, [330, 1100]);
   // the crown's near side: dark masses over the top of the frame, and the dark the camera rises into at the end
   const crown = st.plane(1.2); K.canopy(pic, [-700, -560, 2300, -300], { paint: K.LEAVES.near, n: 34, size: 260, stroke: 22, seed: 8 });
@@ -106,18 +110,21 @@ export function randuPlate() {
     heaven.at[0] = -250 - 5 * t;                                   // the clouds drift
     hang(1, t); K.stir(boughs, t); fall(t); sways.forEach((f, i) => f(0.02 * Math.sin(t * 0.9 + i * 1.3))); K.animate(pic, t);
   };
-  return { pic, st, man, B, tick, W, H, her: hp, boy: [B.hollow[0] - 40, gy - 150], crown: crown.b };
+  return { pic, st, man, B, tick, W, H, her: hp, boy: [B.hollow[0] - 40, gy - 150], crown: crown.b, phone, feed, phoneAt: [th[0], th[1] - 40 * tp.s],
+    // the tripod's view for its screen: the trunk and the hollow, wherever this frame's camera has moved the subject's plane
+    liveCam: () => { const m = subj.b.matrix(), p = [cx + 40, gy - 300]; return { x: m[0] * p[0] + m[2] * p[1] + m[4], y: m[1] * p[0] + m[3] * p[1] + m[5], zoom: 2.1 / Math.hypot(m[0], m[1]) }; } };
 }
 
 // The camera of scene 1, keyed on its narrator lines (L(i, f) = the time at fraction f of line i):
 // through the thicket to the boy (line 0), a breath on him, then up the hair to her (line 1), and on
-// up into the dark of the crown, which the next scene opens from.
+// back down to the live phone on the tripod, whose screen the next scene opens from.
 export function walk(L, dur, P) {
-  const st = P.st, A = { x: 0, y: 30, z: 0.5 }, C = { x: 0, y: -250, z: 0.42 }, D = { x: 0, y: -270, z: 0.9 };
+  const st = P.st, A = { x: 0, y: 30, z: 0.5 }, C = { x: 0, y: -250, z: 0.42 }, E = { x: -40, y: 10, z: 0.3 };
   return K.M.keys([[0, { x: 60, y: 0, z: -1.0, zoom: 1, pan: [-40, -10] }], [L(0, 0.55), { x: 40, y: 10, z: -0.4, zoom: 1, pan: [-30, 60] }, 'cr'],
     [L(0, 1), { x: 15, y: 20, z: 0.2, zoom: 1, pan: st.aim(P.boy, { x: 15, y: 20, z: 0.2 }, [0.5, 0.52]) }, 'cr'], [L(1, 0.14), { ...A, zoom: 1, pan: st.aim(P.boy, A, [0.5, 0.42]) }, 'cr'],
     [L(1, 0.22), { ...A, z: 0.54, zoom: 1, pan: st.aim(P.boy, { ...A, z: 0.54 }, [0.5, 0.42]) }, 'io'],
-    [L(1, 0.74), { ...C, zoom: 1, pan: st.aim(P.her, C, [0.56, 0.42]) }, 'io'], [dur, { ...D, zoom: 1, pan: st.aim(P.her, D, [0.6, 0.5]) }, 'io']]);   // no stop: scene 1 flies on into the crown's dark (wewe/scenes.js, kit/aperture.js)
+    [L(1, 0.45), { ...C, zoom: 1, pan: st.aim(P.her, C, [0.56, 0.42]) }, 'io'], [L(1, 0.8), { ...E, zoom: 1, pan: st.aim(P.phoneAt, E, [0.3, 0.6], 1.12) }, 'io'],
+    [dur, { ...E, z: 0.36, zoom: 1, pan: st.aim(P.phoneAt, { ...E, z: 0.36 }, [0.32, 0.6], 1.12) }]]);   // down to the tripod's phone: scene 1 flies into its screen (wewe/scenes.js, kit/screen.js)
 }
 // The solo page plays it on the film's own line times.
 export function plate() {

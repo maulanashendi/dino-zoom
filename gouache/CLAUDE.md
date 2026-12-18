@@ -26,7 +26,8 @@ kit/            reusable objects built on the engine (like ../src/kit/): palette
                 the camera that walks through them), cast (who can be in a picture: manusia and setan, one
                 entry point), gait (how each one gets from here to there), aperture (a hole that opens
                 into the next picture), face (a rigged front face + bust), letters (pen glyphs for painted
-                screens). Scenes import kit/index.js
+                screens), screen (a painted phone / laptop whose glass is a window onto another picture,
+                the live overlay, a broken feed, the dive into it). Scenes import kit/index.js
 night.js        the night test picture, composed only from the kit (+ the skin test blob)
 horror.js/.html a 12 s horror film: a graveyard at night, a man with a lantern and a pocong that hops
                 (kit/figure.js), dark DREAD paints; acting() is the timeline (solo page; ?t=7.3 one frame,
@@ -141,6 +142,11 @@ King" 0:10-0:59: one cut in 50 s, the rest is a camera crossing big layered pain
   `K.nest` in wewe/film.js), then plays alone while its push runs out over a tail (s -> 1) inside the
   outer scene's time, so the next scene starts on its own camera with no jump. Measure it:
   `tools/flow.py` on the frames (zoom/s per frame, the largest change between frames, dark frames).
+  **Into a screen** (owner, 2026-12-18: transitions need not all be a hole that opens upward): a screen's
+  glass (`K.screen`) is a window whose inner picture is locked to it (`scr.nest(view)`: its frame across
+  `fit` of the glass), so the push needs no matched rate: `K.dive` centres the glass and zooms on a log
+  scale with one ease until the inner frame is the frame (s = 1, h = 0) at the scene's end; the feed can
+  show this same picture from the tripod, then breaks up (`scr.glitch`) over the swap to the next scene.
   The inner scene's first frame is composed round what the hole meets (a round tampah behind a round
   pupil); a pupil aperture sits on top of the face, so no blink and no gaze while it opens.
 - Small motion everywhere, all the time: boughs stir on their roots (`K.stir`), hair, leaves that
@@ -356,6 +362,8 @@ const f = K.face(pic, x, y, H, { P, turn, eye, hair: 'veil' | 'long', age, marks
 f.pose({ blink, lid, low, gaze: [x, y], brow, tilt, smile, open, pupil, nod, roll, hairLean }, t); f.pupil(i); f.eye(i)
 K.bust(pic, x, y, H, { P, turn, veil, hood, len }); K.letters(pic, '23', x, y, size, { color, w, bone, align })
 K.face(pic, x, y, H, { ...K.FACES.kunti | K.FACES.wewe, turn })   // setan close-ups: sockets, cover (hair over the face), hair: 'long' (a curtain)
+const scr = K.screen(pic, { bone, at, w, kind: 'phone' | 'laptop', aspect, fit }); const feed = scr.live({ rows, hot }); feed.set({ viewers, scroll, show })
+scr.glitch(k, t); scr.nest(view) -> { s, h }; scr.covers(view); cam = K.dive(scr, t, [t0, t1], cam)   // a view: { pic, cam, inner: { pic, cam } | 'next', nest }
 K.crayon(pic, pts, { w, color }); K.scribble(pic, polygon, { color, w, gap, angle, over, run }); K.outline(pic, controlPoints, { w, color, loose, parts })
 pic.moveLight(i, x, y, k)                   // a light (and its bloom core) follows a bone; k = intensity factor
 ```

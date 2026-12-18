@@ -60,10 +60,14 @@ export function sky(pic) {
 }
 
 // A phone that is paint: a dark slab on its tripod, the live picture and its red badge as shapes.
-export function paintedTripod(pic, x, y, s) {
+export function paintedTripod(pic, x, y, s, o = {}) {
   const m = { color: '#2a2238', shade: null, round: 0, texture: { amount: 0.5 }, strokes: false, edge: { rough: 0.8, inner: 2 }, receive: 0.3, cast: true };
   const head = [x, y - 170 * s];
   for (const dx of [-44, 6, 46]) pic.shape({ points: SH.ribbon([[x + dx * s, y], head], 5 * s, { cap: { start: 'flat', end: 'flat' } }), ...m });
+  if (o.phone === false) {                        // the scene mounts its own phone (kit/screen.js): only the clamp
+    pic.shape({ points: SH.slab(head[0], head[1] - 8 * s, 30 * s, 16 * s, 0.3), ...m });
+    return head;
+  }
   pic.shape({ points: SH.slab(head[0], head[1] - 44 * s, 46 * s, 88 * s, 0.25), ...m });
   pic.shape({ points: SH.slab(head[0], head[1] - 44 * s, 36 * s, 74 * s, 0.2), color: '#dcecff', emissive: 0.45, shade: null, round: 0, texture: { amount: 0.6 }, strokes: false,
     edge: { rough: 0.8, inner: 2 }, receive: 0 });
