@@ -49,6 +49,21 @@ Run: `node tools/shot.mjs --serve` then open http://localhost:8123/lab.html
 
 ## The medium's rules
 
+**The look** (owner, 2026-12-18; proved by `wewe/still.html`, the frame every new scene is matched
+against before it is animated). The first film read as amateur CG next to dino-zoom: modelled
+semi-real people, strokes too fine to see at 854 x 480, half the frames near black (mean luma 52
+of 255; the still is 131). So:
+- One frame that is beautiful as a thumbnail comes first; acting and engine features after.
+- Figures are flat designed shapes (`K.human(..., { flat: true })`, `painter()` in kit/figure.js):
+  one base and one hard-cut shade per shape, no value planes on the face, no strokes on skin.
+- Strokes must read at 854 x 480: `strokes.size` 9 or more on figures, 16 on big forms, 26 on a
+  sky. Prove every look change at `--w 854 --h 480`, not only at 1080p.
+- One light with decisive values, and never too dark: a night or horror scene keeps its paints
+  in the middle values and lets silhouette against a lighter ground carry the threat (a dark
+  figure on a pale trunk), instead of lowering everything. Measure it: mean luma (ffmpeg
+  `signalstats` YAVG) of a frame stays above ~90.
+- Screens (phone, laptop) are painted shapes in the picture, never HTML over it.
+
 A picture is stacked opaque painted shapes, not lines. Per shape:
 
 1. **Silhouette**: closed Catmull-Rom spline through points, hand-wobbled ~0.7 u at
@@ -180,7 +195,7 @@ K.animate(pic, t, k = 1);                  // per frame: everything moves in the
 K.NIGHT                                     // the paints, sampled from refs/night-lantern.png
 K.tube(J, { capStart, capEnd })            // J = [[x, y, rLeft, rRight]]: raw outline + pointAt(t, v)
 K.skeleton(x, y, h, K.POSES.recoil, face)  // posed joints in head units (8.5 heads), feet on (x, y)
-K.human(pic, x, y, h, { persona: 'kakek' | {...}, P, pose, face, notan }) // -> { J, B (bones), hand (grip), hands, H, mouth, knuckF, sternum, skirt }
+K.human(pic, x, y, h, { persona: 'kakek' | {...}, P, pose, face, notan, flat: true | { stroke, at } }) // -> { J, B (bones), hand (grip), hands, H, mouth, knuckF, sternum, skirt }
 K.PERSONAS                                  // villager kakek ibu pemuda anak; K.man = human with 'villager'
 K.poseHuman(man, pose, { hip: [dx, dy] /* u */, breath, shrug, wrist, headTurn, face: 'fear' | {jaw, smile, brow, tilt, lid, gaze},
   handN: { curl, spread, thumb }, handF })  // per frame -> { grip, head, chest, handF, knees }

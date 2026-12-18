@@ -129,7 +129,7 @@ export function human(pic, x, y, h, o = {}) {
   const paint = painter(pic, o), R = rng(pic.seed, 'human', x, y);
   const far = (c) => toHex(mix(c, '#05080a', 0.35));
   const skin = (c = P.skin) => ({ color: c, shade: { mode: 'soft', at: 0.05, soft: 0.6, color: P.skinShade }, round: 0.9, family: { shadeCool: 0.15 },
-    texture: { amount: 0.4 }, strokes: { flow: 'axis', contrast: 0.25, accent: 0.03 }, edge: { rough: 0.7, pool: 0.5 }, receive: 0.8 });
+    texture: { amount: 0.4 }, strokes: o.flat ? false : { flow: 'axis', contrast: 0.25, accent: 0.03 }, edge: { rough: 0.7, pool: 0.5 }, receive: 0.8 });
   const cloth = (c, sh) => ({ color: c, shade: { mode: 'soft', at: 0.1, soft: 0.6, color: sh }, round: 0.85, texture: { amount: 0.9 },
     strokes: { flow: 'axis', contrast: 0.6 }, edge: { rough: 1.1, pool: 0.5 }, receive: 0.85 });
   const r = (k) => k * u;
@@ -227,7 +227,7 @@ export function human(pic, x, y, h, o = {}) {
   const H = headFrame(J);
   const nt = H([[0.06, 0.8]])[0];
   paint({ points: tube([[...J.neckBase, r(0.25 * g)], [...nt, r(0.24 * Math.min(1, g))]], { step: 3, capStart: false }).poly, ...skin(toHex(mix(P.skin, P.skinShade, 0.4))), strokes: false, bone: B.neck });
-  headProfile(pic, paint, H, hb, { jaw: B.jaw, corner: B.corner, lid: B.lid, brow: B.brow, iris: B.iris }, P, skin, { ps, notan: o.notan, u });
+  headProfile(pic, paint, H, hb, { jaw: B.jaw, corner: B.corner, lid: B.lid, brow: B.brow, iris: B.iris }, P, skin, { ps, notan: o.notan, u, flat: !!o.flat });
   // the veil (kerudung): frames the face, falls over the shoulders onto the chest (head -> chest skin)
   if (ps.veil) {
     const chinY = H([[0.3, 1.05]])[0][1], vb = -f, vf = f;
@@ -282,7 +282,7 @@ export const exprOf = (e) => ({ jaw: 0, smile: 0, brow: 0, tilt: 0, lid: 0, gaze
 // changes the nose, the gaunt planes (soft), age lines, hair, cap and beard. The face is rigged:
 // jaw (lower face, chin, lower lip), corner (the mouth's corners), lid, brow and iris bones, so an
 // expression is a pose of bones (poseHuman's o.face), never a different drawing.
-function headProfile(pic, paint, H, hb, F, P, skin, { ps, notan, u }) {
+function headProfile(pic, paint, H, hb, F, P, skin, { ps, notan, u, flat }) {
   const nose = ps.nose ?? 1, nz = (pts) => pts.map(([a, b]) => (a > 0.4 && b > 0.56 && b < 0.74 ? [0.4 + (a - 0.4) * nose, b] : [a, b]));
   // where a point of the head goes: the lower face below the line hinge -> lips rides the jaw
   const jawW = (a, b) => sstep(-0.12, -0.04, a) * sstep(-0.012, 0.012, b - (0.64 + (a + 0.04) * 0.33));
@@ -301,7 +301,8 @@ function headProfile(pic, paint, H, hb, F, P, skin, { ps, notan, u }) {
   if (!notan) {
   const sk = (k) => toHex(mix(P.skin, P.skinShade, k)), lit = (k) => toHex(mix(P.skin, P.skinLit, k)), soft = ps.soft ? 0.55 : 1, age = ps.age ?? 0;
   const J = { skin: headJaw };
-  // dark planes: forehead top, temple, socket, the hollow cheek (gaunt faces only)
+  // dark planes: forehead top, temple, socket, the hollow cheek (gaunt faces only); a flat figure has none
+  if (!flat) {
   plane([[0.0, 0.02], [0.26, 0.07], [0.36, 0.2], [0.3, 0.28], [0.1, 0.26], [-0.1, 0.2]], sk(0.55 * soft), 9, 0.3);
   plane([[0.1, 0.36], [0.24, 0.38], [0.26, 0.5], [0.16, 0.56], [0.06, 0.5]], sk(0.45 * soft), 7, 0.35);
   plane([[0.24, 0.42], [0.36, 0.43], [0.4, 0.47], [0.38, 0.53], [0.28, 0.54], [0.22, 0.49]], sk(0.75 * soft), 3, 0.25);
@@ -312,6 +313,7 @@ function headProfile(pic, paint, H, hb, F, P, skin, { ps, notan, u }) {
   plane(nz([[0.44, 0.685], [0.54, 0.672], [0.5, 0.7], [0.44, 0.71]]), lit(0.75), 1.5, 0.9);
   plane([[0.36, 0.86], [0.42, 0.86], [0.42, 0.9], [0.36, 0.9]], lit(0.55), 1.5, 0.9, { bone: F.jaw });
   plane([[0.16, 0.96], [0.32, 0.97], [0.38, 0.95], [0.3, 1.0], [0.18, 0.99]], lit(0.8), 2, 1, { bone: F.jaw });
+  }
   if (age) {                                                    // age: forehead lines, a fold under the eye
     thin([[0.06, 0.24], [0.2, 0.21], [0.32, 0.24]], 0.008, sk(0.6), 0.3); thin([[0.08, 0.3], [0.22, 0.27], [0.33, 0.3]], 0.007, sk(0.6), 0.3);
     thin([[0.3, 0.56], [0.27, 0.62], [0.3, 0.66]], 0.01, sk(0.6), 0.3);

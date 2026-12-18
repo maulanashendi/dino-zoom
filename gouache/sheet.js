@@ -23,14 +23,14 @@ export function run(makeRows, o = {}) {
   const SOLO = !!o.solo;
   if (SOLO) {
     document.body.classList.add('solo');
-    const { pic, W, H, update } = o.solo();
+    const { pic, W, H, update, cam: own } = o.solo();   // own = { x, y, zoom }: the picture's own framing (zoom 1 = fit)
     const el = document.createElement('div');
     el.style.cssText = 'position:absolute;left:0;top:0;width:100vw;height:100vh';
     document.body.appendChild(el);
     const view = { picture: pic, el, cam: { x: W / 2, y: H / 2, zoom: 1 } };
     const cam = q.get('cam')?.split(',').map(Number);   // ?cam=x,y,zoom: look closely at one spot
     rows = [{ views: [view], update(t) {
-      if (cam) Object.assign(view.cam, { x: cam[0], y: cam[1], zoom: cam[2] }); else view.cam.zoom = Math.max(innerWidth / W, innerHeight / H);
+      if (cam) Object.assign(view.cam, { x: cam[0], y: cam[1], zoom: cam[2] }); else Object.assign(view.cam, { x: own?.x ?? W / 2, y: own?.y ?? H / 2, zoom: Math.max(innerWidth / W, innerHeight / H) * (own?.zoom ?? 1) });
       update?.(t);
     } }];
   } else rows = makeRows();
