@@ -41,6 +41,10 @@ The whole story and every scene's brief are in `docs/STORY.md`. Read `src/scenes
   least `660 / ratio` units from `at`, and `at` within 130 units of `center`. Keep it near round (an oval up to 1.3 is
   fine). It must be a real thing in the scene.
 - `ratio` is how many times the scene is enlarged before the next one takes over. It is set per scene and fixed.
+- `portal.open` (optional) makes the window open like a pupil or an eyelid instead of being there at once:
+  `open: { span: [0.14, 0.5], from: 0.1 }` scales the hole about `at` from `from` (a number, or `[sx, sy]` for a lid
+  that opens from a slit) up to full size over that part of the zoom. `env.open` (0 to 1) tells the scene how far it is
+  open, so a face can react. `gaze.js` uses it for a dilating pupil.
 
 ## The file
 
@@ -128,6 +132,10 @@ k.sway({ root: [x, y], height, amp }, () => { ... })   // what is drawn inside l
   radiusBelow]`; gives `poly`, `top`, `bot`, `back`, `belly`, `cut(a, b)`, `pointAt(t, v)`), `coat`, `tint`,
   `stripes`, `eye` (white, iris, pupil that can look, lid that can blink), `blinkAt`, `limb`, `toes`, `spineRig`,
   `legRig`, `wave`.
+- `src/kit/human.js`: a face seen from the front. `lids` (an eye's opening as functions), `eyeWhite`, `iris`,
+  `pupil`, `catchlight`, `lashLine`, `eyelid` (a lid on a bone that blinks), `brow` (raise and tilt), `nose`, `mouth`
+  (bones for smile and open), `freckles`, `headShape`, `headArc`, `crescent` (a shade along one side of the head),
+  `ear`, `lock` and `hairLocks` (hair as tapered locks). See `src/scenes/gaze.js`.
 - `src/engine/geom.js`: `spline dense resample ellipse arc rect blob bbox centroid inside offset along move scale
   rotate lerp2 dist`.
 

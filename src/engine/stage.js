@@ -9,6 +9,15 @@ export const HOLE = 660
 
 const ramp = (x, a, b) => clamp((x - a) / (b - a))
 
+export function aperture(s, f) {
+  if (!s.open) return [1, 1, 1]
+  const u = smooth(s.open.span[0], s.open.span[1], f)
+  const k = u * u * (3 - 2 * u)
+  return [s.open.from[0] + (1 - s.open.from[0]) * k, s.open.from[1] + (1 - s.open.from[1]) * k, u]
+}
+
+const narrow = (Nx, at, k) => [Nx[0] * k[0], 0, 0, Nx[3] * k[1], Nx[4] + Nx[0] * at[0] * (1 - k[0]), Nx[5] + Nx[3] * at[1] * (1 - k[1])]
+
 class SceneBuilder {
   constructor(def, env, dry = false) {
     this.def = def
@@ -63,6 +72,11 @@ export function layout(defs) {
     s.hole = def.portal.hole.map((p) => [p[0] - c[0], p[1] - c[1]])
     s.P = [(at[0] * s.R) / (s.R - 1), (at[1] * s.R) / (s.R - 1)]
     s.paper = hex(def.paper ?? '#F5F0E3').map((v) => v / 255)
+    const op = def.portal.open
+    if (op) {
+      const from = Array.isArray(op.from) ? op.from : [op.from ?? 0.2, op.from ?? 0.2]
+      s.open = { span: op.span ?? [0.14, 0.5], from }
+    }
     return s
   })
 }
@@ -209,7 +223,8 @@ export function createStage(R, defs) {
     if (!s.built) return
     if (point) s.pointer = [(point[0] - Nx[4]) / Nx[0] + s.center[0], (point[1] - Nx[5]) / Nx[3] + s.center[1]]
     const st = timeOf(s)
-    const env = { f, a, m, time: st, pointer: s.pointer ?? [s.center[0], s.center[1]], pointing, poke: null }
+    const ap = aperture(s, f)
+    const env = { f, a, m, time: st, open: ap[2], pointer: s.pointer ?? [s.center[0], s.center[1]], pointing, poke: null }
     if (poke) env.poke = { x: (poke.x - Nx[4]) / Nx[0] + s.center[0], y: (poke.y - Nx[5]) / Nx[3] + s.center[1], age: frameTime - poke.time }
     s.env = env
     const k0 = performance.now()
@@ -218,14 +233,15 @@ export function createStage(R, defs) {
     for (const l of s.layers) if (l.rig) l.rig.solve()
     const next = scenes[mod(j + 1)]
     const open = f > 0.14 && depth < 2 && !s.def.solo
+    const Nh = s.open ? narrow(Nx, s.at, ap) : Nx
     if (open) {
-      R.cut(s.holeShape, Nx, W, H, level)
+      R.cut(s.holeShape, Nh, W, H, level)
       R.only(level)
     }
     for (let i = 0; i < s.portalAt; i++) drawLayer(s, s.layers[i], Nx, m, a, f)
     if (open) {
       R.level(level + 1)
-      R.fill(s.holeShape, Nx, W, H, next.paper)
+      R.fill(s.holeShape, Nh, W, H, next.paper)
       if (next.built) {
         const cN = [Nx[0] / s.R, 0, 0, Nx[3] / s.R, Nx[4] + Nx[0] * s.at[0], Nx[5] + Nx[3] * s.at[1]]
         const cm = m / s.R
@@ -270,7 +286,7 @@ export function createStage(R, defs) {
       const pm = m * prev.R
       const pf = 1 + (f * Math.log(s.R)) / Math.log(prev.R)
       const pt = timeOf(prev)
-      const penv = { f: 1, a: 1, m: pm, time: pt, pointer: prev.pointer ?? [prev.center[0], prev.center[1]], pointing, poke: null }
+      const penv = { f: 1, a: 1, open: 1, m: pm, time: pt, pointer: prev.pointer ?? [prev.center[0], prev.center[1]], pointing, poke: null }
       prev.env = penv
       for (const fn of prev.ticks) fn(pt, penv)
       for (const l of prev.layers) if (l.rig) l.rig.solve()

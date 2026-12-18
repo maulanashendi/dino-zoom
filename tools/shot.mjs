@@ -4,7 +4,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { serve, root } from './serve.mjs'
 
-const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const MAC = process.platform === 'darwin'
+const CHROME = process.env.CHROME || (MAC ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/google-chrome')
 
 function parse(argv) {
   const o = { page: 'index.html', size: '1280x800', dpr: 1, out: 'out/shot.png', shots: [], query: '' }
@@ -29,7 +30,7 @@ function launch(profile, w, h) {
       CHROME,
       [
         '--headless=new',
-        '--use-angle=metal',
+        ...(MAC ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']),
         '--enable-gpu',
         '--ignore-gpu-blocklist',
         '--remote-debugging-port=0',

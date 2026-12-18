@@ -1,7 +1,7 @@
 # The story
 
-Twenty scenes, one loop. Each is a moment in the long life of the dinosaurs, and each holds one round thing that opens
-onto the next. The last scene's egg opens onto the first scene's dawn.
+Twenty-one scenes, one loop. Each is a moment in the long life of the dinosaurs, and each holds one round thing that opens
+onto the next. The robin's egg opens onto a child looking in, and the child's eye opens onto the first scene's dawn.
 
 ## What runs through all of it
 
@@ -46,6 +46,7 @@ onto the next. The last scene's egg opens onto the first scene's dawn.
 | 18 | night | night.js | 66 M | 7 | the mouth of a burrow | grief, one warm thing |
 | 19 | green | green.js | 62 M | 8 | a drop of amber | hope |
 | 20 | still-here | s04-still-here.js | today | 8 | an egg in a robin's nest | joy, the twist |
+| 21 | gaze | gaze.js | today | 22 | the pupil of a child's eye | wonder |
 
 Every scene is first seen through the round thing of the scene before it: a circle about 700 units in radius around
 your `center` (scene 1 is seen through an egg, taller than wide). Paint everything within 760 units of `center`.
@@ -363,3 +364,9 @@ These are the story's characters from here to the end; later scenes should draw 
 ### 20. still-here · Today (done)
 A spring garden. A robin, red-breasted, sits on a blossoming bough above its nest; its shadow on the shed wall is a
 small T. rex. Window: the big egg in the nest, which opens onto scene 1.
+
+### 21. gaze · Today, the one who looks (done)
+Seen from inside the cracked egg: a child bends over the nest and looks straight in, wide brown eyes, three freckles
+under each (the family again), blossom in the hair, the dragonfly over the head, petals drifting. In the dark of the
+left pupil a tiny sun is rising. Window: that pupil. It dilates (`portal.open`) and the child's brows lift and the
+mouth opens as it does; inside is the dawn of scene 1. Tap the face and the child laughs.

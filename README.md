@@ -3,7 +3,7 @@
 An endless zoom through the history of the dinosaurs, drawn live in wax crayon and blue ballpoint. Nothing in it is an
 image: every stroke is made by code as you watch, so every stroke can move.
 
-Twenty scenes make one loop. Each holds one round thing: a sun, a splash, a lava bubble, a moon, an eye, a nest, a
+Twenty-one scenes make one loop. Each holds one round thing: a sun, a splash, a lava bubble, a moon, an eye, a nest, a
 comet. Go toward it and its crayon un-draws itself, the next world is drawn inside it stroke by stroke, and then you
 are in it. The last scene's egg opens onto the first scene's dawn.
 
@@ -60,7 +60,7 @@ you move it.
 | `src/engine/stage.js` | the zoom: scenes nested through their windows (a stencil), depth layers, veils that un-draw, the reveal that draws the next scene on |
 | `src/engine/builder.js` | a worker that makes the strokes of the scenes ahead, so travelling never stalls |
 | `src/kit/` | shared drawing (skies, plants, animal parts) and each scene's own animals, named after the scene |
-| `src/scenes/` | the twenty scenes; their order is in `index.js` |
+| `src/scenes/` | the twenty-one scenes; their order is in `index.js` |
 | `docs/STORY.md` | the story and every scene's brief |
 | `docs/SCENES.md`, `docs/BRIEF.md` | everything needed to draw a new scene |
 | `tools/shot.mjs` | renders stills with headless Chrome for checking work; `--live` runs the real page instead (and can fire events such as `events=scrollDown:5`), and `SHOT_FLAGS` passes switches to Chrome, such as `--disable-3d-apis` |

@@ -20,7 +20,8 @@ export const order = [
   ['impact', 'impact.js', 66, 5],
   ['night', 'night.js', 66, 7],
   ['green', 'green.js', 62, 8],
-  ['still-here', 's04-still-here.js', 0, 8]
+  ['still-here', 's04-still-here.js', 0, 8],
+  ['gaze', 'gaze.js', 0, 16]
 ]
 
 function blank(id, ma, ratio) {
