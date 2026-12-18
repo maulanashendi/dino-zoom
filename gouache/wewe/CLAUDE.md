@@ -25,7 +25,12 @@ plate.html/js the randu at maghrib as a plate (../CLAUDE.md "Staging and camera"
               (sky, hills, palms, kampung with a mother and child, fields on the floor, the crown, the randu with the boy
               in the hollow and the wewe on a limb above him, her hair down the trunk, a thicket of seven planes) and
               `walk(L, dur, P)` is scene 1's camera: through the thicket to the boy (line 0), up the hair to her (line 1),
-              on into the dark of the crown; scene 2 opens out of that dark. The other 18 scenes are not plates yet
+              on into the dark of the crown; scene 2 opens out of that dark (a lid that parts, kit/aperture.js). Scenes 2 and 3 are plates too (below); 4-19 are not yet
+bus.js        scene 2 as two plates: `busPlate()` (Bayu at the window seat, front face, the land sliding past: each
+              outside plane slides at V * d0 / d) and `phonePlate()` (his hands, the phone, its screen painted with
+              K.letters: Ibu 23, Rp15.000.000, 10.000, 300); opens out of scene 1's dark through a lid, ends in his pupil
+kitchen.js    scene 3, lines 0-1: Ibu facing us in her kerudung, winnowing; the tampah's round meets Bayu's pupil
+porch.js      scene 3, lines 2-3: Bayu laughing behind the tripod at sore, Ibu small in the lit door
 vo/, out/     voice take and renders (gitignored)
 ```
 
@@ -62,8 +67,9 @@ scene to the still's look (../CLAUDE.md "The look") and compare it side by side 
 - A persona's own `paint` wins over `o.P` in `K.human`: to repaint Bayu or the wewe pass a persona
   with a new `paint` (`{ ...BAYU, paint }`, `wewe(..., { paint })`), not `P`. Why: the still's
   first round kept the film's dark shirt and skin (2026-12-18).
-- A rectangle of four points is splined into an oval: a sky band needs many points along its
-  edges. Why: the still's first sky was a stack of arcs (2026-12-18).
+- A rectangle (or any quad) of four points is splined into an oval: give it points along its edges
+  (`rect()` / `quad()` in bus.js, kitchen.js, porch.js). Why: the still's first sky was a stack of arcs,
+  and again the kitchen's sun beam became a grey blob over the window (2026-12-18).
 
 - A persona other than Bayu (ibu, kakek, anak, villager) has only some paints; `K.human` mixes the
   rest from the scene's `P`, and an undefined paint throws inside `mix()`. Always pass `P` (cast.js
@@ -72,3 +78,6 @@ scene to the still's look (../CLAUDE.md "The look") and compare it side by side 
 - A phone whose screen carries the live overlay must stay a hole (`phone(..., { hole: true })`),
   and dimming goes round the phone (`dim: true`), never over it. Why: the stream view rendered
   under an opaque screen and a full-frame dim layer, so every live screen was black (2026-12-17).
+- Scenes 2 and 3 are plates in the look (bus.js, kitchen.js, porch.js); scenes 4-19 still use the old dark look.
+  A scene that opens out of an aperture must render a sensible frame at negative time (its first camera
+  key, alive): wewe/film.js asks it for the frames while the previous scene's hole opens (2026-12-18).

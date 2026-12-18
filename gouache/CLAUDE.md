@@ -24,13 +24,17 @@ kit/            reusable objects built on the engine (like ../src/kit/): palette
                 thicket (boughs, a thicket to push through, a canopy, falling leaves),
                 breath (the breathing kit), stage (a ground in perspective, things placed by distance,
                 the camera that walks through them), cast (who can be in a picture: manusia and setan, one
-                entry point), gait (how each one gets from here to there). Scenes import kit/index.js
+                entry point), gait (how each one gets from here to there), aperture (a hole that opens
+                into the next picture), face (a rigged front face + bust), letters (pen glyphs for painted
+                screens). Scenes import kit/index.js
 night.js        the night test picture, composed only from the kit (+ the skin test blob)
 horror.js/.html a 12 s horror film: a graveyard at night, a man with a lantern and a pocong that hops
                 (kit/figure.js), dark DREAD paints; acting() is the timeline (solo page; ?t=7.3 one frame,
                 ?cam=x,y,zoom looks closely, ?notan=1 the silhouette check, ?persona=kakek who acts)
 wewe/           "Petak Umpet Maghrib", a ~9-10 min horror animatic (wewe gombel) on the kit, voiced with
                 Gemini TTS; its own CLAUDE.md
+face.html, face-sheet.js  the front-face sheet: turns and expressions, blinking (?ap=1: face 0's pupil opens onto a
+                little day picture, t 1..4)
 cast.html, cast-sheet.js  the cast sheet: every figure of kit/cast.js in the look, people above, setan below,
                 each moving in its gait on the spot (?notan=1 silhouettes, ?walk=0 standing, ?names=0);
                 ?meet=1 an encounter (ibu and the kuntilanak): paths, looks and a reaching hand
@@ -121,6 +125,18 @@ King" 0:10-0:59: one cut in 50 s, the rest is a camera crossing big layered pain
   holds a point at a place in the frame, so a key says what it looks at.
 - A scene ends by moving into a dark painted mass (the crown) and the next opens out of the same
   dark, still moving the same way (`U.drop` / `U.lift`): the reference's continuity between scenes.
+- **Apertures** (owner, 2026-12-18, our own version of dino-zoom's portal; proved by scenes 1-3 of wewe/):
+  in dino-zoom the window to the next scene is there whole and only a veil is scraped off it. Here the
+  window opens: `K.aperture` is a hole cut in the outer picture's paint (a shape with `portal`); the
+  renderer paints the inner picture first into the same rect and shows it through the hole, ringed by
+  the hole's own paint along a ragged edge. Two ways to open: a lid that parts from a slit (`kind:
+  'lid'`, `from: [0.7, 0.03]`: scene 1's dark crown opens onto the bus) and a pupil that dilates
+  (`kind: 'pupil'` on `face.pupil(i)`: Bayu's eye opens onto Ibu's tampah). Rules: the outer camera
+  pushes in while the hole opens (the hole grows geometrically to the size that holds the frame,
+  then the inner picture plays alone); the inner scene's first frame is composed round what the hole
+  meets (a round tampah behind a round pupil); the inner camera keeps moving during the opening
+  (its own keys at negative time); a pupil aperture sits on top of the face, so no blink and no
+  gaze under the lid while it opens. With no inner picture an aperture paints as its own colour.
 - Small motion everywhere, all the time: boughs stir on their roots (`K.stir`), hair, leaves that
   fall (`K.leafFall`), clouds that drift (move the sky plane's `at`), fireflies, a hand that curls.
 - A pale face needs a dark ground: the trunk under the crown is painted in shade behind her. And
@@ -326,6 +342,12 @@ K.M.follow(x(t), { f, z, r, t1 }); K.M.pendulum(pivot(t), { L, damp, limit, damp
 K.M.tremor(t, hz, seed); K.M.noise1(x, seed); K.breath({ rate(t), depth(t), fear(t), gasps, holds }) // -> (t) => { fill, chest, lift, head, held }
 K.ink(pic, [[x, y], ...], { w, color, bone, depth }); K.hatch(pic, from, to, n, len, angle, { w, color })  // pen lines over the paint
 K.dab(pic, x, y, len, w, angle, { color })  // a highlight: one pull of pale opaque paint, put on last
+const ap = K.aperture(pic, { kind: 'pupil' | 'lid' | points, w, h, from, rim, color, at, bone }); ap.open(k, { x, y, zoom, w, h })
+K.passage(ap, t, [t0, t1], { pic, cam }, inner = 'next')   // -> this frame's views (wewe/film.js fills 'next' with the next scene)
+renderer.render([{ picture, cam, rect, inner: { picture, cam } }])   // what passage asks for: the inner picture behind the portal shapes
+const f = K.face(pic, x, y, H, { P, turn, eye, hair: 'veil' | 'long', age, marks, locks, bone });   // (x, y) in o.bone's frame when given
+f.pose({ blink, lid, low, gaze: [x, y], brow, tilt, smile, open, pupil, nod, roll, hairLean }, t); f.pupil(i); f.eye(i)
+K.bust(pic, x, y, H, { P, turn, veil, hood, len }); K.letters(pic, '23', x, y, size, { color, w, bone, align })
 K.crayon(pic, pts, { w, color }); K.scribble(pic, polygon, { color, w, gap, angle, over, run }); K.outline(pic, controlPoints, { w, color, loose, parts })
 pic.moveLight(i, x, y, k)                   // a light (and its bloom core) follows a bone; k = intensity factor
 ```
@@ -601,3 +623,12 @@ is for comparing rounds, not a GPU number; check real fps with the HUD in a brow
 67. **`notan` dropped a shape's `skin`**: every skinned part (limbs, head, fingers) stayed in the
     build pose, so a posed figure came apart in the silhouette check while the painted one was
     whole. Check `?notan=1` in a pose far from the build pose (the cast sheet walks).
+68. **A closed ribbon along a rectangle's sharp corners** (a window frame) filled its whole inside, so
+    the kitchen's sunny window painted as a brown board. Four separate bars; a round closed ribbon (the
+    tampah's rim) is fine.
+69. **An aperture built at pupil size and scaled x200** magnified its ragged edge and rim into bites a
+    hundred px wide. Build the outline at the size that holds the frame and scale it down (`BIG`).
+70. **Reading a bone's world scale as |m| / bone.sx** gave NaN once sx was 0 (a shut aperture). Read the
+    parent's matrix.
+71. **A face parented to a bust at (x, y) and given (x, y) again** stood at twice the place, out of the
+    frame. Under `o.bone`, (x, y) are in that bone's frame (`K.face(pic, 0, 0, H, { bone })`).
