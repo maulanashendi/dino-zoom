@@ -100,10 +100,9 @@ export function upper(pic, x, y, H, o = {}) {
       // a little perspective about the chest (the camera ~D heads away): a hand that reaches at us grows
       const D = o.camera ?? 8, Y0 = 1.3, depthOf = (p) => -p[0] * sb + p[2] * cb, kOf = (p) => D / (D - clamp(depthOf(p), -3, D * 0.7));
       const proj = (p) => { const k = kOf(p); return [u((p[0] * cb + p[2] * sb) * k), u(Y0 + (p[1] - Y0) * k)]; };
-      const cb2 = 1;
       for (const k of ['L', 'R']) {
         if (o.armless) { hide(front[k]); hide(back[k]); continue; }
-        const s = k === 'L' ? -1 : 1, a = c[k] ?? {}, S = [s * ARM.shoulder[0] * (o.build ?? 1) * cb2, ARM.shoulder[1], ARM.shoulder[2]];
+        const s = k === 'L' ? -1 : 1, a = c[k] ?? {}, S = [s * ARM.shoulder[0] * (o.build ?? 1), ARM.shoulder[1], ARM.shoulder[2]];
         const rest = a.at ?? [s * 0.92, 1.04 + (3.5 - 1.04) * AL, 0.15];
         const { E, W } = ik(S, rest, ARM.upper * AL, ARM.fore * AL, a.elbow ?? REST.elbow(s));
         // in front of the chest when the hand is (or the shoulder is the near one)
