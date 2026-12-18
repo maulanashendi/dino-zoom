@@ -6,7 +6,8 @@
 // the lens. o.her: the wewe near and cut by the frame (the look frame; the film hides her until scene 12).
 import { shapes as SH } from '../engine/index.js';
 import * as K from '../kit/index.js';
-import { picture, hills, randuBack, randuFront, house } from './sets.js';
+import { picture, hills, randuBack, randuFront, house, pisang } from './sets.js';
+import { rng } from '../engine/hash.js';
 import { IBU, POSE, person, act, wewe, weweHair, curtain } from './cast.js';
 import { sky, distance, near, childHand, paintedTripod, RANDU, BOY, HER, REACH } from './still.js';
 
@@ -51,6 +52,17 @@ export function randuPlate(o = {}) {
   const m = st.at(4.8, 220); st.plane(4.8);
   const ibu = person(pic, IBU, m.x, m.y - 6, 330 * m.s, { face: -1, pose: POSE.wary, flat: { stroke: 9 }, P: FAR });
   const anak = person(pic, K.PERSONAS.anak, m.x - 26, m.y - 5, 330 * m.s, { face: -1, pose: POSE.wary, flat: { stroke: 9 }, P: { ...FAR, shirt: '#d8c8a0', shirtShade: '#8a8478' } });
+  // what the camera passes on its way in: banana plants and grass at every distance, far ones pale,
+  // near ones in shade; all off the middle of the path, so they leave by the frame's edges
+  const sways = [], R = rng(pic.seed, 'way');
+  const banana = (d, X, h = 380) => st.put(d, X, (x, y, s) => sways.push(pisang(pic, x, y, h * s, 'maghrib', { depth: 0, receive: 0.15, n: 7,
+    leafRamp: d < st.d0 ? ['#3f6a5e', '#2f5250', '#27424a', '#1f3340', '#182838'] : ['#6c8c7c', '#4e726c', '#3a5a60', '#2c4656', '#22364c'],
+    trunkRamp: d < st.d0 ? ['#5a6a66', '#445458', '#34424e', '#283444'] : ['#8c9484', '#6c7a74', '#4e5e62', '#384654'],
+    strokes: { flow: 'facet', straight: true, size: Math.max(9, Math.min(20, 18 * s)), len: 2.4, jitter: 0.2 } })));
+  const tufts = (d, Xs) => Xs.forEach((X) => st.put(d, X + R.signed(40), (x, y, s) => K.grassTuft(pic, x, y, R.range(46, 80) * s, { still: true,
+    colors: d < st.d0 ? ['#1f3340', '#27424a', '#35584a', '#2f5250'] : ['#4a5e5c', '#5a7066', '#6a8274', '#7c9484'] })));
+  banana(5.6, 2300, 420); banana(4.1, -900, 460); banana(3.1, 1900); banana(2.5, -250, 430); tufts(2.2, [-300, 300, 1500, 2100]); banana(1.9, 1560, 400);
+  tufts(1.7, [100, 1350, 1800]);
   const gy = st.at(st.d0).y; st.plane(st.d0);                      // the subject: the randu, the boy in the hollow
   const B = randuBack(pic, 'maghrib', 720, gy, RANDU);
   childHand(pic, B, B.roots.slice(0, 2), true);
@@ -64,12 +76,14 @@ export function randuPlate(o = {}) {
     ww = wewe(pic, 1330, h.y + 60, 400 * h.s, { face: -1, pose: POSE.bend, line: 5, ...HER, flat: { stroke: 24, facet: true, lift: 0.1, variety: 0.7 },
       hairStrokes: { flow: 'facet', straight: true, size: 24, len: 2.6, jitter: 0.15 } });
   }
+  tufts(1.25, [80, 1250, 1620]); banana(1.0, 1780, 360); tufts(0.9, [330, 1100]);
   st.plane(0.75, [-60, -40]); const sway = near(pic);              // leaves and grass against the lens
+  banana(0.62, 60, 340); tufts(0.55, [420, 1010, 1240]); banana(0.45, 1330, 330); tufts(0.36, [470, 960]); banana(0.3, 330, 300); tufts(0.24, [520, 890]);
   // what is alive in every frame, whoever acts: the far walkers, her, hair and leaves
   const tick = (t) => {
     act(pic, ibu, { pose: POSE.wary, face: 'wary', handN: { curl: 0.5 } }); act(pic, anak, { pose: POSE.wary, face: 'calm' });
     if (ww) { K.poseHuman(ww, REACH, { face: { smile: 1, jaw: 0.1, lid: -1, brow: -0.5, tilt: -0.3, gaze: [0.5, 1] }, handN: { curl: 0.12, spread: 1, thumb: 0 }, handF: { curl: 0.2, spread: 1, thumb: 0 } }); weweHair(ww); }
-    hang(1, t); sway(t); K.animate(pic, t);
+    hang(1, t); sway(t); sways.forEach((f, i) => f(0.02 * Math.sin(t * 0.9 + i * 1.3))); K.animate(pic, t);
   };
   return { pic, st, man, B, tick, W, H };
 }

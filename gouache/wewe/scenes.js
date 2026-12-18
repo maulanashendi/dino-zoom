@@ -84,8 +84,8 @@ export const SCENES = {
     // one plate, one walk in: over the fields and the kampung going home (line 0), then down to the
     // boy in the hollow, her hair on the trunk above him (line 1). Camera keys sit on narrator lines.
     const P = randuPlate(), lf = life(ctx.dur, { seed: 1 }), L = ctx.L;
-    const walk = keys([[0, { x: 260, y: -70, z: -0.75, zoom: 1, pan: [0, -40] }], [L(0, 0.55), { x: 120, y: -30, z: -0.2, zoom: 1, pan: [0, -10] }, 'cr'],
-      [L(1, 0.1), { x: 20, y: 20, z: 0.3, zoom: 1, pan: [-20, 50] }, 'cr'], [ctx.dur, { x: -40, y: 50, z: 0.62, zoom: 1, pan: [-40, 110] }, 'cr']]);
+    const walk = keys([[0, { x: 180, y: -40, z: -1.0, zoom: 1, pan: [0, -110] }], [L(0, 0.6), { x: 110, y: -20, z: -0.45, zoom: 1, pan: [0, -40] }, 'cr'],
+      [L(1, 0.15), { x: 30, y: 20, z: 0.2, zoom: 1, pan: [-20, 40] }, 'cr'], [ctx.dur, { x: -40, y: 50, z: 0.8, zoom: 1, pan: [-50, 150] }, 'cr']]);
     return { pics: [P.pic], frame(t) {
       act(P.pic, P.man, lf(t, { ...SQUAT, face: t < L(1) ? 'smile' : { ...K.exprOf('smile'), gaze: [0.5, -0.6] }, headTurn: t < L(1) ? 0 : -0.05, handN: { curl: 0.6, thumb: 0.5 } }));
       P.tick(t);

@@ -108,6 +108,11 @@ King" 0:10-0:59: one cut in 50 s, the rest is a camera crossing big layered pain
 - Things that touch stand at the same distance, or the contact slides apart when the camera moves.
 - Near things keep the still's brush size (more strokes, not bigger ones): stroke 42 on a figure
   twice the size gave it a lumpy outline.
+- A walk needs things to pass (owner, 2026-12-18: the take with many objects passed read better than
+  the bare one): plants, posts, tufts at every distance between the camera's start and its end
+  (`st.put(d, X, make)`), pale when far and in shade when near, off the middle of the path.
+- The floor exists only in front of the home camera: a camera pulled back (z < 0) must look up
+  (`pan`) far enough that the frame's bottom edge stays on painted ground, or a bare corner shows.
 - Leave the frame's edges to what is near: a near thing in the middle of the frame cannot leave
   when the camera walks past it, it only swells.
 
