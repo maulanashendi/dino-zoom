@@ -125,6 +125,12 @@ A picture is stacked opaque painted shapes, not lines. Per shape:
    **Wash** (`wash: 0..1`): thin wet paint for grounds and skies: paper through it where the
    brush was light, granulation in the tooth, backruns with a crinkled rim, a dark dried edge
    (with `edge.pool`). Leave the sheet bare round it. A wash takes no strokes.
+   `grade: { color, from, to }` runs one shape from its paint into a second one down the sheet
+   (local y), the meeting ragged: two washes wet into each other are ONE graded shape, never
+   two shapes with a soft edge (that left a ruled line). **Dry brush** (`strokes.dry: 0..1`):
+   the stroke skips over the tooth along its whole length (a dragged shadow, a worn ground).
+   Facets are laid close to the edge but never over it: strokes are not clipped to the
+   silhouette, and a margin under ~0.3 of the stroke width gave every form a lumpy outline.
 5. **Line** (optional): shade-family color, broken, varying width, never black.
 6. **Light**: one key direction per picture + up to 8 point lights. A point light lights
    the facing side (wrapped diffuse on a pseudo-normal: dome, cylinder or ground plane, so
@@ -189,7 +195,8 @@ pic.shape({
   drift: { color: '#3f8a6a', amount: 0.35 },  // second paint picked up in places
   ramp: ['#f7c6cc', '#d2304a', '#4c0f3c'], rampVariety: 0.8,  // 2-6 paints light to dark, unblended (replaces base/shade)
   wash: 0,                     // thin wet paint: paper through it, backruns, a dried edge
-  strokes: { size, len /* x size */, density: 1, flow: 'axis' | 'contour' | 'blades' | 'facet', jitter,
+  grade: { color, from, to },  // a second paint further down the shape (local y)
+  strokes: { size, len /* x size */, density: 1, flow: 'axis' | 'contour' | 'blades' | 'facet', jitter, dry: 0,
              accent: 0.18, contrast: 1 },     // false = no strokes; defaults adapt to shape
   step,                        // spline sample step; default adapts to size
 });
@@ -236,6 +243,7 @@ K.M.keys([[t, value, 'io' | 'cr' | 'in' | 'out' | 'back' | 'linear']]) // value:
 K.M.follow(x(t), { f, z, r, t1 }); K.M.pendulum(pivot(t), { L, damp, limit, dampAt }); K.M.place(b, rest, now, rot, sx, sy)
 K.M.tremor(t, hz, seed); K.M.noise1(x, seed); K.breath({ rate(t), depth(t), fear(t), gasps, holds }) // -> (t) => { fill, chest, lift, head, held }
 K.ink(pic, [[x, y], ...], { w, color, bone, depth }); K.hatch(pic, from, to, n, len, angle, { w, color })  // pen lines over the paint
+K.dab(pic, x, y, len, w, angle, { color })  // a highlight: one pull of pale opaque paint, put on last
 K.crayon(pic, pts, { w, color }); K.scribble(pic, polygon, { color, w, gap, angle, over, run }); K.outline(pic, controlPoints, { w, color, loose, parts })
 pic.moveLight(i, x, y, k)                   // a light (and its bloom core) follows a bone; k = intensity factor
 ```

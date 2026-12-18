@@ -1,7 +1,7 @@
 // GLSL for the three passes: paint (shapes + sparkles), light (bloom), composite.
 
 export const MAX_LIGHTS = 8;
-export const SHAPE_TEXELS = 19;   // 0-12 paint and form, 13-18 the value ramp
+export const SHAPE_TEXELS = 20;   // 0-12 paint and form, 13-18 the value ramp (.a: dry, grade from, grade to), 19 the grade paint
 
 const common = /* glsl */ `#version 300 es
 precision highp float;
@@ -108,6 +108,7 @@ void main() {
   vec4 T10 = texelFetch(uShapes, ivec2(10, vShape), 0); // ground, receive, hasStrokes
   vec4 T11 = texelFetch(uShapes, ivec2(11, vShape), 0); // drift colour, amount
   vec4 T12 = texelFetch(uShapes, ivec2(12, vShape), 0); // cast, ramp steps, ramp variety, wash
+  float dryK = texelFetch(uShapes, ivec2(13, vShape), 0).a;   // dry brush: strokes dragged with little paint
   bool isStroke = vStroke.x > 0.5;
 
   float depth = T0.a;
@@ -165,6 +166,7 @@ void main() {
     // and in bristle lanes, so the stroke's sides and tail break up instead of ending in a
     // clean vector edge (the crayon lesson from dino-zoom: tooth decides which grains take it).
     float dry = (blade ? 0.1 + 0.3 * u : facet ? 0.06 + 0.3 * smoothstep(0.6, 1.0, u) : 0.12 + 0.8 * smoothstep(0.3, 1.0, u)) * clamp(T5.z, 0.15, 1.2);
+    dry = min(dry * (1.0 + dryK * 4.0) + dryK * 0.35, 1.6);   // a dry brush skips over the tooth along its whole length
     float lane = N(vec2(across * (32.0 / 1.4) + sd * 5.3, along * (32.0 / 400.0) + sd)).r;
     float load = clamp((0.95 - r) * 4.5, 0.0, 1.0);
     load *= 1.0 - smoothstep(0.62, 0.92, lane) * dry * 0.9;
@@ -324,6 +326,13 @@ void main() {
     float dw = smoothstep(0.35, 0.85, dn) * T11.a;
     float lc = dot(col, vec3(0.3, 0.55, 0.15)), ld = dot(T11.rgb, vec3(0.3, 0.55, 0.15));
     col = mix(col, T11.rgb * (lc / max(ld, 0.02)), dw);
+  }
+  // ---- grade: one wash running from one paint into another down the sheet, the meeting ragged
+  vec4 T19 = texelFetch(uShapes, ivec2(19, vShape), 0);
+  if (T19.a > 0.0) {
+    float g0 = texelFetch(uShapes, ivec2(14, vShape), 0).a, g1 = texelFetch(uShapes, ivec2(15, vShape), 0).a;
+    float gn = (N(lpS * (64.0 / 380.0) + 77.0).b - 0.5) * 0.9 + (N(lpS * (64.0 / 90.0) + 13.0).g - 0.5) * 0.3;
+    col = mix(col, T19.rgb, smoothstep(0.0, 1.0, (vLocal.y - g0) / max(g1 - g0, 1.0) + gn) * T19.a);
   }
   // ---- per-stroke paint: each stroke is its own mix (value, warm/cool), accents lean to light/shade
   if (isStroke) {

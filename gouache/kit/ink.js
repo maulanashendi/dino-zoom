@@ -76,3 +76,10 @@ export function outline(pic, pts, o = {}) {
     if (seg.length > 1) ink(pic, seg, { ...o, wobble: 0.02, seed: p });
   }
 }
+
+// A highlight: one pull of pale opaque paint put on last, loaded where it starts and dragged dry.
+export function dab(pic, x, y, len, w, a, o = {}) {
+  const c = Math.cos(a), s = Math.sin(a), pts = [[x, y], [x + c * len * 0.5 - s * w * 0.15, y + s * len * 0.5 + c * w * 0.15], [x + c * len, y + s * len]];
+  return pic.shape({ bone: o.bone, points: SH.ribbon(pts, (t) => w * (1 - 0.55 * t * t), { cap: { start: 'round', end: 'flat' } }), color: o.color ?? '#fde4e6', shade: null, round: 0,
+    texture: { amount: 1.1 }, strokes: false, wobble: 1.5, edge: { rough: 3.4, pool: 0, inner: w * 1.2 }, receive: 0 });
+}

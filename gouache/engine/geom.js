@@ -399,7 +399,7 @@ export function buildStrokes(poly, frame, o, rnd) {
         const uu = u + rnd.signed(du * 0.45), vv = v + rnd.signed(dv * 0.5);
         const x = frame.cx + uu * ca - vv * sa, y = frame.cy + uu * sa + vv * ca;
         const wid = Wb * rnd.range(0.8, 1.15);
-        if (!ok([x, y], wid * 0.42)) continue;
+        if (!ok([x, y], wid * (facets ? 0.3 : 0.42))) continue;   // facets are laid closer to the edge, never over it
         const blades = flow === 'blades';
         let ang = blades ? -Math.PI / 2 : flow === 'contour' || (facets && !o.straight) ? Math.atan2(y - frame.cy, x - frame.cx) + Math.PI / 2 : base;
         ang += rnd.signed(jit);
@@ -407,7 +407,7 @@ export function buildStrokes(poly, frame, o, rnd) {
         const dx = Math.cos(ang), dy = Math.sin(ang);
         while (len > wid * 1.1) {
           const e1 = [x - dx * len * 0.5, y - dy * len * 0.5], e2 = [x + dx * len * 0.5, y + dy * len * 0.5];
-          if (ok(e1, wid * 0.3) && ok(e2, wid * 0.3)) break;
+          if (ok(e1, wid * (facets ? 0.22 : 0.3)) && ok(e2, wid * (facets ? 0.22 : 0.3))) break;
           len *= 0.75;
         }
         if (len <= wid * 1.1) len = wid * 1.1;
