@@ -84,6 +84,22 @@ of 255; the still is 122). So:
   crayon marks (`K.crayon`: a sun's rays) and a pen outline that misses the paint (`K.outline`).
   Draw them behind the figures. It is a layer on the gouache, not dino-zoom's wax medium.
 
+**Staging and camera** (owner, 2026-12-18, after Kurzgesagt After Dark, "The Fall of the Last Zulu
+King" 0:10-0:59: one cut in 50 s, the rest is a camera crossing big layered paintings; proved by
+`wewe/plate.html`). The still was a flat stage: everyone side-on, one size, one ground line. So:
+- A sequence is a **plate**: one painting in planes of depth (`pic.plane(k)`) and a camera path over
+  it (`pic.camera(cam, home)` every frame). Several framings come from one build; a new shot is a
+  camera key, not a new picture. Cut only when the place changes; a near dark shape that fills the
+  frame can carry the camera from one plate into the next.
+- The ground recedes: horizon high or low on purpose (whose eye is it?), things placed by distance
+  (`at(d)` in wewe/plate.js: feet and size from one number), bands and strokes that shrink with it.
+- At least three sizes of figure in a frame: one near and cut by the frame, the subject, one far.
+  The side-view rig is enough for this; a three-quarter or back view is a later, separate cost.
+- Things that touch live on the same plane, or the contact slides apart when the camera moves (her
+  hand left the boy at k 1.8; at 1.4 it creeps, which the story can use).
+- Near things keep the still's brush size (more strokes, not bigger ones): stroke 42 on a figure
+  twice the size gave it a lumpy outline.
+
 A picture is stacked opaque painted shapes, not lines. Per shape:
 
 1. **Silhouette**: closed Catmull-Rom spline through points, hand-wobbled ~0.7 u at
@@ -228,6 +244,10 @@ pic.light({ x, y, z: 46, color: '#ffbf66', intensity: 2.2, range: 640, rim: 1,
   bloom: 46 /* core size */, floor: 600 /* y of ground under the light */ });
 pic.sparkle({ x, y, size: 20, kind: 'star' | 'firefly', color, intensity });
 
+pic.plane(k, at = [0, 0], s = 1)                  // everything added after it hangs on this plane: k 1 = the subject,
+                                                  // below 1 farther (0 = stuck to the frame), above 1 nearer; at/s move a ready-made set
+pic.camera({ x, y, zoom }, home)                  // per frame: a pan slides the planes, a push grows the near ones faster;
+                                                  // home = the framing the picture was composed for. Lights do not follow a plane yet
 b.set({ rot: t * 0.5 });                          // animate bones only; mesh is built once
 r.resize(w * dpr, h * dpr);
 r.render([{ picture: pic, rect: { x, y, w, h } /* CSS px */, cam: { x, y, zoom } }], t);

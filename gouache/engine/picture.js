@@ -50,11 +50,29 @@ export class Picture {
     this.vignette = o.vignette ?? 0.0;
     this.shadowSamples = o.shadowSamples ?? 12;   // 2D shadow quality vs cost (phones: 8)
     this.shapes = []; this.bones = []; this.lights = []; this.sparkles = [];
+    this.planes = []; this._plane = null;
     this.root = this.bone();
     this.dirty = true; this.bonesDirty = true;
   }
 
-  bone(o = {}) { const b = new Bone(this, this.bones.length, o); this.bones.push(b); return b; }
+  bone(o = {}) { const b = new Bone(this, this.bones.length, !o.parent && this._plane ? { ...o, parent: this._plane.b } : o); this.bones.push(b); return b; }
+
+  // Multiplane: everything added after plane(k) hangs on that plane. k = how fast it passes the camera:
+  // 1 = the subject's plane, below 1 = farther (0 = stuck to the frame, the sky), above 1 = nearer.
+  // at / s place the whole plane (a set built for another horizon is moved and scaled, not rewritten).
+  plane(k = 1, at = [0, 0], s = 1) {
+    this._plane = null;
+    const p = { b: this.bone({ x: at[0], y: at[1], s }), k, at, s };
+    this.planes.push(p); this._plane = p; return p.b;
+  }
+  // Per frame: cam = { x, y, zoom } looks at the picture; home = the framing it was composed for (no
+  // shift there). A pan slides the planes against each other, a push grows the near ones faster.
+  camera(cam, home) {
+    for (const p of this.planes) {
+      const z = (cam.zoom / home.zoom) ** (p.k - 1), dx = (cam.x - home.x) * (1 - p.k), dy = (cam.y - home.y) * (1 - p.k);
+      p.b.set({ x: cam.x * (1 - z) + z * (p.at[0] + dx), y: cam.y * (1 - z) + z * (p.at[1] + dy), s: p.s * z });
+    }
+  }
 
   // Add a painted shape. Points are in the bone's local space.
   shape(o) {
@@ -92,7 +110,7 @@ export class Picture {
     const dr = o.drift === undefined ? null : o.drift;
     set(11, dr ? [...hex(dr.color ?? dr), dr.amount ?? 0.35] : [...fam.base, 0]);
 
-    const bones = o.bones ?? [o.bone ?? this.root];
+    const bones = o.bones ?? [o.bone ?? this._plane?.b ?? this.root];
     const b0 = bones[0].index, b1 = (bones[1] ?? bones[0]).index;
     const nv = mesh.d.length;
     const bw = new Float32Array(nv * 3);

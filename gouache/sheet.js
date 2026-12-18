@@ -30,8 +30,8 @@ export function run(makeRows, o = {}) {
     const view = { picture: pic, el, cam: { x: W / 2, y: H / 2, zoom: 1 } };
     const cam = q.get('cam')?.split(',').map(Number);   // ?cam=x,y,zoom: look closely at one spot
     rows = [{ views: [view], update(t) {
+      update?.(t);                                        // first: a picture may move its own camera (own) in update
       if (cam) Object.assign(view.cam, { x: cam[0], y: cam[1], zoom: cam[2] }); else Object.assign(view.cam, { x: own?.x ?? W / 2, y: own?.y ?? H / 2, zoom: Math.max(innerWidth / W, innerHeight / H) * (own?.zoom ?? 1) });
-      update?.(t);
     } }];
   } else rows = makeRows();
   const views = rows.flatMap((r) => r.views);

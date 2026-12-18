@@ -21,6 +21,9 @@ ui.js         the screens: live stream + chat, calls, mail, notification, incomi
 still.html/js the look frame (owner, 2026-12-18): Bayu in the hollow at maghrib, the wewe's hand over his head; `TIME.maghrib`.
               Cold, alone, quiet (owner, 2026-12-18): blue-greys, mist on the fields, a pale sun, a wide frame, the
               boy's red shirt the only warm paint, hair down the trunk; not dark (mean luma 122)
+plate.html/js the staging and camera dry run (owner, 2026-12-18; ../CLAUDE.md "Staging and camera"): the still's sets and
+              paints on a receding ground in seven planes, the wewe near and cut by the frame, Ibu far off; `SHOTS` is the
+              camera path (t 0 wide over her shoulder, t 8 down on the boy). The film's scenes are not plates yet
 vo/, out/     voice take and renders (gitignored)
 ```
 
@@ -39,6 +42,8 @@ node wewe/check.mjs
 # frames on the GPU (~0.3 s at 1280x720), a contact sheet or the film with its voice
 node tools/film.mjs wewe/film.html --gpu --w 1280 --h 720 --times 5,33,72 --out wewe/out/c --sheet wewe/out/c.png --cols 4
 node tools/film.mjs wewe/film.html --gpu --w 1280 --h 720 --from 0 --to <dur> --fps 24 --out wewe/out/film --mp4 wewe/out/wewe.mp4 --audio wewe/vo/take/joined.wav
+# the plate: its frames and the camera move (out/plate/)
+node tools/film.mjs wewe/plate.html --gpu --w 1280 --h 720 --from 0 --to 8 --fps 24 --out wewe/out/plate/f --mp4 wewe/out/plate/plate-move.mp4
 ```
 
 Open the sheet and look: does each frame read with the sound off (who, what threat, the screen)?

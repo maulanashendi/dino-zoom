@@ -13,10 +13,21 @@ const hx = (c) => '#' + c.map((v) => Math.round(Math.max(0, Math.min(1, v)) * 25
 const mx = (a, b, t) => hx(mix(a, b, t));
 const T = TIME.maghrib, SUN = [575, 452];
 // the wewe bent low over the hollow, both long arms coming down to the boy who has not seen her
-const REACH = { ...POSE.bendLow, armN: [0.3, 0.2], armF: [0.1, 0.45] };
+export const REACH = { ...POSE.bendLow, armN: [0.3, 0.2], armF: [0.1, 0.45] };
+
+// The still's paints, shared with the plate (wewe/plate.js): the randu, the boy, her.
+export const RANDU = { leaves: false, bark: '#c8ccc8', barkShade: '#4c5480', hollow: '#2c2c50', hollowShade: '#1a1a38',
+    paint: { ramp: ['#ecece0', '#d0d4cc', '#aab2bc', '#868eaa', '#5e6694', '#3e4474'], rampVariety: 1.1, round: 0.9, receive: 0.12, strokes: { flow: 'facet', straight: true, size: 30, len: 2.6, jitter: 0.1 },
+      shade: { mode: 'cut', at: 0.1, color: '#4c5480' }, drift: { color: '#a8b8a8', amount: 0.4 }, rootRamp: ['#e0e2d6', '#c0c6c4', '#9ca4b2', '#747c9c', '#4c5482'],
+      rootRamps: [null, ['#a0a8b8', '#8088a4', '#666e94', '#4e5684', '#3a4070'], null, ['#929aac', '#727a9a', '#5a628a', '#444c7a', '#323868']].map((r) => r ?? undefined),
+      rootStrokes: { flow: 'facet', straight: true, size: 20, len: 2.4, jitter: 0.15 }, rootReceive: 0.12 } };
+export const BOY = { ...BAYU, paint: { skin: '#c88a5c', skinShade: '#7a4a48', skinLit: '#f0c090', hair: '#2a1c26', shirt: '#d8402c', shirtShade: '#8a2238', sarong: '#34467c', sarongShade: '#1e2650' } };
+export const HER = { hair: '#1e2234', hairShade: '#0e1020', hairRamp: ['#4a5478', '#2e3654', '#1e2234', '#12141f'],
+    hairStrokes: { flow: 'facet', straight: true, size: 22, len: 2.6, jitter: 0.15 },
+    paint: { skin: '#c4d0b8', skinShade: '#4e5e74', skinLit: '#eef2e0', shirt: '#2a3048', shirtShade: '#161a2c', sarong: '#242a40', sarongShade: '#121626' } };
 
 // The sky: broad horizontal bands, every brush stroke a little different, and the sun's disc.
-function sky(pic) {
+export function sky(pic) {
   const [top, mid, low] = T.sky, R = rng(pic.seed, 'still-sky');
   // a band's top edge wanders like a loaded brush dragged across the sheet
   const band = (y0, color, over, h) => {
@@ -49,7 +60,7 @@ function sky(pic) {
 }
 
 // A phone that is paint: a dark slab on its tripod, the live picture and its red badge as shapes.
-function paintedTripod(pic, x, y, s) {
+export function paintedTripod(pic, x, y, s) {
   const m = { color: '#2a2238', shade: null, round: 0, texture: { amount: 0.5 }, strokes: false, edge: { rough: 0.8, inner: 2 }, receive: 0.3, cast: true };
   const head = [x, y - 170 * s];
   for (const dx of [-44, 6, 46]) pic.shape({ points: SH.ribbon([[x + dx * s, y], head], 5 * s, { cap: { start: 'flat', end: 'flat' } }), ...m });
@@ -62,7 +73,7 @@ function paintedTripod(pic, x, y, s) {
 }
 
 // The middle distance: a rise with coconut palms and field dykes, paler and bluer than what is near.
-function distance(pic) {
+export function distance(pic) {
   const R = rng(pic.seed, 'still-far'), col = '#6a7890';
   for (const [x, h] of [[290, 250], [385, 190], [640, 170], [1085, 210], [1390, 265], [1470, 200]]) {
     const top = [x + R.signed(14), 652 - h];
@@ -87,7 +98,7 @@ function fields(pic) {
 }
 // The near layer: leaves and grass in shade, darker and cooler than everything behind them, cut by
 // the frame. They overlap the middle ground, so the picture has a front.
-function near(pic) {
+export function near(pic) {
   const R = rng(pic.seed, 'still-near'), dark = '#27424a', dark2 = '#1f3340', vein = '#7fa68a', bones = [];
   const leaf = (root, a0, len, wid, bend) => {
     const pts = []; for (let j = 0; j <= 7; j++) { const t = j / 7, a = a0 + bend * t * t; pts.push([root[0] + Math.cos(a) * len * t, root[1] + Math.sin(a) * len * t]); }
@@ -112,7 +123,7 @@ function near(pic) {
 }
 // The hand of a child on the randu: crayon coloured in over the paint, and a pen outline that misses
 // it here and there. Called for the trunk and back roots before the figures, for the front roots after.
-function childHand(pic, B, roots, trunk) {
+export function childHand(pic, B, roots, trunk) {
   if (trunk) {
     const top = B.gy - 250, side = (s) => B.trunk.filter(([x, y]) => (x - B.cx) * s > 0 && y < B.gy - 120 && y > 100).sort((a, b) => a[1] - b[1]);
     K.scribble(pic, B.trunk.map(([x, y]) => [x, Math.min(Math.max(y, 120), top)]), { color: '#e4e8d8', w: 9, gap: 62, angle: Math.PI / 2 - 0.02, over: 0.1, run: [90, 240] });
@@ -171,23 +182,17 @@ export function still(o = {}) {
   const PIS = { leafRamp: ['#6c8c7c', '#4e726c', '#3a5a60', '#2c4656', '#22364c'], trunkRamp: ['#8c9484', '#6c7a74', '#4e5e62', '#384654'], receive: 0.15,
     strokes: { flow: 'facet', straight: true, size: 18, len: 2.4, jitter: 0.2 } };
   const leafA = pisang(pic, 250, 800, 380, 'maghrib', { depth: 0.1, ...PIS }), leafB = pisang(pic, 1400, 800, 520, 'maghrib', { depth: 0.05, ...PIS });
-  const B = randuBack(pic, 'maghrib', 860, 770, { leaves: false, bark: '#c8ccc8', barkShade: '#4c5480', hollow: '#2c2c50', hollowShade: '#1a1a38',
-    paint: { ramp: ['#ecece0', '#d0d4cc', '#aab2bc', '#868eaa', '#5e6694', '#3e4474'], rampVariety: 1.1, round: 0.9, receive: 0.12, strokes: { flow: 'facet', straight: true, size: 30, len: 2.6, jitter: 0.1 },
-      shade: { mode: 'cut', at: 0.1, color: '#4c5480' }, drift: { color: '#a8b8a8', amount: 0.4 }, rootRamp: ['#e0e2d6', '#c0c6c4', '#9ca4b2', '#747c9c', '#4c5482'],
-      rootRamps: [null, ['#a0a8b8', '#8088a4', '#666e94', '#4e5684', '#3a4070'], null, ['#929aac', '#727a9a', '#5a628a', '#444c7a', '#323868']].map((r) => r ?? undefined),
-      rootStrokes: { flow: 'facet', straight: true, size: 20, len: 2.4, jitter: 0.15 }, rootReceive: 0.12 } });
+  const B = randuBack(pic, 'maghrib', 860, 770, RANDU);
   childHand(pic, B, B.roots.slice(0, 2), true);
   const [hx0, hy0] = B.hollow;                                   // the hollow's rim in pen, behind him
   K.ink(pic, [[hx0 - 88, hy0 - 40], [hx0 - 84, hy0 - 130], [hx0 - 50, hy0 - 205]], { w: 3, color: '#2b1c44' });
   K.ink(pic, [[hx0 - 20, hy0 - 230], [hx0 + 40, hy0 - 216], [hx0 + 80, hy0 - 160]], { w: 2.6, color: '#2b1c44' });
   // her hair comes down the trunk from the branches out of frame and hangs over the hollow's mouth
   const hang = curtain(pic, hx0 - 10, 60, hy0 - 120, 250, 11, { color: '#1e2234', shade: '#0e1020', w: 11 });
-  const man = person(pic, { ...BAYU, paint: { skin: '#c88a5c', skinShade: '#7a4a48', skinLit: '#f0c090', hair: '#2a1c26', shirt: '#d8402c', shirtShade: '#8a2238', sarong: '#34467c', sarongShade: '#1e2650' } },
+  const man = person(pic, BOY,
     B.hollow[0] - 6, B.gy - 4, 330, { phone: false, face: -1, pose: POSE.wary, flat, line: 3 });
   // the wewe, in front of the pale trunk so her dark shape reads: bent over the hollow from behind him
-  const ww = wewe(pic, 1120, 800, 400, { face: -1, pose: POSE.bend, flat: flat && { stroke: 22, facet: true, lift: 0.12, variety: 0.7 }, line: 2.8, hair: '#1e2234', hairShade: '#0e1020', hairRamp: ['#4a5478', '#2e3654', '#1e2234', '#12141f'],
-    hairStrokes: { flow: 'facet', straight: true, size: 22, len: 2.6, jitter: 0.15 },
-    paint: { skin: '#c4d0b8', skinShade: '#4e5e74', skinLit: '#eef2e0', shirt: '#2a3048', shirtShade: '#161a2c', sarong: '#242a40', sarongShade: '#121626' } });
+  const ww = wewe(pic, 1120, 800, 400, { face: -1, pose: POSE.bend, flat: flat && { stroke: 22, facet: true, lift: 0.12, variety: 0.7 }, line: 2.8, ...HER });
   randuFront(pic, B);
   childHand(pic, B, B.roots.slice(2), false);
   details(pic, B);
