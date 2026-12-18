@@ -330,7 +330,10 @@ export function torso(pic, x, y, H, o = {}) {
   pic.shape({ bone: nk, points: [[u(-0.13), u(0.25)], [u(0.13), u(0.25)], [u(0.16), u(0.8)], [u(-0.16), u(0.8)]], color: P.skin, shade: { mode: 'cut', at: -0.2, color: P.skinShade }, round: 0.5, texture: { amount: 0.4 }, strokes: false, edge: { rough: 1 }, receive: 0.3 });
   pic.shape({ bone: nk, points: SH.blob(0, u(0.47), u(0.15), u(0.07), { seed: 3, n: 10 }), color: mx(P.skin, P.skinShade, 0.7), shade: null, round: 0, texture: { amount: 0.3 }, strokes: false, edge: { rough: 1, soft: 2 }, receive: 0.2 });
   const L = o.len ?? 1.95;
-  pic.shape({ bone: ch, points: [[-0.98, L], [-0.97, 1.5], [-0.95, 1.12], [-0.84, 0.86], [-0.52, 0.72], [-0.15, 0.69], [0.15, 0.69], [0.52, 0.72], [0.84, 0.86], [0.95, 1.12], [0.97, 1.5], [0.98, L], [0, L + 0.01]].map(([a, c]) => [u(a), u(c)]), ...cloth(P.shirt, P.shirtShade) });
+  // the chest: the slope from the neck to the shoulder, the deltoid's round, the side tapering to the waist
+  const wst = (yy) => 0.9 - 0.2 * Math.max(0, Math.min(1, (yy - 1.3) / 1.1));
+  const half = [[0.15, 0.69], [0.42, 0.74], [0.72, 0.86], [0.88, 0.98], [0.93, 1.18], [0.9, 1.45], ...[1.8, 2.2, 2.6, 3.0].filter((v) => v < L).map((v) => [wst(v), v]), [wst(L), L]];
+  pic.shape({ bone: ch, points: [...half, [0, L + 0.01], ...half.slice().reverse().map(([a, c]) => [-a, c])].map(([a, c]) => [u(a), u(c)]), ...cloth(P.shirt, P.shirtShade) });
   if (o.veil) pic.shape({ bone: ch, points: [[-0.5, 0.3], [-0.66, 0.8], [-0.8, 1.3], [-0.3, 1.42], [0, 1.5], [0.3, 1.42], [0.8, 1.3], [0.66, 0.8], [0.5, 0.3]].map(([a, c]) => [u(a), u(c)]), ...cloth(P.veil ?? '#8a9a8c', P.veilShade ?? '#4a5450') });
   else {
     pic.shape({ bone: fr, points: SH.ribbon([[-0.3, 0.74], [0, 0.84], [0.3, 0.74]].map(([a, c]) => [u(a), u(c)]), () => Math.max(2, u(0.02)), { cap: { start: 'round', end: 'round' } }), color: mx(P.shirtShade, '#000000', 0.15), shade: null, round: 0, texture: null, strokes: false, edge: { rough: 0.5 }, receive: 0 });
