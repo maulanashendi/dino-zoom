@@ -71,10 +71,14 @@ export function painter(pic, o) {
   // flat.facet: cloth and hair in facets of a four-paint ramp (lit, base, half shade, shade) instead of one cut
   const rampOf = (s) => flat.facet && s.strokes && s.color && s.shade?.color
     ? { ramp: [toHex(mix(s.color, '#fff2dc', flat.lift ?? 0.3)), s.color, toHex(mix(s.color, s.shade.color, 0.55)), s.shade.color], rampVariety: flat.variety ?? 0.9, round: 0.7 } : null;
-  const flatten = (s) => ({ ...s, round: Math.min(s.round ?? 0.8, 0.3),
+  // skin (no strokes): three paints in bands, lit side to shade, so a limb or a face has planes too
+  const skinRamp = (s) => flat.facet && !s.strokes && s.color && s.shade?.color && (s.round ?? 0) >= 0.7
+    ? { ramp: [toHex(mix(s.color, '#fff2dc', (flat.lift ?? 0.3) * 0.6)), s.color, toHex(mix(s.color, s.shade.color, 0.6)), s.shade.color], rampVariety: 0.35 } : null;
+  const flatten0 = (s) => ({ ...s, round: Math.min(s.round ?? 0.8, 0.3),
     shade: s.shade ? { ...s.shade, mode: 'cut', at: flat.at ?? s.shade.at } : s.shade,
     strokes: s.strokes ? { ...s.strokes, size: Math.max(s.strokes.size ?? 0, flat.stroke), len: 4, contrast: Math.max(s.strokes.contrast ?? 1, 0.9),
       ...(rampOf(s) ? { flow: 'facet', len: 1.7, straight: true, jitter: 0.3 } : {}) } : s.strokes, ...rampOf(s) });
+  const flatten = (s) => { const k = skinRamp(s), f = flatten0(s); return k ? { ...f, ...k, round: 0.8 } : f; };
   return (s) => pic.shape(notan
     ? { points: s.points, bone: s.bone, bones: s.bones, weight: s.weight, color: '#0b0b0c', shade: null, texture: null, strokes: false, receive: 0, edge: { rough: 0.8 } }
     : flat ? flatten({ cast: true, line: s.noLine ? undefined : { width: o.line ?? 1.2 }, ...s })

@@ -119,7 +119,8 @@ A picture is stacked opaque painted shapes, not lines. Per shape:
    Highlights are opaque pale shapes put on last; a hue shift inside a ramp comes from `drift`.
    Under a point light the ramp turns to the lamp's side, and a ramp shape near a strong lamp
    needs a low `receive` (~0.3) or the glaze lifts every paint to the lightest. On a figure,
-   `flat: { facet: true }` paints cloth and hair this way (`lift`: how pale the lit paint,
+   `flat: { facet: true }` paints cloth and hair this way and skin in bands of the same kind of
+   ramp, without strokes (`lift`: how pale the lit paint,
    keep it ~0.1 on a figure that must stay a dark shape).
    **Wash** (`wash: 0..1`): thin wet paint for grounds and skies: paper through it where the
    brush was light, granulation in the tooth, backruns with a crinkled rim, a dark dried edge
