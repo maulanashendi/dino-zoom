@@ -31,7 +31,7 @@ export function study(o = {}) {
   shadow(760, 705, 330, 62, 3); shadow(1150, 742, 290, 50, 4); shadow(380, 770, 220, 40, 5);
   // 3. the whole fruit: facets of the red ramp, then the crown
   const fruit = (cx, cy, rx, ry, seed, size, more = {}) => pic.shape({ points: SH.blob(cx, cy, rx, ry, { seed, n: 14, irregular: 0.05 }), ramp: RED, rampVariety: 0.95, shade: { mode: 'cut', at: -0.05 }, round: 1,
-    texture: { amount: 0.7 }, strokes: facet(size), drift: { color: '#e8642c', amount: 0.45 }, edge: { rough: 1.6, pool: 0.15 }, line: { width: 1.6, color: '#5a1038' }, receive: 0, ...more });
+    texture: { amount: 0.7 }, strokes: facet(size), drift: { color: '#e8642c', amount: 0.45 }, reflect: { color: '#a85a86', amount: 0.45 }, edge: { rough: 1.6, pool: 0.15 }, line: { width: 1.6, color: '#5a1038' }, receive: 0, ...more });
   // the crown behind the body: pointed sepals, paler inside
   const crown = [650, 214];
   for (let i = 0; i < 6; i++) {
@@ -69,8 +69,8 @@ export function study(o = {}) {
   pic.shape({ points: SH.blob(hc[0], hc[1], 24, 22, { seed: 30, n: 8, irregular: 0.2 }), ramp: PITH.slice(0, 3), shade: { mode: 'cut', at: 0 }, round: 0.4, texture: { amount: 0.7 }, strokes: facet(9), edge: { rough: 1.5 }, receive: 0 });
   // 6. highlights: opaque pale paint, put on last in a few square touches
   const dab = (x, y, len, w, a, color = '#fde4e6') => K.dab(pic, x, y, len, w, a, { color });
-  dab(505, 372, 86, 30, -0.75); dab(585, 292, 46, 20, -0.45, '#fff6f4'); dab(488, 440, 40, 18, -1.3, '#fbd3d8'); dab(750, 318, 34, 14, 0.75, '#f7c0c8');
-  dab(262, 628, 70, 18, -0.3); dab(985, 368, 44, 12, -0.75, '#fbd3d8');
+  dab(500, 380, 104, 40, -0.8, '#fff7f4'); dab(590, 290, 56, 24, -0.45, '#fffaf6'); dab(476, 452, 46, 20, -1.35, '#fbd3d8'); dab(752, 316, 40, 16, 0.75, '#f9c8cf');
+  dab(250, 632, 86, 24, -0.3, '#fff7f4'); dab(985, 366, 52, 14, -0.75, '#fbd3d8'); dab(330, 600, 30, 12, -0.2, '#fbd3d8');
   // 7. loose arils on the table
   for (const [x, y] of [[850, 790], [905, 812], [1385, 760], [640, 815]]) {
     pic.shape({ points: SH.blob(x + 10, y + 12, 22, 8, { seed: x, n: 7 }), color: '#8a80c4', shade: null, round: 0, wash: 0.2, texture: { amount: 0.6 }, strokes: false, edge: { rough: 1.5 }, receive: 0 });

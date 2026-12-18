@@ -122,6 +122,10 @@ A picture is stacked opaque painted shapes, not lines. Per shape:
    `flat: { facet: true }` paints cloth and hair this way and skin in bands of the same kind of
    ramp, without strokes (`lift`: how pale the lit paint,
    keep it ~0.1 on a figure that must stay a dark shape).
+   A shape the modelled style painted smooth (a head: stroke contrast under 0.3) counts as skin
+   there: facets on a face read as grey checkers. In a lit scene keep the lightest ramp paint
+   of anything in the middle distance below the subject's light paints, or it jumps forward
+   (the banana plants turned lime and beat the trunk).
    **Wash** (`wash: 0..1`): thin wet paint for grounds and skies: paper through it where the
    brush was light, granulation in the tooth, backruns with a crinkled rim, a dark dried edge
    (with `edge.pool`). Leave the sheet bare round it. A wash takes no strokes.
@@ -129,6 +133,10 @@ A picture is stacked opaque painted shapes, not lines. Per shape:
    (local y), the meeting ragged: two washes wet into each other are ONE graded shape, never
    two shapes with a soft edge (that left a ruled line). **Dry brush** (`strokes.dry: 0..1`):
    the stroke skips over the tooth along its whole length (a dragged shadow, a worn ground).
+   **Reflected light** (`reflect: { color, amount }`): the ground's colour comes back into the
+   shade side near the rim, as its own flat paint (a stepped band, not a glow). A backrun is a
+   paler bloom with a broad soft fringe: drawn as a thin dark contour it read as cracks in a
+   wall, twice.
    Facets are laid close to the edge but never over it: strokes are not clipped to the
    silhouette, and a margin under ~0.3 of the stroke width gave every form a lumpy outline.
 5. **Line** (optional): shade-family color, broken, varying width, never black.
@@ -196,6 +204,7 @@ pic.shape({
   ramp: ['#f7c6cc', '#d2304a', '#4c0f3c'], rampVariety: 0.8,  // 2-6 paints light to dark, unblended (replaces base/shade)
   wash: 0,                     // thin wet paint: paper through it, backruns, a dried edge
   grade: { color, from, to },  // a second paint further down the shape (local y)
+  reflect: { color, amount },  // the ground's colour in the shade side near the rim
   strokes: { size, len /* x size */, density: 1, flow: 'axis' | 'contour' | 'blades' | 'facet', jitter, dry: 0,
              accent: 0.18, contrast: 1 },     // false = no strokes; defaults adapt to shape
   step,                        // spline sample step; default adapts to size

@@ -1,7 +1,7 @@
 // GLSL for the three passes: paint (shapes + sparkles), light (bloom), composite.
 
 export const MAX_LIGHTS = 8;
-export const SHAPE_TEXELS = 20;   // 0-12 paint and form, 13-18 the value ramp (.a: dry, grade from, grade to), 19 the grade paint
+export const SHAPE_TEXELS = 21;   // 0-12 paint and form, 13-18 the value ramp (.a: dry, grade from, grade to), 19 the grade paint
 
 const common = /* glsl */ `#version 300 es
 precision highp float;
@@ -327,6 +327,13 @@ void main() {
     float lc = dot(col, vec3(0.3, 0.55, 0.15)), ld = dot(T11.rgb, vec3(0.3, 0.55, 0.15));
     col = mix(col, T11.rgb * (lc / max(ld, 0.02)), dw);
   }
+  // ---- reflected light: the ground's colour comes back up into the shade side, near the rim
+  vec4 T20 = texelFetch(uShapes, ivec2(20, vShape), 0);
+  if (T20.a > 0.0) {
+    float rimR = smoothstep(0.42, 0.95, dot(vP, vP)) * smoothstep(0.05, 0.6, s + 0.25 * vP.y);
+    float stepR = isStroke ? step(0.45, rimR + (fract(sin(vStroke.y * 91.7) * 4375.5) - 0.5) * 0.5) : step(0.5, rimR + (blot - 0.5) * 0.3);
+    col = mix(col, T20.rgb, stepR * T20.a);
+  }
   // ---- grade: one wash running from one paint into another down the sheet, the meeting ragged
   vec4 T19 = texelFetch(uShapes, ivec2(19, vShape), 0);
   if (T19.a > 0.0) {
@@ -369,9 +376,10 @@ void main() {
     vec3 paperC = vec3(0.965, 0.945, 0.9);
     col = mix(col, paperC, wsh * clamp(0.18 + 0.75 * (wet - 0.35) + 0.25 * (wet2 - 0.5), 0.0, 0.85));
     col *= 1.0 - smoothstep(0.35, 0.9, 1.0 - toothL) * 0.10 * wsh;
-    float br = N(lp * (64.0 / 360.0) + 905.0).r + (wet2 - 0.5) * 0.10;
-    col *= 1.0 - exp(-pow((br - 0.62) / 0.03, 2.0)) * 0.11 * wsh * step(br, 0.63);
-    col = mix(col, paperC, smoothstep(0.62, 0.66, br) * 0.2 * wsh);
+    float br = N(lp * (64.0 / 420.0) + 905.0).r + (wet2 - 0.5) * 0.07;
+    // a bloom: paler inside, its pigment pushed out into a soft darker fringe (a thin dark line here reads as a crack)
+    col *= 1.0 - exp(-pow((br - 0.66) / 0.07, 2.0)) * 0.10 * wsh * step(br, 0.69);
+    col = mix(col, paperC, smoothstep(0.67, 0.71, br) * 0.34 * wsh);
     col *= 1.0 - exp(-abs(de + 2.5) * 0.3) * 0.3 * wsh;
   }
 

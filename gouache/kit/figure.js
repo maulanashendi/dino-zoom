@@ -78,7 +78,8 @@ export function painter(pic, o) {
     shade: s.shade ? { ...s.shade, mode: 'cut', at: flat.at ?? s.shade.at } : s.shade,
     strokes: s.strokes ? { ...s.strokes, size: Math.max(s.strokes.size ?? 0, flat.stroke), len: 4, contrast: Math.max(s.strokes.contrast ?? 1, 0.9),
       ...(rampOf(s) ? { flow: 'facet', len: 1.7, straight: true, jitter: 0.3 } : {}) } : s.strokes, ...rampOf(s) });
-  const flatten = (s) => { const k = skinRamp(s), f = flatten0(s); return k ? { ...f, ...k, round: 0.8 } : f; };
+  // a shape painted smooth in the modelled style (a head: stroke contrast under 0.3) is skin here: bands, no facets
+  const flatten = (s0) => { const s = s0.strokes && (s0.strokes.contrast ?? 1) < 0.3 ? { ...s0, strokes: false } : s0, k = skinRamp(s), f = flatten0(s); return k ? { ...f, ...k, round: 0.8 } : f; };
   return (s) => pic.shape(notan
     ? { points: s.points, bone: s.bone, bones: s.bones, weight: s.weight, color: '#0b0b0c', shade: null, texture: null, strokes: false, receive: 0, edge: { rough: 0.8 } }
     : flat ? flatten({ cast: true, line: s.noLine ? undefined : { width: o.line ?? 1.2 }, ...s })
