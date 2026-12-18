@@ -24,6 +24,17 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const FACE_PAINT = { skin: '#c88a5c', skinShade: '#8a5448', lip: '#a45848', blush: '#d87a68', hair: '#2a1c26', hairShade: '#140e16',
   iris: '#6a4632', irisDark: '#2e1c18', white: '#ece6dc', lash: '#24161c' };
 
+// Setan in close-up (owner, 2026-12-18: the cast's setan are side-view figures; a close-up needs a front
+// face). Each breaks a person's face in one way: the kuntilanak has no iris (white eyes, a pinhole
+// pupil) and her hair hangs over the face; the wewe's eyes sit deep in dark sockets.
+//   K.face(pic, x, y, H, { ...K.FACES.kunti, turn })
+export const FACES = {
+  kunti: { P: { skin: '#e2e4de', skinShade: '#9aa2a8', lip: '#7a5c66', blush: '#cfd2d4', hair: '#16141c', hairShade: '#0a090e', iris: '#eeeae2', irisDark: '#b8b4ac', white: '#f6f4ec', lash: '#1a1418' },
+    hair: 'long', cover: 5, sockets: 0.35 },
+  wewe: { P: { skin: '#aeb0b8', skinShade: '#5e5e72', lip: '#3a2a34', blush: '#a2a2b0', hair: '#1c1a22', hairShade: '#0a090e', iris: '#d0c07a', irisDark: '#2a2418', white: '#ddd8c4', lash: '#16121a' },
+    hair: 'long', cover: 2, sockets: 0.9, eye: 0.85, age: 0.6 },
+};
+
 export function face(pic, x, y, H, o = {}) {
   const P = { ...FACE_PAINT, ...(o.P ?? {}) }, tn = o.turn ?? 0, R = rng(pic.seed, 'face', Math.round(x), Math.round(y));
   const E = o.eye ?? 1;                                     // eye size (a child's are bigger)
@@ -41,7 +52,16 @@ export function face(pic, x, y, H, o = {}) {
   const veilPaint = { ramp: [mx(P.veil ?? '#8a9a8c', '#fff4e0', 0.12), P.veil ?? '#8a9a8c', mx(P.veil ?? '#8a9a8c', P.veilShade ?? '#4a5450', 0.4)], rampVariety: 0.35, round: 0.7, shade: null,
     texture: { amount: 0.6 }, strokes: { flow: 'facet', size: Math.max(12, u(0.07)), len: 2.6, jitter: 0.2, contrast: 0.35 }, edge: { rough: 1.6, pool: 0.25 }, receive: 0.3 };
   if (veil) shapes.hairBack.push(pic.shape({ bone: hb, points: SH.blob(fx(0) * 0.6, u(0.12), u(0.5), u(0.68), { seed: 7, n: 16, irregular: 0.03 }), ...veilPaint }));
-  else shapes.hairBack.push(pic.shape({ bone: hb, points: SH.blob(fx(0) * 0.6, u(long ? 0.2 : 0.0), u(long ? 0.5 : 0.43), u(long ? 0.62 : 0.4), { seed: 7, n: 14, irregular: 0.05 }), ...hairPaint }));
+  else if (long) {
+    // long hair hangs: a curtain from the crown, straight down past the shoulders, its hem in strands
+    const c0 = fx(0) * 0.6, pts = [];
+    for (let i = 0; i <= 10; i++) { const a = Math.PI * (1 + i / 10); pts.push([c0 + Math.cos(a) * u(0.47), u(-0.04) + Math.sin(a) * u(0.52)]); }
+    // two falls, one each side of the neck (it shows between them, under the jaw)
+    const hem = (a, b) => { for (let i = 0; i <= 4; i++) { const q = a + (b - a) * i / 4; pts.push([c0 + q * u(1), u(1.2 + (i % 2 ? 0.1 : 0) + R.range(0, 0.08))]); } };
+    pts.push([c0 + u(0.5), u(0.4)], [c0 + u(0.56), u(1.0)]); hem(0.56, 0.2); pts.push([c0 + u(0.19), u(0.62)], [c0 + u(0.1), u(0.42)], [c0 - u(0.1), u(0.42)], [c0 - u(0.19), u(0.62)]);
+    hem(-0.2, -0.56); pts.push([c0 - u(0.56), u(1.0)], [c0 - u(0.5), u(0.4)]);
+    shapes.hairBack.push(pic.shape({ bone: hb, points: pts, ...hairPaint, strokes: { flow: 'axis', angle: Math.PI / 2, size: Math.max(9, u(0.04)), len: 5, jitter: 0.08 } }));
+  } else shapes.hairBack.push(pic.shape({ bone: hb, points: SH.blob(fx(0) * 0.6, u(0.0), u(0.43), u(0.4), { seed: 7, n: 14, irregular: 0.05 }), ...hairPaint }));
   // ---- ears, the head
   if (!veil) for (const s of [-1, 1]) {
     const ex = fx(s * 0.37) + s * u(0.012), sc = Math.sign(s) === -Math.sign(tn) ? 1 - 0.5 * Math.abs(tn) : 1;
@@ -78,6 +98,9 @@ export function face(pic, x, y, H, o = {}) {
   // marks under the eyes (o.marks: [[xu, yu, r], ...] in head units)
   for (const [mxu, myu, r] of o.marks ?? []) pic.shape({ bone: hb, points: SH.blob(fx(mxu), u(myu), u(r), u(r), { seed: Math.round(mxu * 100), n: 7 }), color: mx(P.skinShade, P.lash, 0.3), shade: null, round: 0, texture: null, strokes: false, edge: { rough: 0.6, inner: 2 }, receive: 0 });
 
+  // ---- deep sockets (a setan): a dark hollow round each eye, deepest above it
+  if (o.sockets) for (const sg of [-1, 1]) pic.shape({ bone: hb, points: SH.blob(fx(sg * 0.17), u(-0.005), u(0.115 * (o.eye ?? 1)), u(0.085 * (o.eye ?? 1)), { seed: 70 + sg, n: 12, irregular: 0.08 }),
+    color: mx(P.skin, mx(P.skinShade, '#000000', 0.35), o.sockets), shade: null, round: 0, texture: { amount: 0.3 }, strokes: false, edge: { soft: Math.max(2, u(0.012)), rough: 1, pool: 0.3 }, receive: 0.2 });
   // ---- the eyes
   const eyes = [];
   for (const s of [-1, 1]) {
@@ -181,7 +204,7 @@ export function face(pic, x, y, H, o = {}) {
     // a cap that hugs the skull (tufts along its top), its lower edge the hairline across the brow
     const cx0 = fx(0) * 0.5, cy0 = u(-0.37), crown = [], hc = fx(0) * 0.3;
     for (let i = 0; i <= 22; i++) { const a = Math.PI * (1.08 + 0.84 * i / 22), c = Math.cos(a), sn = Math.sin(a);
-      const tuft = sn < -0.55 ? (i % 2 ? 1.06 + 0.04 * R() : 0.99) : 1;
+      const tuft = sn < -0.55 && !long ? (i % 2 ? 1.06 + 0.04 * R() : 0.99) : 1;   // long hair lies smooth from its parting
       crown.push([hc + c * u(0.47) * tuft, u(-0.04) + sn * u(0.53) * tuft]); }
     for (const [xu, yu] of [[0.4, -0.1], [0.3, -0.24], [0.12, -0.3], [-0.08, -0.31], [-0.26, -0.26], [-0.4, -0.1]]) crown.push([fx(xu), u(yu)]);
     pic.shape({ bone: hb, points: crown, ...hairPaint, step: Math.max(2, u(0.01)) });
@@ -201,6 +224,15 @@ export function face(pic, x, y, H, o = {}) {
       strokes: { flow: 'axis', size: Math.max(7, u(0.03)), len: 4, jitter: 0.2 } }) });
   }
 
+  // hair hanging over the face (a kuntilanak): long locks from the crown down past the chin, over the side
+  // of the face away from the light first; they stir with the fringe
+  for (let i = 0; i < (o.cover ?? 0); i++) {
+    const sd = (o.shadeSide ?? 1) * (i % 3 === 2 ? -1 : 1), q = sd * (0.05 + 0.08 * (i % 4) + R.range(0, 0.04));
+    const lb = pic.bone({ x: fx(q), y: u(-0.42), parent: hb }), len = u(R.range(0.95, 1.25));
+    const path = [[0, 0], [sd * u(0.03), len * 0.3], [sd * u(R.range(0.02, 0.06)), len * 0.65], [sd * u(R.range(-0.01, 0.05)), len]];
+    shapes.locks.push({ bone: lb, phase: R.range(0, 6.28), id: pic.shape({ bone: lb, points: SH.ribbon(path, (t) => u(0.05) * (1 - t) ** 0.6 + 1, { cap: { start: 'round', end: 'point' } }), ...hairPaint,
+      strokes: { flow: 'axis', size: Math.max(7, u(0.025)), len: 6, jitter: 0.1 } }) });
+  }
   const rest = { hb: { x, y } };   // (x, y) are in the parent bone's frame when o.bone is given
   return { hb, eyes, brows, shapes, H,
     pupil: (i) => eyes[i].pb,

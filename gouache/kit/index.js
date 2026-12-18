@@ -16,5 +16,5 @@ export { figure, hairFollow, CAST, MANUSIA, SETAN, BASE } from './cast.js';
 export { stage } from './stage.js';
 export { bough, stir, thicket, canopy, leafFall, LEAVES } from './thicket.js';
 export { aperture, passage, nest, glide, rate } from './aperture.js';
-export { face, bust, FACE_PAINT } from './face.js';
+export { face, bust, FACE_PAINT, FACES } from './face.js';
 export { letters } from './letters.js';
