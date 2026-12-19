@@ -1,11 +1,11 @@
 // The transitions sheet (kit/transisi.js, kit/cahaya.js): six ways from one picture into the next, each in
 // its own cell, all passing over t 1..3 (render t 0..4): a post and a passing body sweep the lens, the
 // wewe's hair falls over it, a pelita's flame opens as the hole, a round tampah cuts to the moon, and the
-// camera pulls out of a laptop's glass. Everything is reckoned in frame units (1600 x 900 at zoom 1) and
+// camera pulls out of a laptop's glass (?pintu=1: the body is a door). Everything is reckoned in frame units (1600 x 900 at zoom 1) and
 // scaled to the cell at the end.
 import { Picture, shapes as SH } from './engine/index.js';
 import * as K from './kit/index.js';
-import { cells } from './sheet.js';
+import { cells, q } from './sheet.js';
 
 const FW = 1600, FH = 900, CW = 600, CH = 338, SPAN = [1, 3];
 const own = () => ({ x: FW / 2, y: FH / 2, zoom: 1 });
@@ -45,7 +45,7 @@ const CELLS = [
     return (t) => K.wipe(w, t, SPAN, { picture: A.pic, cam: own(), w: FW, h: FH }, { picture: B.pic, cam: own() }, { pan: 0.15 });
   }],
   ['disapu tubuh', () => {
-    const A = kampung(63, 1), B = kampung(64, 0.3), w = K.sapu(A.pic, { kind: 'tubuh', dir: -1 });
+    const A = kampung(63, 1), B = kampung(64, 0.3), w = K.sapu(A.pic, { kind: q.has('pintu') ? 'pintu' : 'tubuh', dir: -1 });   // ?pintu=1: a door instead
     return (t) => K.wipe(w, t, SPAN, { picture: A.pic, cam: own(), w: FW, h: FH }, { picture: B.pic, cam: own() }, { pan: 0.1 });
   }],
   ['tirai rambut', () => {

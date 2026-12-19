@@ -97,14 +97,21 @@ export function sapu(pic, o = {}) {
     }
   }
   let shown = false;
+  // sparkles are drawn after every shape, so the outer picture's stars would shine on the thing and on the next
+  // picture: only those still ahead of its leading edge (lead: frame units from the frame's middle) keep their light
+  const spark = (lead, cam) => pic.sparkles.forEach((q, i) => {
+    const ahead = !Number.isFinite(lead) || (down ? q[1] - cam.y > lead : dir * (q[0] - cam.x) > lead);
+    pic.moveSparkle(i, q[0], q[1], ahead ? 1 : 0);
+  });
   return { bone, kind, half, down, dir,
-    hide() { bone.set({ sx: 0, sy: 0 }); shown = false; },
+    hide() { bone.set({ sx: 0, sy: 0 }); if (shown) spark(Infinity); shown = false; },
     // place it for this frame: k 0 = just outside the frame on the side it comes from, 1 = gone off the other
     at(k, v) {
       const z = v.cam.zoom ?? 1, hgt = v.h / z, wid = v.w / z, s = hgt / U, span = down ? U : U * wid / hgt;
       const p = -(span / 2 + half) + (span + 2 * half) * k;          // its middle, in frame units
       bone.set({ x: v.cam.x + (down ? 0 : dir * p * s), y: v.cam.y + (down ? p * s : 0), sx: s, sy: s });
       body.set({ sx: down ? 1 : dir });                               // a thing that comes from the right is mirrored
+      spark((p + half) * s, v.cam);
       shown = true;
     } };
 }

@@ -469,7 +469,8 @@ cross the moon are opaque painted bands with a lit top: a wide soft edge over th
 **Transitions that are not a hole** (`kit/transisi.js`) (owner, 2026-12-18: not every change of scene is a circle that
 opens upward). A near thing passing the lens (`K.sapu`: a post, a door, a body, a falling curtain of the wewe's hair)
 carries a portal behind its middle, so the next picture is behind it; both cameras keep travelling against it through
-the swap, so it reads as the camera passing a thing, not as a stencil (the rule "one zoom, never a wipe" is about a
+the swap, so it reads as the camera passing a thing, not as a stencil. Sparkles are drawn after every shape, so the
+outer picture's stars are put out once the thing's leading edge has passed them (they shone on a door) (the rule "one zoom, never a wipe" is about a
 hole: a wipe here is always a painted thing of the scene, near and in shade). A match cut puts B's shape exactly where
 and as big as A's was on screen and lets B's camera settle; a pull out is `K.dive` run backwards. A picture seen
 through a hole or a glass must be painted well past its frame (sky and ground): the flame's tall hole and the laptop's
