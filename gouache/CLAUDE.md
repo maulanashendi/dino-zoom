@@ -34,7 +34,8 @@ kit/            reusable objects built on the engine (like ../src/kit/): palette
                 waist up for close-ups: the turning head, a chest, arms solved in 3D, front hands), warga (an ordinary
                 villager from a seed, as a close-up and as a side-view persona), cahaya (a pelita, the moon, clouds, the hour from
                 maghrib to night on one plate), transisi (transitions that are not a hole: a near thing passes, a
-                curtain of hair falls, a match on a shape, a pull out of a screen). Scenes import kit/index.js
+                curtain of hair falls, a match on a shape, a pull out of a screen), kamera (the camera's moves on the stage camera: a
+                held camera, kicks, the vertigo, a whip, a landing, a dutch roll, a focus pull). Scenes import kit/index.js
 night.js        the night test picture, composed only from the kit (+ the skin test blob)
 horror.js/.html a 12 s horror film: a graveyard at night, a man with a lantern and a pocong that hops
                 (kit/figure.js), dark DREAD paints; acting() is the timeline (solo page; ?t=7.3 one frame,
@@ -53,6 +54,8 @@ cahaya.html, cahaya-sheet.js  one kampung plate from maghrib into night over t 0
                 through clouds, a pelita flickering (?k=0..1 holds the hour, ?out=1 the pelita goes out, ?awan=0)
 transisi.html, transisi-sheet.js  six transitions over t 1..3 (render 0..4): a post and a passing body sweep the lens, hair
                 falls over it, a pelita's flame opens as the hole, a tampah cuts to the moon, a pull out of a laptop
+kamera.html, kamera-sheet.js  six camera moves on wewe's porch plate over t 0..4, motion blurred (?blur=0 off): a dolly that
+                lands, the vertigo, a held camera on a dutch angle, two kicks, a whip pan, a focus pull (shots/kamera/kamera.mp4)
 warga.html, warga-sheet.js  twelve warga from seeds, two per peran, in close-up (?side=1 the same twelve side on, ?seed=N)
 closeup.html, closeup-sheet.js  the whole cast in close-up (K.closeup), people above, setan below (?one=wewe, ?turn=1)
 face.html, face-sheet.js  the front-face sheet: turns and expressions, blinking (?ap=1: face 0's pupil opens onto a
@@ -273,7 +276,8 @@ A picture is stacked opaque painted shapes, not lines. Per shape:
    at 12 fps from 3 variants. Only the edge noise moves; fill and strokes stay stuck.
 
 Determinism: every random value is a hash of a seed (`hash.js`). Never `Math.random`,
-never the clock. Time is an input to `render(views, t)` only for animation.
+never the clock. Time is an input to `render(views, t)` only for animation. A page's views must be a pure
+function of t: the shutter asks for several times per frame.
 
 ## API
 
@@ -410,6 +414,10 @@ K.wipe(w, t, [t0, t1], { picture, cam, w, h }, { picture, cam }, { pan }) -> vie
 K.matchCut(t, tc, { ...viewA, at, r }, { ...viewB, at, r }, { settle }) -> [view]; K.match(a, b, u) -> b's camera   // a cut on a shape
 K.pullOut(scr, t, [t0, t1], cam) -> camera   // out of a screen's glass (the dive backwards); show the feed alone while scr.covers(view)
 K.aperture(pic, { kind: K.FLAME(w, h, true), w, h: h / 2, bone: pelita.root, at: [0, flameMid] })   // a flame that opens as the hole (K.passage as usual)
+view.cam = K.shot(st, { x, y, z, pan, zoom, roll, focus, look: { p, on, d } }, { t, hand, kicks: [[t0, { amp, dur }]] })   // -> { x, y, zoom, roll, focus }
+K.handheld(t, { amp, hz, roll }); K.shake(t, t0, { amp, dur, hz }); K.dollyZoom(z0, z1, u, d) -> { z, zoom }; K.whip(t, t0, dur); K.land(t, t0, dur, over); K.rack(t, t0, dur, a, b); K.cover(roll)
+cam: { x, y, zoom, roll /* rad, > 0 clockwise */, focus: { at /* distance from the camera */, amount /* px per stop */, max } }   // what the renderer reads
+renderer.shutter((k) => views at time t + (k - 0.5) * shutter, t, { n, max, px })   // motion blur: the mean of n sub-frames, n from the travel
 ```
 
 **Figures** (`kit/figure.js`, after dino-zoom's `src/kit/beast.js`) (owner, 2026-12-17): never a
@@ -476,6 +484,21 @@ and as big as A's was on screen and lets B's camera settle; a pull out is `K.div
 through a hole or a glass must be painted well past its frame (sky and ground): the flame's tall hole and the laptop's
 glass showed bare paper above and below the next scene. Proved by `transisi.html`; the camera's smoothness across
 these swaps is not yet measured with `tools/flow.py`.
+
+**The camera's moves** (`kit/kamera.js`, the renderer) (owner, 2026-12-19: dolly, motion blur, parallax and the rest
+as a kit). Dolly and parallax were already the stage's (`st.camera`); the kit adds what a hand, a kick and a lens do on
+top: `K.shot` takes the stage camera plus `roll`, `focus` and `look` (aim at a point while the camera cranes or arcs),
+and adds `handheld` drift (noise, never a sine) and `shake` kicks in screen px, as a lens turn (no parallax). A roll
+zooms in just enough to hide the corners (`K.cover`). The vertigo keeps a thing at distance d the same size
+(`zoom = (d - z) / (d - z0)`); pulled back, its floor must stay painted (the porch plate holds at z -1.4, zoom 1.1).
+**Motion blur** is a shutter: `renderer.shutter(at, t)` asks the scene for its views at the shutter's two ends,
+measures how far the picture travels on screen (the lens, its roll and zoom, the nearest plane of the stage), and
+averages one sub-frame per 2.5 px (at most 12); a still frame is one render. Another picture inside the shutter (a
+cut, a match cut) or a jump over 30 % of the frame is not smeared. `sheet.js` and `wewe/film.js` render every frame
+through it (0.5 of a 24 fps frame, `?blur=0` off; wewe's shutter stays inside its scene). Figures' own motion is not
+measured: a fast hand on a still camera needs `{ n }`. **Focus** is per pixel: the paint pass writes each paint's blur
+(from its distance to the camera: the plane's, a floor point's from its y) and distance to a third target, and the
+composite gathers a disc where a farther sample may not spread over a nearer sharp one. Proved by `kamera.html`.
 
 **Acting** (`kit/motion.js`, `kit/breath.js`, `poseHuman`/`reachMouth` in human.js, `posePocong` in figure.js)
 (owner, 2026-12-17: animation is judged by an LLM judge each round, at least 10 rounds). Meshes are
@@ -747,3 +770,6 @@ is for comparing rounds, not a GPU number; check real fps with the HUD in a brow
     (x, y) must be built round 0. kit/face.js built its lip line at the mouth on bones at the mouth, and it was
     drawn twice as low, on the neck, in every front face since; nobody looked at the mouth closely. Build parts
     round their bone, and check a rig at a zoomed crop, not only at sheet size.
+78. **Defocus by softening each shape's own edge inward** (a wider `aa` in the paint pass) made small shapes (eyes, tripod
+    legs, blades) translucent and broke them on the tooth into grain: Bayu out of focus read as speckled, not soft. Blur
+    is a screen-space gather in the composite, weighted by each pixel's blur and distance.
