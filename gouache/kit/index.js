@@ -26,3 +26,4 @@ export { upper, ik, ARM, REST } from './upper.js';
 export { warga, PERAN, SKIN } from './warga.js';
 export { TOPS, MOTIFS } from './head.js';
 export { pelita, bulan, awan, waktu, FLAME, MAGHRIB, MALAM } from './cahaya.js';
+export { sapu, wipe, match, matchCut, pullOut } from './transisi.js';

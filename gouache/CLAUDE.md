@@ -51,6 +51,8 @@ upper.html, upper-sheet.js  close-up gestures: a phone held up, a hand over the 
                 reaching at the camera (?one=N one big, ?turn=1)
 cahaya.html, cahaya-sheet.js  one kampung plate from maghrib into night over t 0..8: dusk glaze, stars, the moon rising
                 through clouds, a pelita flickering (?k=0..1 holds the hour, ?out=1 the pelita goes out, ?awan=0)
+transisi.html, transisi-sheet.js  six transitions over t 1..3 (render 0..4): a post and a passing body sweep the lens, hair
+                falls over it, a pelita's flame opens as the hole, a tampah cuts to the moon, a pull out of a laptop
 warga.html, warga-sheet.js  twelve warga from seeds, two per peran, in close-up (?side=1 the same twelve side on, ?seed=N)
 closeup.html, closeup-sheet.js  the whole cast in close-up (K.closeup), people above, setan below (?one=wewe, ?turn=1)
 face.html, face-sheet.js  the front-face sheet: turns and expressions, blinking (?ap=1: face 0's pupil opens onto a
@@ -403,6 +405,11 @@ const p = K.pelita(pic, x, y, s, { bone, floor }); p.tick(t, { k /* 0 = out */, 
 const m = K.bulan(pic, x, y, r, { sky, glow, light }); m.rise(k, y0); m.tick(t); K.awan(pic, box, { n, color, light }).tick(t)   // clouds after the moon cross it
 K.waktu(pic, k, { from: K.MAGHRIB, to: K.MALAM, lamps: [lightIdx], stars: K.stars(...) })   // per frame, k 0 maghrib .. 1 night: pic.dusk, fill, haze, key, vignette
 new Picture({ dusk: { color, amount } }); pic.dusk = [r, g, b, amount]    // the night's glaze on every non-emissive paint, before the lights
+const w = K.sapu(pic, { kind: 'tiang' | 'pintu' | 'tubuh' | 'rambut', dir });   // built LAST in the outer picture: its portal is a hole in all before it
+K.wipe(w, t, [t0, t1], { picture, cam, w, h }, { picture, cam }, { pan }) -> views   // the thing passes, both cameras travel against it
+K.matchCut(t, tc, { ...viewA, at, r }, { ...viewB, at, r }, { settle }) -> [view]; K.match(a, b, u) -> b's camera   // a cut on a shape
+K.pullOut(scr, t, [t0, t1], cam) -> camera   // out of a screen's glass (the dive backwards); show the feed alone while scr.covers(view)
+K.aperture(pic, { kind: K.FLAME(w, h, true), w, h: h / 2, bone: pelita.root, at: [0, flameMid] })   // a flame that opens as the hole (K.passage as usual)
 ```
 
 **Figures** (`kit/figure.js`, after dino-zoom's `src/kit/beast.js`) (owner, 2026-12-17): never a
@@ -458,6 +465,16 @@ its own grey and the night's hue, before the lamps and the fill are added, so li
 (emissive) stay warm and bright. `K.waktu(pic, k)` moves dusk, fill, haze, key and vignette between two presets
 and brings lamps up and stars out. Keep the night above mean luma ~90 (the plate's night frame is 95). Clouds that
 cross the moon are opaque painted bands with a lit top: a wide soft edge over the moon read as streaks.
+
+**Transitions that are not a hole** (`kit/transisi.js`) (owner, 2026-12-18: not every change of scene is a circle that
+opens upward). A near thing passing the lens (`K.sapu`: a post, a door, a body, a falling curtain of the wewe's hair)
+carries a portal behind its middle, so the next picture is behind it; both cameras keep travelling against it through
+the swap, so it reads as the camera passing a thing, not as a stencil (the rule "one zoom, never a wipe" is about a
+hole: a wipe here is always a painted thing of the scene, near and in shade). A match cut puts B's shape exactly where
+and as big as A's was on screen and lets B's camera settle; a pull out is `K.dive` run backwards. A picture seen
+through a hole or a glass must be painted well past its frame (sky and ground): the flame's tall hole and the laptop's
+glass showed bare paper above and below the next scene. Proved by `transisi.html`; the camera's smoothness across
+these swaps is not yet measured with `tools/flow.py`.
 
 **Acting** (`kit/motion.js`, `kit/breath.js`, `poseHuman`/`reachMouth` in human.js, `posePocong` in figure.js)
 (owner, 2026-12-17: animation is judged by an LLM judge each round, at least 10 rounds). Meshes are
