@@ -1,7 +1,7 @@
 // GLSL for the three passes: paint (shapes + sparkles), light (bloom), composite.
 
 export const MAX_LIGHTS = 8;
-export const SHAPE_TEXELS = 21;   // 0-12 paint and form, 13-18 the value ramp (.a: dry, grade from, grade to), 19 the grade paint
+export const SHAPE_TEXELS = 22;   // 0-12 paint and form, 13-18 the value ramp (.a: dry, grade from, grade to), 19 the grade paint, 20 reflect, 21 distance
 
 const common = /* glsl */ `#version 300 es
 precision highp float;
@@ -33,6 +33,7 @@ vec2 onFloor(vec2 p) {
 out vec2 vLocal; out float vD; out vec2 vP; out vec2 vLk; out float vS; out vec2 vWorld; out vec2 vNw; out vec2 vEdgeNw;
 flat out int vShape;
 out vec2 vUV; flat out vec4 vStroke; flat out vec2 vCenter; out vec2 vWorldF;
+out float vDist;                     // log2 of the distance from the camera (focus)
 
 void boneOf(int i, out mat2 L, out vec2 T) {
   ivec2 c = ivec2((i % 1024) * 2, i / 1024);
@@ -73,7 +74,11 @@ void main() {
   vNw = normalize(transpose(Li) * g + 1e-6) * length(pc);
   vEdgeNw = dot(aN, aN) > 0.0 ? normalize(transpose(Li) * aN) : vec2(0.0);
   vWorld = isStroke ? mix(L0 * shp + T0, L1 * shp + T1, w) : wp;
-  if (texelFetch(uShapes, ivec2(16, sid), 0).a > 0.5) { wp = onFloor(wp); vWorld = onFloor(vWorld); }
+  bool flr = texelFetch(uShapes, ivec2(16, sid), 0).a > 0.5;
+  // distance from the camera: a floor point's from its y, an upright shape's from its plane
+  float dz = flr && uLens.w > 0.0 ? uLens.w / max(wp.y - uLens.y, 1.0) : texelFetch(uShapes, ivec2(21, sid), 0).x;
+  vDist = log2(max(dz - uCam.z, 0.06));
+  if (flr) { wp = onFloor(wp); vWorld = onFloor(vWorld); }
   vWorldF = wp; vLocal = aLocal; vD = aD;
   gl_Position = vec4((uView * vec3(wp, 1.0)).xy, 0.0, 1.0);
 }`;
@@ -82,6 +87,8 @@ export const paintFS = common + /* glsl */ `
 in vec2 vLocal; in float vD; in vec2 vP; in vec2 vLk; in float vS; in vec2 vWorld; in vec2 vNw; in vec2 vEdgeNw;
 flat in int vShape;
 in vec2 vUV; flat in vec4 vStroke; flat in vec2 vCenter; in vec2 vWorldF;
+in float vDist;
+uniform vec4 uFocus;                      // focus: log2 distance in focus, screen px of softness per stop away, most px, on
 uniform sampler2D uShapes;
 uniform sampler2D uOcc;                   // caster ids (shape id + 1), half resolution, picture order
 uniform vec4 uLightScr[${MAX_LIGHTS}];    // light and its floor point in device px
@@ -103,6 +110,7 @@ uniform vec4 uDusk;                       // the night's glaze on every paint: c
 uniform vec4 uFill;                       // sky fill: colour, amount (soft light from above on everything)                      // boil frame (0, 1, 2) x amount: shifts only the edge's noise
 layout(location=0) out vec4 oColor;
 layout(location=1) out vec4 oEmit;
+layout(location=2) out vec4 oDof;      // blur px / 16, (log2 distance + 4) / 24: the focus gather's input
 
 vec4 N(vec2 texels) { return texture(uNoise, texels * (1.0 / 512.0)); }
 vec4 TP(vec2 texels) { return texture(uTooth, texels * (1.0 / 512.0)); }
@@ -149,6 +157,10 @@ void main() {
   // far layers were painted wet-in-wet: their edges melt into what is behind
   float aa = max(fwidth(vD), 1e-3) * 0.8 + T9.a + depth * depth * 5.0;
   float cov = 1.0 - smoothstep(-aa, aa, de);
+  // out of focus (kit/kamera.js): how wide this paint is blurred (device px), written with its distance
+  // for the composite's gather. Softening each shape's own edge instead ate small shapes into grain.
+  float dof = uFocus.w > 0.0 ? min(abs(vDist - uFocus.x) * uFocus.y, uFocus.z) : 0.0;
+  vec2 dofOut = vec2(dof / 16.0, (vDist + 4.0) / 24.0);
   float thin = smoothstep(-3.5 - T9.a * 2.0, 0.0, de);           // 1 at the edge
   float edgeProx = smoothstep(-10.0, 0.0, vD);
   float gap = smoothstep(0.6, 0.85, strB) * thin;    // bristle gaps where paint runs out
@@ -207,6 +219,7 @@ void main() {
     vec3 pc = mix(texture(uPortal, suv).rgb, lip, rimK);
     oColor = vec4(pc * cov, cov);
     oEmit = vec4(texture(uPortalE, suv).rgb * (1.0 - rimK) * cov, cov);
+    oDof = vec4(dofOut * cov, 0.0, cov);
     return;
   }
 
@@ -469,6 +482,7 @@ void main() {
   col += (hash12(gl_FragCoord.xy) - 0.5) / 255.0;
   oColor = vec4(col * cov, cov);
   oEmit = vec4(emit * cov, cov);
+  oDof = vec4(dofOut * cov, 0.0, cov);
 }`;
 
 // ---------------------------------------------------------------- caster mask (for 2D shadows)
@@ -504,8 +518,9 @@ void main() {
 
 export const sparkFS = common + /* glsl */ `
 in vec2 vQ; flat in vec4 vB; flat in float vKind; flat in float vTw;
-layout(location=0) out vec4 oColor; layout(location=1) out vec4 oEmit;
+layout(location=0) out vec4 oColor; layout(location=1) out vec4 oEmit; layout(location=2) out vec4 oDof;
 void main() {
+  oDof = vec4(0.0);
   vec2 q = vQ; float r = length(q);
   float v;
   if (vKind < 0.5) {      // four-point star: concave astroid body + faint long arms + halo
@@ -547,6 +562,11 @@ void main() {
   o = s;
 }`;
 
+// one texture onto the target as it is (a shutter's sub-frame into the sum, the sum onto the screen)
+export const copyFS = common + /* glsl */ `
+in vec2 vUV; uniform sampler2D uSrc; out vec4 o;
+void main() { o = vec4(texture(uSrc, vUV).rgb, 1.0); }`;
+
 // ---------------------------------------------------------------- composite
 export const compVS = common + /* glsl */ `
 uniform vec4 uRectUV;    // x0,y0,x1,y1 in paint-target uv
@@ -561,7 +581,9 @@ void main() {
 
 export const compFS = common + /* glsl */ `
 in vec2 vUV; in vec2 vPic;
-uniform sampler2D uColor, uBloomA, uBloomB, uNoise, uTooth;
+uniform sampler2D uColor, uBloomA, uBloomB, uNoise, uTooth, uDof;
+uniform float uDofMax;   // device px of the widest blur in this view (0: all in focus)
+uniform vec2 uTexel;
 uniform vec4 uRectUVc;
 uniform float uZoom, uBloom, uPaper, uVignette;
 uniform vec3 uBloomTint;
@@ -569,6 +591,22 @@ out vec4 o;
 float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 void main() {
   vec3 c = texture(uColor, vUV).rgb;
+  // ---- focus: a gather over a disc (golden-angle spiral). A sample counts where its own blur reaches
+  // this pixel; one farther than this pixel reaches only as far as this pixel's blur, so a sharp
+  // thing in front never takes the blurred background over its edge, and a blurred near thing spills.
+  if (uDofMax > 0.0) {
+    vec2 d0 = texture(uDof, vUV).rg; float r0 = d0.r * 16.0;
+    vec3 acc = c; float ws = 1.0;
+    for (int i = 0; i < 32; i++) {
+      float rr = sqrt((float(i) + 0.5) / 32.0) * uDofMax, an = float(i) * 2.39996;
+      vec2 uv = vUV + vec2(cos(an), sin(an)) * rr * uTexel;
+      vec2 ds = texture(uDof, uv).rg; float rs = ds.r * 16.0;
+      float reach = ds.g > d0.g + 0.004 ? min(rs, r0) : rs;
+      float w = clamp(reach - rr + 1.0, 0.0, 1.0);
+      acc += texture(uColor, uv).rgb * w; ws += w;
+    }
+    c = acc / ws;
+  }
   // bloom = a little glow in the air around a source. Screen, not add, and kept small:
   // a strong wide bloom washes over the opaque paint in front of the lamp (a pasted halo).
   vec3 b = (texture(uBloomA, vUV).rgb * 0.55 + texture(uBloomB, vUV).rgb * 0.45) * uBloom * uBloomTint;

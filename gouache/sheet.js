@@ -4,6 +4,8 @@ import { Renderer } from './engine/index.js';
 
 export const q = new URLSearchParams(location.search);
 export const FIXED_T = q.has('t') ? parseFloat(q.get('t')) : null;
+// motion blur: the shutter is open this share of a 24 fps frame (0.5 = 180 degrees); ?blur=0 turns it off
+const SHUTTER = q.has('blur') ? +q.get('blur') : 0.5;
 
 export function cells(rowId, list) {
   const row = document.getElementById(rowId);
@@ -31,7 +33,7 @@ export function run(makeRows, o = {}) {
     const cam = q.get('cam')?.split(',').map(Number);   // ?cam=x,y,zoom: look closely at one spot
     rows = [{ views: [view], update(t) {
       update?.(t);                                        // first: a picture may move its own camera (own) in update
-      if (cam) Object.assign(view.cam, { x: cam[0], y: cam[1], zoom: cam[2] }); else Object.assign(view.cam, { x: own?.x ?? W / 2, y: own?.y ?? H / 2, zoom: Math.max(innerWidth / W, innerHeight / H) * (own?.zoom ?? 1) });
+      if (cam) Object.assign(view.cam, { x: cam[0], y: cam[1], zoom: cam[2] }); else Object.assign(view.cam, { x: own?.x ?? W / 2, y: own?.y ?? H / 2, zoom: Math.max(innerWidth / W, innerHeight / H) * (own?.zoom ?? 1), roll: own?.roll, focus: own?.focus });
       const iv = inner?.(t), fit = Math.max(innerWidth / W, innerHeight / H);
       view.inner = iv ? { picture: iv.pic, cam: { x: iv.cam.x, y: iv.cam.y, zoom: fit * (iv.cam.zoom ?? 1) } } : null;
     } }];
@@ -45,7 +47,10 @@ export function run(makeRows, o = {}) {
     renderer.resize(w * renderer.dpr, h * renderer.dpr);
     for (const v of views) { const b = v.el.getBoundingClientRect(); v.rect = { x: b.left + scrollX, y: b.top + scrollY, w: b.width, h: b.height }; }
   }
-  function frame(t) { for (const r of rows) r.update(t); renderer.render(views, t); }
+  function frame(t) {
+    if (!SHUTTER) { for (const r of rows) r.update(t); renderer.render(views, t); return; }
+    renderer.shutter((k) => { for (const r of rows) r.update(t + (k - 0.5) * SHUTTER / 24); return views; }, t);
+  }
   layout();
   addEventListener('resize', layout);
   const hud = document.getElementById('hud');

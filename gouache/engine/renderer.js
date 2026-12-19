@@ -38,6 +38,7 @@ export class Renderer {
     this.progBlur = compile(gl, S.fsQuadVS, S.blurFS);
     this.progComp = compile(gl, S.compVS, S.compFS);
     this.progMask = compile(gl, S.paintVS, S.maskFS);
+    this.progCopy = compile(gl, S.fsQuadVS, S.copyFS);
     this.emptyVAO = gl.createVertexArray();
     // the one noise texture, baked from a seed
     this.noise = gl.createTexture();
@@ -85,17 +86,19 @@ export class Renderer {
     this.size = [w, h]; this.canvas.width = w; this.canvas.height = h;
     const gl = this.gl;
     const q = (k) => [Math.max(1, Math.ceil(w / k)), Math.max(1, Math.ceil(h / k))];
-    this.tColor = this._tex(w, h); this.tEmit = this._tex(w, h);
+    this.tColor = this._tex(w, h); this.tEmit = this._tex(w, h); this.tDof = this._tex(w, h);   // tDof: blur and distance (focus)
     { // caster mask: ids in RG8, half resolution, nearest
       const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, Math.ceil(w / 2), Math.ceil(h / 2), 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
       this.tOcc = t; this.fOcc = this._fbo(t);
     }
-    this.fPaint = this._fbo(this.tColor, this.tEmit);
+    this.fPaint = this._fbo(this.tColor, this.tEmit, this.tDof);
     this.tPortal = this._tex(w, h); this.tPortalE = this._tex(w, h);   // the picture behind an aperture (colour, emissive)
     this.fPortal = this._fbo(this.tPortal); this.fPortalE = this._fbo(this.tPortalE);
     this.levels = [2, 4, 8, 16].map((k) => { const [lw, lh] = q(k); const t = this._tex(lw, lh); return { w: lw, h: lh, t, f: this._fbo(t) }; });
+    this.tFrame = this._tex(w, h); this.fFrame = this._fbo(this.tFrame);   // one sub-frame of a shutter, and their sum
+    this.tAcc = this._tex(w, h); this.fAcc = this._fbo(this.tAcc);
     this.blurTmp = [4, 16].map((k) => { const [lw, lh] = q(k); const t = this._tex(lw, lh); return { w: lw, h: lh, t, f: this._fbo(t) }; });
   }
 
@@ -155,10 +158,12 @@ export class Renderer {
     const y = H - Math.round(r.y * dpr) - h;
     v._px = { x, y, w, h };
     gl.viewport(x, y, w, h); gl.scissor(x, y, w, h);
-    gl.clearBufferfv(gl.COLOR, 0, [...pic.bg, 1]); gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 1]);
-    const z = v.cam.zoom * dpr, sx = (2 * z) / w, sy = (-2 * z) / h;
-    const view = [sx, 0, 0, 0, sy, 0, -v.cam.x * sx, -v.cam.y * sy, 1];
-    const toScr = (px, py) => [x + ((px - v.cam.x) * sx + 1) * 0.5 * w, y + ((py - v.cam.y) * sy + 1) * 0.5 * h];
+    gl.clearBufferfv(gl.COLOR, 0, [...pic.bg, 1]); gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 1]); gl.clearBufferfv(gl.COLOR, 2, [0, 1, 0, 1]);
+    // picture -> clip: about the camera, scaled, turned by its roll (> 0: the picture turns clockwise)
+    const z = v.cam.zoom * dpr, rc = Math.cos(v.cam.roll ?? 0), rs = Math.sin(v.cam.roll ?? 0);
+    const a00 = 2 * z * rc / w, a01 = -2 * z * rs / w, a10 = -2 * z * rs / h, a11 = -2 * z * rc / h;
+    const view = [a00, a10, 0, a01, a11, 0, -(a00 * v.cam.x + a01 * v.cam.y), -(a10 * v.cam.x + a11 * v.cam.y), 1];
+    const toScr = (px, py) => [x + (a00 * (px - v.cam.x) + a01 * (py - v.cam.y) + 1) * 0.5 * w, y + (a10 * (px - v.cam.x) + a11 * (py - v.cam.y) + 1) * 0.5 * h];
     // caster mask for this view (2D shadows)
     const casts = pic.shadows && pic.lights.length && pic.shapes.some((s) => s.params[12 * 4] > 0);
     if (casts) {
@@ -184,6 +189,10 @@ export class Renderer {
     gl.uniform1f(P.u.uLightWarm, pic.lightWarm); gl.uniform4fv(P.u.uFill, pic.fill); gl.uniform4fv(P.u.uDusk, pic.dusk);
     gl.uniform1f(P.u.uBoil, pic.boil > 0 ? Math.floor(time * pic.boilFps) % 3 : 0);
     gl.uniform1f(P.u.uScatter, pic.scatter); gl.uniform1f(P.u.uAirGlow, pic.airGlow);
+    // focus (kit/kamera.js): cam.focus = { at: distance, amount: px per stop, max: px }, px as in a 1600 px wide frame
+    const fo = v.cam.focus, fk = w / 1600;
+    v._dofMax = fo ? Math.min(16, (fo.max ?? 8) * fk) : 0;
+    gl.uniform4f(P.u.uFocus, fo ? Math.log2(Math.max(0.06, fo.at)) : 0, fo ? (fo.amount ?? 3) * fk : 0, v._dofMax, fo ? 1 : 0);
     gl.uniform1i(P.u.uShadows, casts ? 1 : 0); gl.uniform1i(P.u.uShadowSamples, pic.shadowSamples);
     const nl = Math.min(pic.lights.length, S.MAX_LIGHTS);
     gl.uniform1i(P.u.uNumLights, nl);
@@ -217,14 +226,14 @@ export class Renderer {
   }
 
   // views: [{ picture, rect:{x,y,w,h} in CSS px of the canvas, cam:{x,y,zoom}, inner?: { picture, cam } }]
-  render(views, time = 0) {
+  render(views, time = 0, target = null) {
     const gl = this.gl, [W, H] = this.size, dpr = this.dpr;
     this.stats.drawCalls = 0; this.stats.triangles = 0; this.stats.strokes = 0;
     gl.disable(gl.DEPTH_TEST);
     // ---- paint pass
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fPaint);
     gl.viewport(0, 0, W, H);
-    gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 1]); gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 1]);
+    gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 1]); gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 1]); gl.clearBufferfv(gl.COLOR, 2, [0, 1, 0, 1]);
     gl.enable(gl.SCISSOR_TEST); gl.enable(gl.BLEND);
     for (const v of views) {
       // an aperture: the next picture is painted first into the same rect and kept; the view's
@@ -260,21 +269,74 @@ export class Renderer {
       this._bindTex(0, T.t, B.u.uSrc); gl.uniform2f(B.u.uDir, 0, 1 / L.h); this._quad(B, L.f, L.w, L.h);
     });
     // ---- composite to screen
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target);
     gl.viewport(0, 0, W, H); gl.clearColor(...this.pageBg, 1); gl.clear(gl.COLOR_BUFFER_BIT);
     const C = this.progComp; gl.useProgram(C.p);
     this._bindTex(0, this.tColor, C.u.uColor); this._bindTex(1, this.levels[1].t, C.u.uBloomA);
     this._bindTex(2, this.levels[3].t, C.u.uBloomB); this._bindTex(3, this.noise, C.u.uNoise); this._bindTex(4, this.tooth, C.u.uTooth);
+    this._bindTex(5, this.tDof, C.u.uDof); gl.uniform2f(C.u.uTexel, 1 / W, 1 / H);
     for (const v of views) {
       const { x, y, w, h } = v._px, pic = v.picture, z = v.cam.zoom * dpr;
       gl.viewport(x, y, w, h);
       gl.uniform4f(C.u.uRectUV, x / W, y / H, (x + w) / W, (y + h) / H);
       if (C.u.uRectUVc) gl.uniform4f(C.u.uRectUVc, x / W, y / H, (x + w) / W, (y + h) / H);
-      gl.uniform1f(C.u.uVignette, pic.vignette);
-      gl.uniformMatrix3fv(C.u.uScreenToPic, false, [w / z, 0, 0, 0, -h / z, 0, v.cam.x - w / z / 2, v.cam.y + h / z / 2, 1]);
+      gl.uniform1f(C.u.uVignette, pic.vignette); gl.uniform1f(C.u.uDofMax, v._dofMax ?? 0);
+      const rc = Math.cos(v.cam.roll ?? 0), rs = Math.sin(v.cam.roll ?? 0);   // the inverse of the paint pass's view (roll too)
+      gl.uniformMatrix3fv(C.u.uScreenToPic, false, [rc * w / z, -rs * w / z, 0, -rs * h / z, -rc * h / z, 0,
+        v.cam.x + (-rc * w + rs * h) / z / 2, v.cam.y + (rs * w + rc * h) / z / 2, 1]);
       gl.uniform1f(C.u.uZoom, v.cam.zoom); gl.uniform1f(C.u.uBloom, pic.bloom); gl.uniform1f(C.u.uPaper, pic.paper);
       gl.uniform3fv(C.u.uBloomTint, pic.bloomTint);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); this.stats.drawCalls++;
     }
   }
+
+  // Motion blur: a shutter open over part of the frame. at(k) sets the scene to time k of the shutter
+  // (k 0..1) and returns its views; the frame is the mean of n sub-frames. n follows how far the
+  // picture moves on screen between the shutter's ends (one sub-frame per `px` of travel, at most
+  // `max`); a still frame costs one render. A move too far for one frame (a cut) is not smeared.
+  // o.n forces the count. Returns n.
+  shutter(at, time = 0, o = {}) {
+    const snap = (vs) => vs.map((v) => this._pose(v));
+    let n = o.n;
+    if (n == null) {
+      const a = snap(at(0)), b = snap(at(1)), [W, H] = this.size;
+      const px = Math.max(0, ...a.map((p, i) => (b[i] ? this._travel(p, b[i]) : 0)));
+      const cut = a.length !== b.length || a.some((p, i) => p.pic !== b[i].pic || p.innerPic !== b[i].innerPic);   // another picture inside the shutter: a cut
+      n = cut || px > 0.3 * Math.max(W, H) ? 1 : Math.max(1, Math.min(o.max ?? 12, Math.ceil(px / (o.px ?? 2.5))));
+    }
+    if (n <= 1) { this.render(at(0.5), time); this.stats.shutter = 1; return 1; }
+    const gl = this.gl, [W, H] = this.size;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fAcc); gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    let draws = 0;
+    for (let i = 0; i < n; i++) {
+      this.render(at((i + 0.5) / n), time, this.fFrame); draws += this.stats.drawCalls;
+      const C = this.progCopy; gl.useProgram(C.p); gl.bindVertexArray(this.emptyVAO);
+      gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, 1 / n); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE);
+      this._bindTex(0, this.tFrame, C.u.uSrc); this._quad(C, this.fAcc, W, H);
+      gl.disable(gl.BLEND);
+    }
+    const C = this.progCopy; gl.useProgram(C.p);
+    this._bindTex(0, this.tAcc, C.u.uSrc); this._quad(C, null, W, H);
+    this.stats.drawCalls = draws + n + 1; this.stats.shutter = n;
+    return n;
+  }
+  // what a view's camera is at one instant (numbers copied: the scene reuses its objects)
+  _pose(v) {
+    const c = v.cam, pic = v.picture, r = v.rect, dpr = this.dpr;
+    const near = pic.planes.reduce((m, p) => (Number.isFinite(p.d) && p.d - pic.cam3[2] > 0.07 ? Math.min(m, p.d) : m), Infinity);
+    return { pic, innerPic: v.inner?.picture, x: c.x, y: c.y, zoom: c.zoom * dpr, roll: c.roll ?? 0, cam3: [...pic.cam3], near, d0: pic.lens.d0, R: Math.hypot(r.w, r.h) * dpr / 2,
+      inner: v.inner ? { x: v.inner.cam.x, y: v.inner.cam.y, zoom: v.inner.cam.zoom * dpr } : null };
+  }
+  // device px the picture travels between two poses (the fastest part: the lens, its turn and zoom, and the nearest plane of a stage)
+  _travel(a, b) {
+    const z = (a.zoom + b.zoom) / 2, R = a.R;
+    let px = Math.hypot(b.x - a.x, b.y - a.y) * z + Math.abs(Math.log(b.zoom / a.zoom)) * R + Math.abs(b.roll - a.roll) * R;
+    if (Number.isFinite(a.near)) {
+      const d = a.near, k = a.d0 / d, m = (c) => d / Math.max(0.06, d - c[2]), ma = m(a.cam3), mb = m(b.cam3);
+      px += Math.abs(Math.log(mb / ma)) * R + Math.hypot(mb * b.cam3[0] - ma * a.cam3[0], mb * b.cam3[1] - ma * a.cam3[1]) * k * z;
+    }
+    if (a.inner && b.inner) px = Math.max(px, Math.hypot(b.inner.x - a.inner.x, b.inner.y - a.inner.y) * b.inner.zoom + Math.abs(Math.log(b.inner.zoom / a.inner.zoom)) * R);
+    return px;
+  }
+
 }

@@ -10,6 +10,7 @@ import { W, H } from './sets.js';
 import { SCENES } from './scenes.js';
 
 const q = new URLSearchParams(location.search);
+const SHUTTER = q.has('blur') ? +q.get('blur') : 0.5;   // motion blur: share of a 24 fps frame the shutter is open; ?blur=0 off
 const tl = await (await fetch('./timeline.json', { cache: 'no-store' })).json();
 const canvas = document.getElementById('gl'), ui = document.getElementById('ui'), hud = document.getElementById('hud');
 const renderer = new Renderer(canvas, { pageBg: [0, 0, 0], seed: 7 });
@@ -54,7 +55,16 @@ function free(inst) {
 }
 
 function frame(t) {
-  const s = sceneAt(t), inst = instance(s), lt = t - s.start;
+  const s = sceneAt(t);
+  // the shutter stays inside the scene: a sub-frame of the scene before would smear the cut
+  const at = (k) => views(Math.min(s.end - 1e-4, Math.max(s.start, t + (k - 0.5) * SHUTTER / 24)), s);
+  let f;
+  if (SHUTTER) renderer.shutter((k) => { const r = at(k); f = r.f; return r.views; }, t); else { const r = at(0.5); f = r.f; renderer.render(r.views, t); }
+  ui.innerHTML = f.ui ?? '';
+  return { scene: s.id, lt: t - s.start };
+}
+function views(t, s) {
+  const inst = instance(s), lt = t - s.start;
   const f = inst.frame(lt, s.end - s.start);
   // an aperture into the next scene (kit/aperture.js passage): 'next' is that scene's own first view,
   // at its own time (negative until it begins)
@@ -64,12 +74,10 @@ function frame(t) {
   const views = f.views.map((v) => (v === 'next' ? next() : v.next ? nested(next(), v.nest) : v.inner ? { ...v, inner: nested(v.inner === 'next' ? next() : v.inner, v.nest) } : v.nest ? nested(v, v.nest) : v)).map((v) => {
     // cam.zoom 1 = the whole picture's width fills the view (in a phone's screen too)
     const r = v.rect ?? [0, 0, W, H];
-    const z = sc * (r[2] / W), inner = v.inner ? { picture: v.inner.pic, cam: { x: v.inner.cam.x, y: v.inner.cam.y, zoom: (v.inner.cam.zoom ?? 1) * z } } : null;   // an aperture's next picture (kit/aperture.js)
-    return { picture: v.pic, cam: { x: v.cam.x, y: v.cam.y, zoom: (v.cam.zoom ?? 1) * z }, rect: { x: ox + r[0] * sc, y: oy + r[1] * sc, w: r[2] * sc, h: r[3] * sc }, inner };
+    const z = sc * (r[2] / W), inner = v.inner ? { picture: v.inner.pic, cam: { x: v.inner.cam.x, y: v.inner.cam.y, zoom: (v.inner.cam.zoom ?? 1) * z, roll: v.inner.cam.roll, focus: v.inner.cam.focus } } : null;   // an aperture's next picture (kit/aperture.js)
+    return { picture: v.pic, cam: { x: v.cam.x, y: v.cam.y, zoom: (v.cam.zoom ?? 1) * z, roll: v.cam.roll, focus: v.cam.focus }, rect: { x: ox + r[0] * sc, y: oy + r[1] * sc, w: r[2] * sc, h: r[3] * sc }, inner };
   });
-  renderer.render(views, t);
-  ui.innerHTML = f.ui ?? '';
-  return { scene: s.id, lt };
+  return { views, f };
 }
 
 layout();
