@@ -63,7 +63,9 @@ node wewe/timeline.mjs
 node wewe/check.mjs
 # frames on the GPU (~0.3 s at 1280x720), a contact sheet or the film with its voice
 node tools/film.mjs wewe/film.html --gpu --w 1280 --h 720 --times 5,33,72 --out wewe/out/c --sheet wewe/out/c.png --cols 4
-node tools/film.mjs wewe/film.html --gpu --w 1280 --h 720 --from 0 --to <dur> --fps 24 --out wewe/out/film --mp4 wewe/out/wewe.mp4 --audio wewe/vo/take/joined.wav
+# the whole film (~10 min on the RTX 5060 Ti: 4 workers, JPEG, read from the canvas; PNG screenshots took 73 min)
+antri --kelas gpu -- node tools/film.mjs wewe/film.html --gpu --w 1280 --h 720 --from 0 --to <dur> --fps 24 --jobs 4 --fmt jpeg --canvas --out wewe/out/film --mp4 wewe/out/wewe.mp4 --audio wewe/vo/take/joined.wav
+# to watch at once without rendering: node tools/shot.mjs --serve, open http://localhost:8123/wewe/film.html and click
 # the plate: its frames and the camera move (out/plate/)
 node tools/film.mjs wewe/plate.html --gpu --w 1280 --h 720 --from 0 --to 8 --fps 24 --out wewe/out/plate/f --mp4 wewe/out/plate/plate-move.mp4
 ```

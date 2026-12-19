@@ -76,7 +76,10 @@ tools/shot.mjs  headless Chrome -> PNG + triangles, draw calls, frame time
 tools/round.sh  one proof round: shots/rNN.png + per-row crops
 tools/meshcheck.mjs  geometry check without a browser (holes, spill); exit 1 on failure
 tools/crop.py   crop/scale a shot for side-by-side reading (uv run --with pillow; no system PIL)
-tools/film.mjs  many frames in one Chrome session (window.__seek): --times or --from/--to/--fps,
+tools/film.mjs  many frames in Chrome (window.__seek): --times or --from/--to/--fps, --jobs N workers, --fmt jpeg,
+                --canvas (grab the WebGL canvas, no screenshot); a whole film: `--jobs 4 --fmt jpeg --canvas` (measured on the
+                RTX 5060 Ti, 1280x720 with motion blur, 2026-12-19: 2.6 fps as PNG screenshots, 7.8 as JPEG, 22 with all three;
+                the PNG screenshot was 362 of a frame's ~365 ms; 26 fps in one job with ?blur=0),
                 --crop, --sheet (contact sheet), --mp4 (ffmpeg), --audio (mux), --gpu (ANGLE-GL on the
                 RTX: ~0.3 s a 720p frame vs ~4 s SwiftShader; Vulkan gave blank frames); fails on a page error
 tools/motion.mjs  the film's motion measured in node: pops (velocity change per 24 fps frame), dead
