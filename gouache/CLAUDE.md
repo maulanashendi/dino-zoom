@@ -35,7 +35,8 @@ kit/            reusable objects built on the engine (like ../src/kit/): palette
                 villager from a seed, as a close-up and as a side-view persona), cahaya (a pelita, the moon, clouds, the hour from
                 maghrib to night on one plate), transisi (transitions that are not a hole: a near thing passes, a
                 curtain of hair falls, a match on a shape, a pull out of a screen), kamera (the camera's moves on the stage camera: a
-                held camera, kicks, the vertigo, a whip, a landing, a dutch roll, a focus pull). Scenes import kit/index.js
+                held camera, kicks, the vertigo, a whip, a landing, a dutch roll, a focus pull), hidup (secondary motion: breath, blinks,
+                glances, a look the eyes lead, weight, fingers, a fright; each setan its own way). Scenes import kit/index.js
 night.js        the night test picture, composed only from the kit (+ the skin test blob)
 horror.js/.html a 12 s horror film: a graveyard at night, a man with a lantern and a pocong that hops
                 (kit/figure.js), dark DREAD paints; acting() is the timeline (solo page; ?t=7.3 one frame,
@@ -56,6 +57,8 @@ transisi.html, transisi-sheet.js  six transitions over t 1..3 (render 0..4): a p
                 falls over it, a pelita's flame opens as the hole, a tampah cuts to the moon, a pull out of a laptop
 kamera.html, kamera-sheet.js  six camera moves on wewe's porch plate over t 0..4, motion blurred (?blur=0 off): a dolly that
                 lands, the vertigo, a held camera on a dutch angle, two kicks, a whip pan, a focus pull (shots/kamera/kamera.mp4)
+hidup.html, hidup-sheet.js  K.hidup over t 0..8: close-ups that only hold a pose (the old fixed blink, calm, afraid with a
+                fright at t 3, a look that jumps, a child; every setan's own way)
 warga.html, warga-sheet.js  twelve warga from seeds, two per peran, in close-up (?side=1 the same twelve side on, ?seed=N)
 closeup.html, closeup-sheet.js  the whole cast in close-up (K.closeup), people above, setan below (?one=wewe, ?turn=1)
 face.html, face-sheet.js  the front-face sheet: turns and expressions, blinking (?ap=1: face 0's pupil opens onto a
@@ -418,6 +421,8 @@ view.cam = K.shot(st, { x, y, z, pan, zoom, roll, focus, look: { p, on, d } }, {
 K.handheld(t, { amp, hz, roll }); K.shake(t, t0, { amp, dur, hz }); K.dollyZoom(z0, z1, u, d) -> { z, zoom }; K.whip(t, t0, dur); K.land(t, t0, dur, over); K.rack(t, t0, dur, a, b); K.cover(roll)
 cam: { x, y, zoom, roll /* rad, > 0 clockwise */, focus: { at /* distance from the camera */, amount /* px per stop */, max } }   // what the renderer reads
 renderer.shutter((k) => views at time t + (k - 0.5) * shutter, t, { n, max, px })   // motion blur: the mean of n sub-frames, n from the travel
+const life = K.hidup(fig | null, { preset /* K.HIDUP: manusia kunti wewe genderuwo tuyul pocong */, seed, fear, look: [x, y] | (t) => .., kaget: [t0], tune })
+up.pose(life.wajah(c, t), t); K.poseHuman(man, pose, life.badan({ face, hip, handN, diam /* 0 walking */ }, t)); K.posePocong(pg, life.pocong(o, t)); life.at(t)
 ```
 
 **Figures** (`kit/figure.js`, after dino-zoom's `src/kit/beast.js`) (owner, 2026-12-17): never a
@@ -500,6 +505,19 @@ measured: a fast hand on a still camera needs `{ n }`. **Focus** is per pixel: t
 (from its distance to the camera: the plane's, a floor point's from its y) and distance to a third target, and the
 composite gathers a disc where a farther sample may not spread over a nearer sharp one. Proved by `kamera.html`.
 
+**Secondary motion** (`kit/hidup.js`) (owner, 2026-12-19: breathing, blinking, faces, hands for every living thing). A
+held pose is kept alive by one layer laid over whatever the scene keys, never by a blink on a fixed period (it was
+`t % 3.6 < 0.13` in seven files: a metronome, the lid shut in one frame). Blinks come at irregular gaps (sometimes two,
+fewer when afraid, one with a big glance or a fright), shut fast and open slower. The eyes jump between fixations
+(saccades) and lead: the head follows a share of each glance on a spring and the chest follows the head, so a look
+that jumps reads eyes, head, chest. Under it a weight shift every few seconds, fingers that drift and tremble with
+fear, a swallow, a brow that twitches; `kaget` is a blink, a gasp, a jolt up and wide eyes, mostly let go in a
+second. A setan breaks it its own way (`PRESET`): the kunti never blinks and stares, the wewe is too slow, the
+genderuwo breathes like an animal, the tuyul is dead still and snaps on twos, the pocong's head lolls. One kit, three
+adapters (close-up rigs, the side-view body, the pocong); events are drawn once from the seed and springs integrated
+once, so it is seekable. An aperture on a pupil turns it off (no blink, no glance while it opens). Proved by
+`hidup.html`. Animals have no body in the kit yet: their kit comes later (owner, 2026-12-19).
+
 **Acting** (`kit/motion.js`, `kit/breath.js`, `poseHuman`/`reachMouth` in human.js, `posePocong` in figure.js)
 (owner, 2026-12-17: animation is judged by an LLM judge each round, at least 10 rounds). Meshes are
 built once in a build pose (`POSES.wary`, the middle of the acting range); every frame only bones
@@ -522,7 +540,8 @@ look and are afraid. A setan is designed twice: as a silhouette no person has (j
 and by the one rule of a person's movement it breaks (`breaks` in its entry): the pocong is bound
 (`hop`), the kuntilanak has no weight (`float`: carried, gown and hair trail on springs, never a
 step), the wewe is too long and too slow (`stalk`), the genderuwo all weight (`lumber`), the
-tuyul too quick and posed on twos (`scuttle`, `fps: 12`). None breathes or blinks (`alive`).
+tuyul too quick and posed on twos (`scuttle`, `fps: 12`). None breathes or blinks like a person (`alive`); each
+is kept alive its own wrong way by `K.hidup`'s preset.
 Gait lengths are in leg units (`K.legUnit`), so one gait fits a child and an ape. A walk stops,
 and turns into backing away (negative speed, same gait), only where both feet are down
 (`K.stepsToDist`); a gait cannot yet change into another mid-stride. Interaction is solved, never

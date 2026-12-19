@@ -124,12 +124,13 @@ export function busPlate() {
 
   const V = 640;                                                  // px/s at the subject's distance: the bus's speed
   const br = K.breath({ rate: () => 0.26, depth: () => 1, fear: () => 0, t1: 120 });
+  const life = K.hidup(null, { seed: 21, t1: 120, tune: { eyes: { ...K.HIDUP.manusia.eyes, spread: [0.12, 0.06] } } });   // reading the phone: small glances
   const tick = (t, c = {}) => {
     for (const s of slides) { const v = V * st.d0 / s.d, off = ((v * t) % s.P + s.P) % s.P; s.pl.at[0] = s.home - off; }
     const b = br(t), bump = 2.2 * Math.sin(t * 7.3) * Math.sin(t * 1.1) + 1.2 * Math.sin(t * 13.1);   // the road under the wheels
     bust.bone.set({ x: fx + 1.5 * Math.sin(t * 0.7), y: fy - 4 * (b.fill ?? 0) + bump });
-    const blink = c.noBlink ? 0 : (((t + 0.4) % 3.9) < 0.13 ? 1 : 0);
-    face.pose({ lid: 0.45, gaze: [0.15, 0.95], ...c.face, blink: Math.max(blink, c.face?.blink ?? 0), hairLean: 0.03 * Math.sin(t * 2.1) }, t);
+    const base = { lid: 0.45, gaze: [0.15, 0.95], ...c.face };
+    face.pose(c.noBlink ? base : life.wajah(base, t), t);          // the pupil opening as an aperture: no blink, no glance
   };
   return { pic, st, face, bust, ap, tick, W, H, eye: () => face.eye(0), head: [fx, fy] };
 }

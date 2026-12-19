@@ -5,7 +5,7 @@
 //            breaking one rule a person's body keeps (`breaks`): the pocong cannot step, the
 //            kuntilanak has no weight, the wewe is too long and too slow, the genderuwo is all
 //            weight, the tuyul is too quick and moves on twos. None of them breathes or blinks
-//            like a person (`alive`).
+//            like a person (`alive`); kit/hidup.js keeps each alive its own wrong way.
 // One entry point for both: figure(pic, name, x, y, h, o) -> the rig plus { cls, name, gait,
 // alive, tick }. `h` is the height of a standing adult in the picture; an entry's `tall` scales
 // it. A new character is a new entry here, never a new body (CLAUDE.md, the standard human).

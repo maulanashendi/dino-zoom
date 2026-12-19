@@ -26,14 +26,10 @@ function shots(list, dur) {
     return { pic, cam: cam(a, b ?? a, sm((t - t0) / Math.max(0.01, t1 - t0))) };
   };
 }
-// a breathing, blinking, slightly restless person: returns a per-frame pose helper
+// a breathing, blinking, slightly restless person (K.hidup): returns a per-frame pose helper
 function life(dur, o = {}) {
-  const br = K.breath({ rate: () => o.rate ?? 0.28, depth: () => 1, fear: () => o.fear ?? 0, t1: dur + 2 });
-  return (t, base = {}) => {
-    const blink = (((t + (o.seed ?? 0)) % 3.7) < 0.12) ? 1 : 0;
-    const fc = typeof base.face === 'string' ? K.exprOf(base.face) : (base.face ?? K.exprOf('calm'));
-    return { ...base, breath: br(t), face: { ...fc, lid: blink ? 1 : fc.lid }, hip: [(base.hip?.[0] ?? 0) + 0.04 * noise1(t * 0.5, o.seed ?? 1), base.hip?.[1] ?? 0] };
-  };
+  const h = K.hidup(null, { seed: 30 + (o.seed ?? 0), fear: o.fear ?? 0, t1: dur + 2 });
+  return (t, base = {}) => h.badan(base, t);
 }
 // interpolate two poses (objects of numbers / arrays)
 const mixPose = (a, b, u) => {

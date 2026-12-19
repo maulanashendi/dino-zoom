@@ -98,6 +98,7 @@ export function kitchenPlate() {
   pic.shape({ points: [...ell(1700, -40, 220, 140, 16, 0, Math.PI)], ramp: ['#7a5a34', '#5a4024', '#3a2816'], rampVariety: 0.8, shade: { mode: 'cut', at: 0.1 }, round: 0.8, texture: { amount: 0.9 }, strokes: { flow: 'facet', size: 16, len: 1.6 }, edge: { rough: 1.8 }, receive: 0.4 });
 
   const br = K.breath({ rate: () => 0.24, depth: () => 1, fear: () => 0, t1: 120 });
+  const life = K.hidup(null, { seed: 23, t1: 120 });
   // c: { winnow 0..1 (how hard she tosses), hold 0..1 (the tampah drawn to her chest), face: face.pose controls }
   const tick = (t, c = {}) => {
     const b = br(t), w = c.winnow ?? 0, hold = c.hold ?? 0;
@@ -110,8 +111,7 @@ export function kitchenPlate() {
       g.b.set({ x: g.x0 + (g.chaff ? w * f * 160 : 0), y: g.y0 - up - (g.chaff ? w * f * 40 : 0), sx: w > 0.05 ? 1 : 0.001 });
     }
     for (const s of smoke) { const f = (t * 0.07 + s.ph) % 1; s.b.set({ x: tk[0] + 150 + 40 * Math.sin(f * 5 + s.ph * 6) - 30 * f, y: tk[1] - 120 - f * 700, s: 0.6 + f * 1.6 }); }
-    const blink = (((t + 1.3) % 4.3) < 0.13 ? 1 : 0);
-    face.pose({ ...c.face, blink: Math.max(blink, c.face?.blink ?? 0) }, t);
+    face.pose(life.wajah(c.face, t), t);
   };
   return { pic, st, face, bust, tick, W, H, tampah: [fx, fy + 400], head: [fx, fy] };
 }

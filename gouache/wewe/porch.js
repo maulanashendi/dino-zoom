@@ -87,6 +87,7 @@ export function porchPlate() {
       ramp: ['#7a8a4a', '#566a38', '#3a4c2a', '#26341e'], rampVariety: 0.9, shade: { mode: 'cut', at: 0 }, round: 0.6, texture: { amount: 0.8 }, strokes: false, edge: { rough: 1.2 }, receive: 0.4 }); }
 
   const br = K.breath({ rate: () => 0.3, depth: () => 1, fear: () => 0, t1: 120 });
+  const life = K.hidup(null, { seed: 22, t1: 120 });
   // c: { laugh 0..1, face }
   const tick = (t, c = {}) => {
     const b = br(t), lg = c.laugh ?? 0, shake = lg * (Math.abs(Math.sin(t * 9)) * 4);
@@ -95,8 +96,7 @@ export function porchPlate() {
     phone.set({ y: tp[1] - 40 + 1.5 * Math.sin(t * 2.3) });
     ib.set({ x: 335 + 3 * Math.sin(t * 0.4), y: 900 });
     pic.moveSparkle(dot, tp[0] + 26, tp[1] - 112 + 1.5 * Math.sin(t * 2.3), 0.6 + 0.4 * (Math.sin(t * 6) > 0 ? 1 : 0));
-    const blink = (((t + 2.1) % 3.6) < 0.13 ? 1 : 0);
-    face.pose({ ...c.face, blink: Math.max(blink, c.face?.blink ?? 0), hairLean: 0.02 * Math.sin(t * 1.7) }, t);
+    face.pose(life.wajah(c.face, t), t);
   };
   return { pic, st, face, tick, W, H, head: [fx, fy], tripod: tp };
 }

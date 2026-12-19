@@ -21,7 +21,7 @@ export function sheet() {
   const pic = new Picture({ seed: 11, bg: '#d8d4c8', haze: '#c8ccc8', hazeAmt: 0.3, key: [-0.6, -1], fill: { color: '#c8d4e0', amount: 0.3 }, paper: 1, shadows: false, vignette: 0.1 });
   pic.shape({ points: [[-50, -50], [800, -60], [1650, -50], [1650, 1050], [800, 1060], [-50, 1050]], color: '#cfc8b4', shade: null, round: 0, wash: 0.5, texture: { amount: 0.8 }, strokes: false, edge: { rough: 2 }, receive: 0 });
     const one = new URLSearchParams(location.search).get('one'), rows = one ? ROW.filter(([n]) => n === one) : ROW;   // ?one=wewe: that one big
-  const figs = rows.map(([name, c], i) => ({ up: one ? K.closeup(pic, name, 800, 330, 300) : K.closeup(pic, name, 160 + (i % 5) * 320, 110 + Math.floor(i / 5) * 500, 108), c, i, setan: SETAN.has(name) }));
-  const update = (t) => { for (const { up, c, i, setan } of figs) up.pose({ ...c, yaw: TURN ? 0.7 * Math.sin(t * 0.7 + i) : c.yaw, blink: !setan && ((t + i * 0.7) % 3.4) < 0.12 ? 1 : 0 }, t); };
+  const figs = rows.map(([name, c], i) => ({ up: one ? K.closeup(pic, name, 800, 330, 300) : K.closeup(pic, name, 160 + (i % 5) * 320, 110 + Math.floor(i / 5) * 500, 108), c, i, life: K.hidup({ name, cls: SETAN.has(name) ? 'setan' : 'manusia' }, { seed: 40 + i }) }));
+  const update = (t) => { for (const { up, c, i, life } of figs) up.pose(life.wajah({ ...c, yaw: TURN ? 0.7 * Math.sin(t * 0.7 + i) : c.yaw }, t), t); };   // alive: K.hidup
   return { pic, W, H, update };
 }
