@@ -161,7 +161,7 @@ export function dekatPlate(o = {}) {
   const up = K.upper(pic, cx, cy, H0, { ...close, sleeve: close.sleeve ?? 0.4 });
   const life = K.hidup(null, { seed: 60 + (o.seed ?? 0), t1: 400, fear: o.fear, kaget: o.kaget, look: o.look });
   const ARM = { down: { L: { at: [-0.7, 2.6, 0.5], elbow: [-0.8, 1.4, 0], hand: { curl: 0.4 } }, R: { at: [0.7, 2.6, 0.5], elbow: [0.8, 1.4, 0], hand: { curl: 0.4 } } },
-    mouth: { L: { at: [-0.7, 2.6, 0.5], elbow: [-0.8, 1.4, 0], hand: { curl: 0.4 } }, R: { at: [0.12, 0.62, 1.5], elbow: [0.9, 1.3, 0], hand: { curl: 0.5, up: 1 } } } };
+    mouth: { L: { at: [-0.7, 2.6, 0.5], elbow: [-0.8, 1.4, 0], hand: { curl: 0.4 } }, R: { at: [-0.3, 0.52, 1.4], elbow: [0.7, 1.4, 0.2], hand: { curl: 0.5, up: 1 } } } };
   const mixA = (a, b, e) => ({ at: a.at.map((v, i) => v + (b.at[i] - v) * e), elbow: a.elbow.map((v, i) => v + (b.elbow[i] - v) * e), hand: e < 0.5 ? a.hand : b.hand });
   const tick = (t, c = {}) => {
     const e = sm(c.mouth ?? 0);

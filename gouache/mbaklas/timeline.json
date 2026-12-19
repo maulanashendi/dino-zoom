@@ -1,432 +1,432 @@
 {
- "voiced": false,
- "audio": null,
- "dur": 785.287,
+ "voiced": true,
+ "audio": "mbaklas/vo/joined.wav",
+ "dur": 718.65,
  "scenes": [
   {
    "id": "pembuka",
    "lines": [
     {
-     "start": 0.3,
-     "end": 7.481,
+     "start": 0,
+     "end": 6.2,
      "text": "Kalau suatu malam kamu mendengar bayi menangis, lalu ada perempuan tertawa menyusul... jangan buka pintu."
     },
     {
-     "start": 7.731,
-     "end": 10.783,
+     "start": 6.2,
+     "end": 8.4,
      "text": "Ini kisah yang dialami ibu saya."
     },
     {
-     "start": 11.033,
-     "end": 17.296,
+     "start": 8.4,
+     "end": 13.5,
      "text": "Sampai hari ini, beliau masih ketakutan tiap mendengar tangisan bayi di tengah malam."
     }
    ],
    "start": 0,
-   "end": 17.546
+   "end": 13.5
   },
   {
    "id": "mbaklas",
    "lines": [
     {
-     "start": 17.796,
-     "end": 26.812,
+     "start": 13.5,
+     "end": 22.5,
      "text": "Ini cerita dari ibu saya, tentang asisten rumah tangga kami waktu itu, Mbak Sulastri. Kami biasa memanggilnya Mbak Las."
     },
     {
-     "start": 27.062,
-     "end": 39.289,
+     "start": 22.5,
+     "end": 34.8,
      "text": "Orangnya pemalu sekali, disapa tamu saja langsung menunduk dan tersipu dengan tangan naik menutup mulut, dan ungguh-ungguhnya terjaga, tipikal mbak-mbak Jawa yang dibesarkan dengan tata krama."
     },
     {
-     "start": 39.539,
-     "end": 44.426,
+     "start": 34.8,
+     "end": 39.1,
      "text": "Waktu itu ibu sedang hamil tua, tinggal menghitung hari melahirkan."
     }
    ],
-   "start": 17.546,
-   "end": 44.676
+   "start": 13.5,
+   "end": 39.1
   },
   {
    "id": "kucir",
    "lines": [
     {
-     "start": 44.926,
-     "end": 54.4,
+     "start": 39.1,
+     "end": 47,
      "text": "Rumah kami waktu itu rumah biasa, dan karena ibu masih bekerja sampai mendekati cuti, urusan rumah pelan-pelan dipegang Mbak Las."
     },
     {
-     "start": 54.65,
-     "end": 69.17,
+     "start": 47,
+     "end": 62.5,
      "text": "Orangnya rajin dan tidak banyak omong. Hanya sesekali dia bilang dirinya peka, katanya bisa merasakan hal-hal yang orang lain tidak. Ibu cuma mengangguk sambil tersenyum. Namanya juga anak desa, pikir ibu."
     },
     {
-     "start": 69.42,
-     "end": 79.353,
+     "start": 62.5,
+     "end": 71.4,
      "text": "Yang paling bikin ibu terharu, Mbak Las sering bicara pelan ke perut ibu. \"Sehat-sehat nggih, Dek.\" Seperti sudah sayang sebelum bertemu."
     },
     {
-     "start": 79.603,
-     "end": 90.912,
+     "start": 71.4,
+     "end": 83.3,
      "text": "Cuma ada satu aturan kecil dari ibu: kalau masak, rambutnya dikucir. Alasannya sederhana, gerah dilihat, dan nggak enak kalau ada rambut jatuh ke makanan."
     },
     {
-     "start": 91.162,
-     "end": 97.884,
+     "start": 83.3,
+     "end": 89.4,
      "text": "Mbak Las selalu nurut, rambut sebahunya terikat rapi tiap masuk dapur, sampai suatu sore."
     }
    ],
-   "start": 44.676,
-   "end": 98.134
+   "start": 39.1,
+   "end": 89.4
   },
   {
    "id": "daging",
    "lines": [
     {
-     "start": 98.384,
-     "end": 111.07,
+     "start": 89.4,
+     "end": 100.1,
      "text": "Ibu pulang kantor dengan perut yang sudah besar, rumah terasa sepi, dan dari dapur terdengar bunyi pisau di atas talenan, tok, tok, tok, dengan ritme yang rata."
     },
     {
-     "start": 111.32,
-     "end": 121.711,
+     "start": 100.1,
+     "end": 111,
      "text": "Begitu ibu menengok, Mbak Las sedang memotong daging dengan rambut terurai menutupi sisi wajahnya. \"Lho, tumben rambutnya digerai pas masak? Biasanya dikucir.\""
     },
     {
-     "start": 121.961,
-     "end": 134.647,
+     "start": 111,
+     "end": 122.3,
      "text": "Mbak Las tidak menoleh. Dia hanya tertawa kecil dengan muka tertutup rambut, \"Nggih, Bu,\" sementara pisaunya tidak berhenti sekali pun, seakan tawa itu datang dari tempat lain."
     },
     {
-     "start": 134.897,
-     "end": 142.078,
+     "start": 122.3,
+     "end": 128.2,
      "text": "\"Dikucir ya, Las,\" kata ibu, dan Mbak Las mengangguk, tapi besoknya rambut itu terurai lagi."
     }
    ],
-   "start": 98.134,
-   "end": 142.328
+   "start": 89.4,
+   "end": 128.2
   },
   {
    "id": "melamun",
    "lines": [
     {
-     "start": 142.578,
-     "end": 158.933,
+     "start": 128.2,
+     "end": 144.7,
      "text": "Hari-hari berikutnya Mbak Las makin lain. Suatu sore ibu memergokinya berdiri menghadap dinding kosong di lorong belakang, tidak melakukan apa-apa, hanya tersenyum dengan kepala miring pelan ke satu sisi, seperti rambutnya sedang dielus ke samping."
     },
     {
-     "start": 159.183,
-     "end": 172.327,
+     "start": 144.7,
+     "end": 155.2,
      "text": "Ibu memanggil, \"Las,\" tapi tidak ada sahutan, lalu memanggil lagi lebih keras, dan baru pada panggilan ketiga Mbak Las menoleh dengan muka seperti orang bangun tidur. \"Nggih, Bu?\""
     },
     {
-     "start": 172.577,
-     "end": 179.299,
+     "start": 155.2,
+     "end": 162,
      "text": "\"Lihat apa tadi?\" tanya ibu. \"Nggak lihat apa-apa, Bu,\" jawabnya, lalu tertawa kecil lagi."
     }
    ],
-   "start": 142.328,
-   "end": 179.549
+   "start": 128.2,
+   "end": 162
   },
   {
    "id": "disuka",
    "lines": [
     {
-     "start": 179.799,
-     "end": 186.062,
+     "start": 162,
+     "end": 168.6,
      "text": "Ibu akhirnya bertanya langsung. \"Las, kenapa rambutmu digerai terus? Ibu kan sudah bilang.\""
     },
     {
-     "start": 186.312,
-     "end": 193.951,
+     "start": 168.6,
+     "end": 175.2,
      "text": "Mbak Las diam agak lama, lalu, pelan sekali, \"Bu... ada yang suka kalau rambut saya digerai.\""
     },
     {
-     "start": 194.201,
-     "end": 203.676,
+     "start": 175.2,
+     "end": 185.5,
      "text": "\"Siapa?\" Dia tidak menjawab itu, hanya berkata, \"Sering dipegang-pegang, Bu. Dibelai. Saya geli,\" dan tertawa lagi dengan tangan menutup mulut."
     }
    ],
-   "start": 179.549,
-   "end": 203.926
+   "start": 162,
+   "end": 185.5
   },
   {
    "id": "pakrt",
    "lines": [
     {
-     "start": 204.176,
-     "end": 214.567,
+     "start": 185.5,
+     "end": 196.5,
      "text": "Ibu menceritakan semuanya ke Pak RT, dan beliau datang membawa segelas air putih, membaca doa, meminumkannya ke Mbak Las, lalu mengusap ubun-ubunnya."
     },
     {
-     "start": 214.817,
-     "end": 220.622,
+     "start": 196.5,
+     "end": 203.8,
      "text": "\"Ketempelan biasa, Bu. Anak desa, pikirannya sering kosong, gampang. Nanti hilang sendiri.\""
     },
     {
-     "start": 220.872,
-     "end": 239.062,
+     "start": 203.8,
+     "end": 222.1,
      "text": "Malam itu Mbak Las tampak normal dan rambutnya dikucir lagi, dan ibu lega lalu memilih percaya, karena sebentar lagi melahirkan dan ibu butuh percaya bahwa ini hal biasa. Ibu terus percaya, sampai tiba waktunya pulang ke kampung untuk melahirkan."
     }
    ],
-   "start": 203.926,
-   "end": 239.312
+   "start": 185.5,
+   "end": 222.1
   },
   {
    "id": "lorong",
    "lines": [
     {
-     "start": 239.562,
-     "end": 246.284,
+     "start": 222.1,
+     "end": 228.2,
      "text": "Dua minggu sebelum hari perkiraan lahir, ibu berangkat ke rumah eyang, membawa Mbak Las."
     },
     {
-     "start": 246.534,
-     "end": 264.724,
+     "start": 228.2,
+     "end": 246.4,
      "text": "Rumah eyang punya dapur yang dulunya bangunan terpisah di belakang, dekat sumur tua. Waktu direnovasi, beberapa tanaman di sekitar sumur ikut dicabut, dan dapurnya disatukan dengan rumah lewat sebuah lorong sempit. Dinding lorong itu penuh foto keluarga, berderet rapi."
     },
     {
-     "start": 264.974,
-     "end": 281.329,
+     "start": 246.4,
+     "end": 260.5,
      "text": "Sore pertama, ibu melihat Mbak Las berdiri lama di lorong itu memandangi foto-foto keluarga dengan rambut terurai, lalu dia menoleh, tersenyum ke arah ibu, dan berkata, \"Kalau anaknya lahir nanti, berarti nambah foto ya, Nduk.\""
     },
     {
-     "start": 281.579,
-     "end": 297.934,
+     "start": 260.5,
+     "end": 275.3,
      "text": "Ibu terdiam, karena selama ini Mbak Las selalu memanggilnya Bu dan tidak pernah sekali pun Nduk, panggilan yang hanya dipakai eyang. Ibu mencoba percaya dia cuma ikut-ikutan. \"Iya, Las,\" jawab ibu pelan. \"Nanti nambah satu.\""
     }
    ],
-   "start": 239.312,
-   "end": 298.184
+   "start": 222.1,
+   "end": 275.3
   },
   {
    "id": "lahir",
    "lines": [
     {
-     "start": 298.434,
-     "end": 311.119,
+     "start": 275.3,
+     "end": 285.7,
      "text": "Anaknya lahir tiga hari kemudian di bidan desa, lancar, dan sepulangnya bayi itu dibawa ke rumah eyang, tempat tiga hari dua malam yang tidak akan ibu lupa."
     },
     {
-     "start": 311.369,
-     "end": 324.972,
+     "start": 285.7,
+     "end": 300.7,
      "text": "Hari pertama justru manis. Bayinya gampang menangis, tapi reda begitu digendong Mbak Las, seolah dia tahu persis cara menenangkannya. \"Cocok sekali sama Mbak Las,\" kata eyang, dan semua tersenyum."
     }
    ],
-   "start": 298.184,
-   "end": 325.222
+   "start": 275.3,
+   "end": 300.7
   },
   {
    "id": "malam1",
    "lines": [
     {
-     "start": 325.472,
-     "end": 340.451,
+     "start": 300.7,
+     "end": 312.8,
      "text": "Jam dua dini hari, ibu terbangun oleh tangis bayi yang berhenti mendadak, terlalu cepat berhenti, dan ketika ibu menoleh ke boks di sebelah ranjang, selimut kecilnya masih hangat tapi bayinya tidak ada."
     },
     {
-     "start": 340.701,
-     "end": 352.469,
+     "start": 312.8,
+     "end": 323,
      "text": "Ibu setengah berlari keluar kamar, dan di lorong Mbak Las duduk di lantai dengan bayi di pangkuannya dan rambut terurai. \"Dedek rewel, Bu. Saya ayun.\""
     },
     {
-     "start": 352.719,
-     "end": 370.909,
+     "start": 323,
+     "end": 340.3,
      "text": "Suaranya biasa saja, sementara bayi itu diam, tapi tubuh kecilnya kaku dan napasnya pendek-pendek. Ibu mengambil bayinya dan berterima kasih dengan suara yang tidak ibu kenali sendiri, sementara dari arah dapur belakang tercium wangi pekat yang kemarin belum ada."
     }
    ],
-   "start": 325.222,
-   "end": 371.159
+   "start": 300.7,
+   "end": 340.3
   },
   {
    "id": "hari2",
    "lines": [
     {
-     "start": 371.409,
-     "end": 390.975,
+     "start": 340.3,
+     "end": 356.9,
      "text": "Hari kedua, bayi itu tenang hanya kalau digendong Mbak Las, tapi ada yang ganjil: tiap Mbak Las melintas di sudut dekat pintu kecil menuju sumur, bayi itu menjerit dengan tubuh menegang, tangisnya melengking seperti sangat tidak nyaman, lalu reda begitu mereka menjauh."
     },
     {
-     "start": 391.225,
-     "end": 402.075,
+     "start": 356.9,
+     "end": 366.9,
      "text": "Eyang, yang biasanya cerewet, diam dan matanya terus mengikuti rambut Mbak Las. Sore itu gerimis, magrib datang lebih cepat, dan orang-orang mulai berbisik."
     }
    ],
-   "start": 371.159,
-   "end": 402.325
+   "start": 340.3,
+   "end": 366.9
   },
   {
    "id": "malam2",
    "lines": [
     {
-     "start": 402.575,
-     "end": 419.848,
+     "start": 366.9,
+     "end": 382.9,
      "text": "Jam dua dini hari, ibu terbangun lagi oleh tangisan bayi, tapi kali ini terdengar berbeda. Melengking, pecah, seperti napas yang dipaksa keluar. Itu bukan tangis lapar. Dan ketika ibu menoleh ke boks bayi, boks itu sudah kosong."
     },
     {
-     "start": 420.098,
-     "end": 437.37,
+     "start": 382.9,
+     "end": 398.9,
      "text": "Ibu bangkit dengan tubuh yang masih sakit sehabis melahirkan, berpegangan pada dinding, lalu menyusuri lorong tempat foto-foto keluarga berjajar. Lampunya mati dan hanya ada cahaya tipis dari celah dapur, dan dari sanalah tangisan itu terdengar, semakin jauh."
     },
     {
-     "start": 437.62,
-     "end": 457.186,
+     "start": 398.9,
+     "end": 417.3,
      "text": "Di ujung lorong, dalam cahaya tipis itu, Mbak Las berdiri menyamping sambil menggendong bayi, rambutnya terurai menutupi bahu, dan dia melangkah pelan menuju pintu kecil ke arah sumur tua, satu langkah lalu satu langkah lagi, tanpa suara sedikit pun. Dan dia tertawa."
     },
     {
-     "start": 457.436,
-     "end": 477.92,
+     "start": 417.3,
+     "end": 433.6,
      "text": "Lantai lorong itu dingin sekali, jauh lebih dingin dari ruangan mana pun di rumah eyang, dan dinginnya merambat naik dari telapak kaki ibu sampai ke perutnya yang masih nyeri. Dari celah pintu kecil, bau tanah basah merayap keluar bercampur wangi melati yang terlalu pekat."
     },
     {
-     "start": 478.17,
-     "end": 489.02,
+     "start": 433.6,
+     "end": 442.7,
      "text": "Tawa Mbak Las pun tidak sendirian, karena di bawahnya ada tawa lain, lebih tua dan lebih pelan, yang keluar dari mulut yang sama."
     },
     {
-     "start": 489.27,
-     "end": 500.579,
+     "start": 442.7,
+     "end": 452.2,
      "text": "Mbak Las yang pemalu itu tertawa lebar, tanpa malu sama sekali, dengan tangan yang menggantung di sisi badan dan tidak pernah naik menutupi mulutnya."
     },
     {
-     "start": 500.829,
-     "end": 518.102,
+     "start": 452.2,
+     "end": 468.8,
      "text": "Ibu ingin memanggil tapi suaranya tidak keluar, kakinya seperti terpaku ke lantai, dan napasnya tertahan sampai dadanya terasa sakit. Saat itulah ibu melihat pintu kecil itu terbuka, pelan, dari sisi dalam, sebelum tangan Mbak Las sempat menyentuhnya."
     },
     {
-     "start": 518.352,
-     "end": 527.826,
+     "start": 468.8,
+     "end": 477.1,
      "text": "Bayi itu menjerit semakin keras, tubuh mungilnya meronta, tangisnya makin pecah, dan kaki Mbak Las tinggal selangkah lagi dari ambangnya."
     },
     {
-     "start": 528.076,
-     "end": 539.385,
+     "start": 477.1,
+     "end": 487.8,
      "text": "Ibu akhirnya menjerit, dan semua orang berhamburan. Eyang yang pertama sampai, tapi dia berhenti dulu di mulut lorong, bibirnya bergerak tanpa suara merapal sesuatu."
     },
     {
-     "start": 539.635,
-     "end": 557.825,
+     "start": 487.8,
+     "end": 504.3,
      "text": "Lalu dengan tangan yang gemetar dia melepas karet dari pergelangan tangannya, melangkah menembus dingin itu, meraih rambut Mbak Las, dan mengikatnya secepat kilat. Tawa dan tangis berhenti serentak, wanginya lenyap, dan pintu kecil itu menutup sendiri dengan pelan sekali."
     },
     {
-     "start": 558.075,
-     "end": 565.256,
+     "start": 504.3,
+     "end": 511.5,
      "text": "Mbak Las tersentak, menatap sekeliling, lalu menatap bayi di gendongannya. \"Saya kenapa di sini, Bu?\""
     },
     {
-     "start": 565.506,
-     "end": 578.191,
+     "start": 511.5,
+     "end": 523.3,
      "text": "Bayi itu mendadak diam, tapi tubuh kecilnya masih kaku dan napasnya tersengal-sengal. Ibu merebut bayinya, dan sedetik itu ibu menatap Mbak Las seperti menatap sesuatu yang berbahaya."
     }
    ],
-   "start": 402.325,
-   "end": 578.441
+   "start": 366.9,
+   "end": 523.3
   },
   {
    "id": "pulang",
    "lines": [
     {
-     "start": 578.691,
-     "end": 591.377,
+     "start": 523.3,
+     "end": 535.7,
      "text": "Pagi harinya keluarga rapat di ruang tengah dengan ibu yang pucat sambil mendekap bayinya erat-erat, dan tidak ada yang membantah ketika ibu berkata Mbak Las harus pulang."
     },
     {
-     "start": 591.627,
-     "end": 600.183,
+     "start": 535.7,
+     "end": 545.1,
      "text": "Mbak Las berlutut sambil menangis. \"Bukan saya, Bu. Sumpah bukan saya. Saya nggak ngapa-ngapain bayinya. Saya butuh kerjaan.\""
     },
     {
-     "start": 600.433,
-     "end": 607.614,
+     "start": 545.1,
+     "end": 553.1,
      "text": "Ibu tidak sanggup menatapnya, dan saya kira ceritanya berhenti di situ. Bertahun-tahun, saya mengira begitu."
     }
    ],
-   "start": 578.441,
-   "end": 607.864
+   "start": 523.3,
+   "end": 553.1
   },
   {
    "id": "mbahrebo",
    "lines": [
     {
-     "start": 608.114,
-     "end": 622.634,
+     "start": 553.1,
+     "end": 566.4,
      "text": "Tapi pagi itu eyang sudah memanggil orang pintar dari desa sebelah, Mbah Rebo, yang datang saat Mbak Las menunggu di teras dengan tasnya. Mbah Rebo tidak langsung menjelaskan, dia bertanya dulu."
     },
     {
-     "start": 622.884,
-     "end": 633.276,
+     "start": 566.4,
+     "end": 577.4,
      "text": "\"Nduk, rambutmu sering dibelai?\" Mbak Las mengangguk. \"Wangi apa yang kamu suka?\" \"Melati, Mbah.\" Mbah Rebo mengangguk pelan, lalu bicara ke eyang."
     },
     {
-     "start": 633.526,
-     "end": 641.624,
+     "start": 577.4,
+     "end": 586.5,
      "text": "\"Bukan ketempelan. Kalau ketempelan, dia yang pindah ke badan anak ini. Ini lain. Ini sesuatu yang suka.\""
     },
     {
-     "start": 641.874,
-     "end": 658.229,
+     "start": 586.5,
+     "end": 601.7,
      "text": "\"Dia suka rambut dan wangi melati anak ini. Soal Nduk yang diucapkan ke ibunya bayi, itu bukan anak ini yang bicara. Dia sudah menganggap kalian keluarganya, dan buat yang di sumur, keluarga itu dibawa pulang.\""
     },
     {
-     "start": 658.479,
-     "end": 673,
+     "start": 601.7,
+     "end": 616.1,
      "text": "\"Semalam anak ini yang ditarik, dan bayinya ikut karena kebetulan ada di gendongannya. Bayi itu belum bisa melihat apa-apa, tapi dia merasakan, dan tangisnya tanda dia tidak nyaman dekat yang menarik.\""
     },
     {
-     "start": 673.25,
-     "end": 685.017,
+     "start": 616.1,
+     "end": 627.4,
      "text": "Eyang akhirnya bercerita. Dari zaman buyut, perempuan di rumah itu tidak ada yang boleh menggerai rambut di dapur, dan tidak ada yang pernah menjelaskan kenapa."
     },
     {
-     "start": 685.267,
-     "end": 708.962,
+     "start": 627.4,
+     "end": 648,
      "text": "Dulu di dekat sumur itu ditanam melati, katanya untuk dia yang menunggu di sana supaya tenang, dan melati itu ikut dicabut bersama tanaman lain saat renovasi, sehingga sejak itu dia tidak punya apa-apa lagi untuk disukai. Lalu datang Mbak Las, rambut sebahu, wangi melati, dan tidak seorang pun pernah memberi tahunya."
     },
     {
-     "start": 709.212,
-     "end": 721.897,
+     "start": 648,
+     "end": 660.2,
      "text": "Ibu menatap simpul itu dan teringat perintahnya sendiri tiap kali Mbak Las menggerai rambut di dapur, perintah soal rambut jatuh ke makanan yang sebenarnya menyimpan alasan lain."
     },
     {
-     "start": 722.147,
-     "end": 733.915,
+     "start": 660.2,
+     "end": 671.9,
      "text": "Orang yang selama ini ibu takuti justru yang hampir digiring ke sumur, dan tangisan yang bertahun-tahun membuat ibu ketakutan itu ternyata yang membangunkannya tepat waktu."
     },
     {
-     "start": 734.165,
-     "end": 750.061,
+     "start": 671.9,
+     "end": 686.8,
      "text": "Mbak Las tetap pulang hari itu. Sampai sekarang keluarga kami tidak tahu bagaimana kabarnya, hanya pernah terdengar kabar, beberapa tahun lalu, bahwa rambut Mbak Las makin sering diurai dan dia sering tertawa kegelian sendirian."
     },
     {
-     "start": 750.311,
-     "end": 758.868,
+     "start": 686.8,
+     "end": 695.4,
      "text": "Apa sebabnya kami tidak pernah tahu pasti, dan penjelasan Mbah Rebo tadi hanyalah yang kami percayai sebagai keluarga."
     }
    ],
-   "start": 607.864,
-   "end": 759.118
+   "start": 553.1,
+   "end": 695.4
   },
   {
    "id": "residu",
    "lines": [
     {
-     "start": 759.368,
-     "end": 767.008,
+     "start": 695.4,
+     "end": 701.4,
      "text": "Di dinding lorong rumah eyang, sampai sekarang masih ada satu ruang kosong di antara dua foto."
     },
     {
-     "start": 767.258,
-     "end": 776.273,
+     "start": 701.4,
+     "end": 710.4,
      "text": "Kalau kamu perempuan, rambutmu tergerai, dan kamu sedang berada di dapur, apalagi dapur yang pernah dekat sumur: kucir dulu."
     },
     {
-     "start": 776.523,
-     "end": 782.787,
+     "start": 710.4,
+     "end": 716.15,
      "text": "Dan sebenarnya, saat saya menulis kisah ini pun, tiba-tiba rumah saya bau melati."
     }
    ],
-   "start": 759.118,
-   "end": 785.287
+   "start": 695.4,
+   "end": 718.65
   }
  ]
 }
