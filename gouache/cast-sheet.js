@@ -38,13 +38,12 @@ export function cast(o = {}) {
       texture: { amount: 1.1, angle: 0 }, strokes: { flow: 'facet', straight: true, size: Math.max(8, 0.2 * u), len: 4, dry: 0.5, jitter: 0.05 }, edge: { rough: 3, pool: 0 }, receive: 0.1 });
     const fig = K.figure(pic, n, xOf(i), row.ground, row.h, { face: 1, flat, line: 2.4, notan });
     const go = K.mover(fig, { treadmill: true, x: (t) => (walk ? SPEED[n] * K.legUnit(fig) * t : 0), t1: 20 });
-    figs.push({ n, fig, go, br: K.breath({ rate: () => fig.alive.breath || 0.25, depth: () => (fig.alive.breath ? 1 : 0), t1: 20 }) });
+    figs.push({ n, fig, go, life: K.hidup(fig, { seed: 3 + i, t1: 20 }) });
   });
   pic.light({ x: -200, y: 200, z: 500, color: '#fff4dc', intensity: 0.7, range: 5200, rim: 1.2, bloom: 0, floor: 1410 });
   const update = (t) => {
     for (const F of figs) {
-      const blink = F.fig.alive.blink && (t % 3.1) > 2.95 ? 1 : 0;
-      const r = F.go(t, F.fig.rig === 'pocong' ? {} : { breath: F.br(t), face: { ...K.exprOf(FACE[F.n] ?? 'calm'), ...(blink ? { lid: 1 } : {}) }, handN: HAND[F.n] ?? { curl: 0.35 }, handF: HAND[F.n] ?? { curl: 0.35 } });
+      const r = F.go(t, F.fig.rig === 'pocong' ? F.life.pocong({}, t) : F.life.badan({ face: FACE[F.n] ?? 'calm', handN: HAND[F.n] ?? { curl: 0.35 }, handF: HAND[F.n] ?? { curl: 0.35 }, diam: walk ? 0 : 1 }, t));
       F.fig.tick(r.trail ?? 0.5);
     }
   };

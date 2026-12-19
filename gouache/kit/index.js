@@ -28,3 +28,4 @@ export { TOPS, MOTIFS } from './head.js';
 export { pelita, bulan, awan, waktu, FLAME, MAGHRIB, MALAM } from './cahaya.js';
 export { sapu, wipe, match, matchCut, pullOut } from './transisi.js';
 export { shot, handheld, shake, dollyZoom, whip, land, rack, cover } from './kamera.js';
+export { hidup, PRESET as HIDUP } from './hidup.js';

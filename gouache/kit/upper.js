@@ -3,7 +3,7 @@
 // the side-view rig cannot hold a phone to the camera or cover its mouth in a front close-up).
 //   const up = K.upper(pic, x, y, H, { P, sleeve: 0 .. 1 (bare .. to the wrist), arms (length), build (chest width), armless,
 //     hands: { len, thick, claws, nail }, ...K.head's options })   // K.closeup(pic, name, ...) takes them from K.CLOSE
-//   up.pose({ yaw, body, L: arm, R: arm, ...K.head's face controls }, t)
+//   up.pose({ yaw, body, rise, L: arm, R: arm, ...K.head's face controls }, t)   rise: head units up (a breath)
 //     yaw: the head's turn (-1 .. 1); body: the chest's (default 0.45 of yaw)
 //     arm: { at: [X, Y, Z] where the wrist goes, elbow: [X, Y, Z] which way the elbow points,
 //            hand: { curl, spread, thumb, point, rot, palm, up } } (head units, the body's own frame:
@@ -96,6 +96,7 @@ export function upper(pic, x, y, H, o = {}) {
     hand: (k) => front[k].h.hb,
     pose(c = {}, t = 0) {
       const yaw = c.yaw ?? 0, by = c.body ?? yaw * 0.45, b = by * Math.PI / 2, cb = Math.cos(b), sb = Math.sin(b);
+      root.set({ y: y - u(c.rise ?? 0) });                  // rise: a breath lifts the bust (K.hidup)
       hd.pose(c, t); body.pose(by, 1);
       // a little perspective about the chest (the camera ~D heads away): a hand that reaches at us grows
       const D = o.camera ?? 8, Y0 = 1.3, depthOf = (p) => -p[0] * sb + p[2] * cb, kOf = (p) => D / (D - clamp(depthOf(p), -3, D * 0.7));
