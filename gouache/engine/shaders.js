@@ -99,6 +99,7 @@ uniform vec4 uLightCol[${MAX_LIGHTS}];   // rgb * intensity, rim
 uniform float uLightFloor[${MAX_LIGHTS}]; // picture y of the ground under the light (0 = none)
 uniform float uLightWarm;
 uniform float uBoil;
+uniform vec4 uDusk;                       // the night's glaze on every paint: colour, amount (kit/cahaya.js waktu)
 uniform vec4 uFill;                       // sky fill: colour, amount (soft light from above on everything)                      // boil frame (0, 1, 2) x amount: shifts only the edge's noise
 layout(location=0) out vec4 oColor;
 layout(location=1) out vec4 oEmit;
@@ -421,6 +422,12 @@ void main() {
   }
 
   float emis = T6.w;
+  // dusk: as the day goes the paints lose their colour and take the night's hue (maghrib -> malam on one plate);
+  // lamps and what glows are laid over it afterwards, so they stay warm
+  if (uDusk.a > 0.0 && emis <= 0.0) {
+    float dl = dot(col, vec3(0.3, 0.55, 0.15));
+    col = mix(col, mix(col, vec3(dl), 0.6) * uDusk.rgb * 1.7, uDusk.a);
+  }
   // sky fill: a cool, soft light from above lifts the side away from the key and the lamp
   // (more on up-facing parts and in the shade), so no side of a form is dead flat
   if (emis <= 0.0 && uFill.a > 0.0) {

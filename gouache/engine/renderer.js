@@ -181,7 +181,7 @@ export class Renderer {
     gl.uniform2fv(P.u.uKey, pic.key);
     gl.uniform4fv(P.u.uCam, pic.cam3); gl.uniform4f(P.u.uLens, pic.lens.vp[0], pic.lens.vp[1], pic.lens.d0, pic.lens.eye);
     gl.uniform3fv(P.u.uHaze, pic.haze); gl.uniform1f(P.u.uHazeAmt, pic.hazeAmt);
-    gl.uniform1f(P.u.uLightWarm, pic.lightWarm); gl.uniform4fv(P.u.uFill, pic.fill);
+    gl.uniform1f(P.u.uLightWarm, pic.lightWarm); gl.uniform4fv(P.u.uFill, pic.fill); gl.uniform4fv(P.u.uDusk, pic.dusk);
     gl.uniform1f(P.u.uBoil, pic.boil > 0 ? Math.floor(time * pic.boilFps) % 3 : 0);
     gl.uniform1f(P.u.uScatter, pic.scatter); gl.uniform1f(P.u.uAirGlow, pic.airGlow);
     gl.uniform1i(P.u.uShadows, casts ? 1 : 0); gl.uniform1i(P.u.uShadowSamples, pic.shadowSamples);

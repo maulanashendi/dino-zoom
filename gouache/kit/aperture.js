@@ -15,8 +15,8 @@ const ease = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u
 
 // the outline of a hole in its own unit frame (half sizes w, h): a pupil is a round blob, a lid an
 // almond with a sharper outer corner
-function outline(kind, w, h, seed) {
-  if (Array.isArray(kind)) return kind;
+function outline(kind, w, h, seed, big = 1) {
+  if (Array.isArray(kind)) return kind.map(([x, y]) => [x * big, y * big]);   // given at the hole's own size, round its centre
   if (kind === 'lid') {
     const pts = [], n = 18;
     for (let i = 0; i <= n; i++) { const u = -1 + 2 * i / n; pts.push([u * w, -h * Math.pow(1 - u * u, 0.62) - 0.12 * h * u]); }
@@ -34,7 +34,7 @@ export function aperture(pic, o = {}) {
   const BIG = o.big ?? Math.max(4, 900 / Math.min(w, h));
   const bone = pic.bone({ x: o.at?.[0] ?? 0, y: o.at?.[1] ?? 0, parent: o.bone, s: 1 / BIG });
   const R = (o.rim ?? 0.06) * Math.min(w, h) * BIG;               // the lip: a fraction of the hole's half size
-  const id = pic.shape({ bone, points: outline(kind, w * BIG, h * BIG, o.seed ?? 3), color: o.color ?? '#14121c', shade: null, round: 0, texture: { amount: 0.6 },
+  const id = pic.shape({ bone, points: outline(kind, w * BIG, h * BIG, o.seed ?? 3, BIG), color: o.color ?? '#14121c', shade: null, round: 0, texture: { amount: 0.6 },
     strokes: false, edge: { rough: o.rough ?? 1.4, pool: o.pool ?? 0.9, inner: 2.2 * R }, receive: 0, portal: { rim: R } });
   let k = 0;
   // where the hole's centre is on screen and how big one unit of it is, for an outer view

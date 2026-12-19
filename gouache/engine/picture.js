@@ -44,6 +44,8 @@ export class Picture {
     this.boil = o.boil ?? 0; this.boilFps = o.boilFps ?? 12;
     // sky fill: soft light from above on everything ({ color, amount }), lifts the unlit sides
     this.fill = o.fill ? [...hex(o.fill.color ?? o.fill), o.fill.amount ?? 0.2] : [0, 0, 0, 0];
+    // dusk: the night's glaze on every paint ([r, g, b, amount], may change per frame: kit/cahaya.js waktu)
+    this.dusk = o.dusk ? [...hex(o.dusk.color ?? '#4a5a8c'), o.dusk.amount ?? 0.5] : [0, 0, 0, 0];
     this.scatter = o.scatter ?? 0.0;      // how much lamp light the haze catches
     this.airGlow = o.airGlow ?? 0.0;      // lit air in front of everything
     this.shadows = o.shadows ?? true;

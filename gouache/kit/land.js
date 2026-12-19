@@ -49,5 +49,7 @@ export function fireflies(pic, n, box, o = {}) {
 
 export function stars(pic, n, box, o = {}) {
   const R = rng(pic.seed, 'stars', n);
-  for (let i = 0; i < n; i++) pic.sparkle({ x: R.range(box[0], box[2]), y: R.range(box[1], box[3]), size: R.range(16, 30), kind: 'star', color: o.color ?? P.star, intensity: o.intensity ?? 1.3 });
+  const ids = [];   // their sparkle indices (K.waktu brings them out)
+  for (let i = 0; i < n; i++) ids.push(pic.sparkle({ x: R.range(box[0], box[2]), y: R.range(box[1], box[3]), size: R.range(16, 30), kind: 'star', color: o.color ?? P.star, intensity: o.intensity ?? 1.3 }));
+  return ids;
 }

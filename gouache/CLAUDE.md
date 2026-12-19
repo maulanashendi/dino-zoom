@@ -32,7 +32,9 @@ kit/            reusable objects built on the engine (like ../src/kit/): palette
                 strands skinned over a chain of bones, laid along paths: hang, reach, wrap, drawn up), head (a head that
                 turns from profile to front in one shot, with the face rig; torso: neck and shoulders under it), upper (the
                 waist up for close-ups: the turning head, a chest, arms solved in 3D, front hands), warga (an ordinary
-                villager from a seed, as a close-up and as a side-view persona). Scenes import kit/index.js
+                villager from a seed, as a close-up and as a side-view persona), cahaya (a pelita, the moon, clouds, the hour from
+                maghrib to night on one plate), transisi (transitions that are not a hole: a near thing passes, a
+                curtain of hair falls, a match on a shape, a pull out of a screen). Scenes import kit/index.js
 night.js        the night test picture, composed only from the kit (+ the skin test blob)
 horror.js/.html a 12 s horror film: a graveyard at night, a man with a lantern and a pocong that hops
                 (kit/figure.js), dark DREAD paints; acting() is the timeline (solo page; ?t=7.3 one frame,
@@ -47,6 +49,8 @@ turn.html, turn-sheet.js  the turning-head sheet: rows of characters, columns of
                 setan, ?turn=1 all turning, ?one=bayu one big head turning with expressions over t 0..8)
 upper.html, upper-sheet.js  close-up gestures: a phone held up, a hand over the mouth, stop, pointing, a kuntilanak
                 reaching at the camera (?one=N one big, ?turn=1)
+cahaya.html, cahaya-sheet.js  one kampung plate from maghrib into night over t 0..8: dusk glaze, stars, the moon rising
+                through clouds, a pelita flickering (?k=0..1 holds the hour, ?out=1 the pelita goes out, ?awan=0)
 warga.html, warga-sheet.js  twelve warga from seeds, two per peran, in close-up (?side=1 the same twelve side on, ?seed=N)
 closeup.html, closeup-sheet.js  the whole cast in close-up (K.closeup), people above, setan below (?one=wewe, ?turn=1)
 face.html, face-sheet.js  the front-face sheet: turns and expressions, blinking (?ap=1: face 0's pupil opens onto a
@@ -395,6 +399,10 @@ const h = K.hair(pic, { root, n, len, spread, w, paint: { color, alt, shade, lig
 K.HAIR.hang(root, t, { sway })(s, st); K.HAIR.reach(root, target, len, k)(s); K.HAIR.wrap(root, c, rx, ry, len, k, { turns, tight, side })(s); K.HAIR.up(path, k, len)(s)
 K.crayon(pic, pts, { w, color }); K.scribble(pic, polygon, { color, w, gap, angle, over, run }); K.outline(pic, controlPoints, { w, color, loose, parts })
 pic.moveLight(i, x, y, k)                   // a light (and its bloom core) follows a bone; k = intensity factor
+const p = K.pelita(pic, x, y, s, { bone, floor }); p.tick(t, { k /* 0 = out */, wind }); p.flame   // a tin oil lamp: flame on its bone, the light follows it
+const m = K.bulan(pic, x, y, r, { sky, glow, light }); m.rise(k, y0); m.tick(t); K.awan(pic, box, { n, color, light }).tick(t)   // clouds after the moon cross it
+K.waktu(pic, k, { from: K.MAGHRIB, to: K.MALAM, lamps: [lightIdx], stars: K.stars(...) })   // per frame, k 0 maghrib .. 1 night: pic.dusk, fill, haze, key, vignette
+new Picture({ dusk: { color, amount } }); pic.dusk = [r, g, b, amount]    // the night's glaze on every non-emissive paint, before the lights
 ```
 
 **Figures** (`kit/figure.js`, after dino-zoom's `src/kit/beast.js`) (owner, 2026-12-17): never a
@@ -443,6 +451,13 @@ one broken (`CLOSE` in kit/cast.js): no iris, sockets, lit eyes, fingers too lon
 teeth, arms too long, a pocong armless in its shroud. A crowd is `K.warga(seed)`: one seed is one person,
 the same as a close-up and as a side-view persona, so a neighbour far behind can later turn to the camera.
 Motifs are painted on the chest only (not yet on sleeves, nor on the side-view figure).
+
+**The hour on one plate** (`kit/cahaya.js`) (owner, 2026-12-18: maghrib to night without a second build). Paints
+are baked into the mesh, so the evening is a glaze laid over them per frame: `pic.dusk` takes every paint toward
+its own grey and the night's hue, before the lamps and the fill are added, so lit windows, flames and the moon
+(emissive) stay warm and bright. `K.waktu(pic, k)` moves dusk, fill, haze, key and vignette between two presets
+and brings lamps up and stars out. Keep the night above mean luma ~90 (the plate's night frame is 95). Clouds that
+cross the moon are opaque painted bands with a lit top: a wide soft edge over the moon read as streaks.
 
 **Acting** (`kit/motion.js`, `kit/breath.js`, `poseHuman`/`reachMouth` in human.js, `posePocong` in figure.js)
 (owner, 2026-12-17: animation is judged by an LLM judge each round, at least 10 rounds). Meshes are
