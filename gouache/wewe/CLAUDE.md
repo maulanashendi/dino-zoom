@@ -13,11 +13,13 @@ lights, slow camera), synced to the voice; full acting per scene comes later.
 naskah.md     the script (toon-short format; Narasi = the `>` lines joined, checked by naskah-dengar --dry)
 timeline.mjs  -> timeline.json: scene and line times, from vo/take/quality.json, else estimated (2.18 w/s)
 film.html/js  the runner: scene at t from the timeline, built lazily, old ones freed; ?t= / ?scene=&lt=
-scenes.js     the 19 scenes: frame(t) -> { views (picture + cam [+ rect for a phone screen]), ui (HTML) }
-sets.js       places (randu, kampung house, kitchen wall, tripod, tampah, pelita, pisang) and TIME paints
+scenes.js     the 19 scenes: frame(t) -> { views (picture + cam [+ inner + nest: a glass's picture]), ui (a fade only) };
+              every scene is a plate below with a camera keyed on its lines; the live feed is the tripod's painted glass
+              (`onPhone(P, cam, k)`: K.dive held at k, the inner view what that plate's tripod sees)
+sets.js       the still's old builders (randu trunk and roots, pisang, house, hills) and TIME paints; scenes no longer use it directly
 cast.js       Bayu, Ibu, the wewe (personas + her hair, the hair curtain), person()/act(). The kit now has its own
               wewe (`K.figure(pic, 'wewe')`, kit/cast.js: hair that hangs and drags, a gait); this one stays as the still shows it
-ui.js         the screens: live stream + chat, calls, mail, notification, incoming call, laptop
+ui.js         only `fade()`: every screen is paint (kit/screen.js)
 still.html/js the look frame (owner, 2026-12-18): Bayu in the hollow at maghrib, the wewe's hand over his head; `TIME.maghrib`.
               Cold, alone, quiet (owner, 2026-12-18): blue-greys, mist on the fields, a pale sun, a wide frame, the
               boy's red shirt the only warm paint, hair down the trunk; not dark (mean luma 122)
@@ -26,12 +28,21 @@ plate.html/js the randu at maghrib as a plate (../CLAUDE.md "Staging and camera"
               in the hollow and the wewe on a limb above him, her hair down the trunk, a thicket of seven planes) and
               `walk(L, dur, P)` is scene 1's camera: through the thicket to the boy (line 0), up the hair to her (line 1),
               back down to the live phone on the tripod (its screen faces us: the back camera looks at the tree) and into
-              its screen (kit/screen.js): the feed shows this plate, breaks up, and the bus is behind it. Scenes 2 and 3 are plates too (below); 4-19 are not yet
+              its screen (kit/screen.js): the feed shows this plate, breaks up, and the bus is behind it. `randuPlate(o)` is
+              reused by scenes 4-19: `boy` (hollow, stand, limb, front, null), `her` (on the limb, gone, 'behind': a dark
+              K.figure wewe among the bananas), `ibu` ('pelita': alone on the fields, K.mover + K.pelita + the tampah),
+              `hour` (K.waktu: maghrib to night on the same paint, stars, a moon), `wrap` (her hair round him), `hands`
 bus.js        scene 2 as two plates: `busPlate()` (Bayu at the window seat, front face, the land sliding past: each
               outside plane slides at V * d0 / d) and `phonePlate()` (his hands, the phone, its screen painted with
               K.letters: Ibu 23, Rp15.000.000, 10.000, 300); opens out of scene 1's phone screen, ends in his pupil
 kitchen.js    scene 3, lines 0-1: Ibu facing us in her kerudung, winnowing; the tampah's round meets Bayu's pupil
 porch.js      scene 3, lines 2-3: Bayu laughing behind the tripod at sore, Ibu small in the lit door
+dekat.js      Bayu close in the hollow at night (scenes 8, 12, 13, 15, 17): K.upper, the phone's cold light or Ibu's
+              pelita, her hair (K.hair) reaching, wrapping, slackening, drawn up
+kampung.js    the lane as a plate (scenes 5, 11): kit houses, doors that shut one after another, Ibu taking her child in,
+              the kakek who looks and walks home; at night the jemaah (K.warga in their gaits) and the bapak through Bayu
+kamar.js      the tail's rooms: his room with the laptop playing the recording (18), the sponsor's office with the
+              phone ringing "Ibu" and hair going back up the street tree (19)
 vo/, out/     voice take and renders (gitignored)
 ```
 
@@ -59,8 +70,8 @@ node tools/film.mjs wewe/plate.html --gpu --w 1280 --h 720 --from 0 --to 8 --fps
 
 Open the sheet and look: does each frame read with the sound off (who, what threat, the screen)?
 
-The film's scenes (scenes.js) still use the old dark look. Before re-rendering any of it, bring the
-scene to the still's look (../CLAUDE.md "The look") and compare it side by side with `out/still-480.png`:
+Every scene is in the still's look (2026-12-19: the 46-frame sheet's mean luma 111, the night frames 85-92). A new
+scene is matched side by side with `out/still-480.png` first:
 `antri -- node tools/shot.mjs wewe/still.html --w 854 --h 480 --t 2 --out wewe/out/still-480.png`.
 
 ## Lessons
@@ -76,11 +87,7 @@ scene to the still's look (../CLAUDE.md "The look") and compare it side by side 
   rest from the scene's `P`, and an undefined paint throws inside `mix()`. Always pass `P` (cast.js
   `BASE` does). Why: four scenes failed and film.mjs silently kept the previous frame (it now fails
   on a page error) (2026-12-17).
-- A phone whose screen carries the live overlay must stay a hole (`phone(..., { hole: true })`),
-  and dimming goes round the phone (`dim: true`), never over it. Why: the stream view rendered
-  under an opaque screen and a full-frame dim layer, so every live screen was black (2026-12-17).
-- Scenes 2 and 3 are plates in the look (bus.js, kitchen.js, porch.js); scenes 4-19 still use the old dark look.
-  A scene that opens out of an aperture must render a sensible frame at negative time (its first camera
+- A scene that opens out of an aperture must render a sensible frame at negative time (its first camera
   key, alive): wewe/film.js asks it for the frames while the previous scene's hole opens (2026-12-18).
 - A passage's tail (the inner picture growing to its own camera) must end inside the outer scene's
   time (`span[1] + tail <= dur`): once the next scene is current it draws its own camera, and a tail

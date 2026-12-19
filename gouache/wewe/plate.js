@@ -36,10 +36,21 @@ function fields(pic, st) {
     texture: { amount: 1, angle: 0.1 }, strokes: { flow: 'facet', straight: true, size: 26, len: 3, jitter: 0.1, dry: 0.4 }, edge: { rough: 4 }, receive: 0.05 });
 }
 
-export function randuPlate() {
+// o (scenes 4-19 reuse the plate; scene 1 takes the defaults):
+//   boy: 'hollow' | 'stand' | 'limb' | 'front' | null   where Bayu is: crouched in the hollow, standing by the trunk
+//        with his phone, standing on the low limb, crouched right before the tripod's lens; P.man (null: nobody)
+//   her: true | false | 'behind'   on the limb over the hollow with her hair down the trunk; not there; a tall dark
+//        K.figure wewe standing back among the banana plants (P.behind)
+//   ibu: 'home' | 'pelita' | null  the far mother taking her child home; Ibu alone on the fields with a pelita and the
+//        tampah, walking toward the tree: o.ibuX(t) = how far from where she starts (X units); o.ibuD her distance; P.ibu, P.pelita
+//   hour: (t) => k   maghrib (0) to night (1) on the same paint (K.waktu): stars, a moon, the kampung's lamp
+//   hands: true      her pale hands over the eyes of a boy at 'front' (scene 18's recording)
+export function randuPlate(o = {}) {
+  const boyAt = o.boy === undefined ? 'hollow' : o.boy, herAt = o.her ?? true, ibuAt = o.ibu === undefined ? 'home' : o.ibu;
   const pic = picture('maghrib', { scatter: 0.2, airGlow: 0.03, shadows: true }), flat = { stroke: 11, facet: true };
   const st = K.stage(pic, { horizon: 340, eye: 570, d0: 1.5, vp: 700, home: { x: W / 2, y: H / 2 } });
   const heaven = st.plane(Infinity, [-250, -488], 1.5); sky(pic);                 // a bigger sun, half behind the trunk
+  const night = o.hour ? { stars: K.stars(pic, 40, [-200, -400, 1700, 260], { intensity: 1.1 }), moon: K.bulan(pic, 1240, 60, 34, { sky: '#4a5478' }) } : null;
   pic.light({ x: 560, y: 190, z: 260, color: '#e4ecf4', intensity: 0.9, range: 2400, rim: 1.6, bloom: 60, floor: st.at(st.d0).y });
   st.plane(60, [0, st.horizon - 606]); hills(pic, 'maghrib', 610);
   for (const [x, y, rx, ry] of [[420, 354, 620, 13], [1280, 360, 560, 15]])      // mist where the fields end
@@ -52,9 +63,22 @@ export function randuPlate() {
   house(pic, hs.x, hs.y - 4, 76, 40, 'maghrib', { depth: 0.4, door: 0, glow: 0, receive: 0.15, wallRamp: ['#98a0a8', '#78829a', '#5c6484', '#444a6c'], roofRamp: ['#8890a0', '#687090', '#4e5678', '#3a4064'],
     strokes: { flow: 'facet', straight: true, size: 7, len: 2.2, jitter: 0.15 } });
   pic.shape({ points: SH.blob(hs.x + 14, hs.y - 20, 5, 7, { seed: 5, n: 8 }), color: '#ffe2a0', emissive: 0.7, shade: null, round: 0, texture: null, strokes: false, edge: { rough: 0.4, inner: 1.5 }, receive: 0 });
+  const lamps = night ? [pic.light({ x: hs.x + 14, y: hs.y - 20, z: 30, color: '#ffc880', intensity: 0.8, range: 160, rim: 0.5, bloom: 14, floor: hs.y })] : [];
   const m = st.at(4.8, 220); st.plane(4.8);
-  const ibu = person(pic, IBU, m.x, m.y - 6, 330 * m.s, { face: -1, pose: POSE.wary, flat: { stroke: 9 }, P: FAR });
-  const anak = person(pic, K.PERSONAS.anak, m.x - 26, m.y - 5, 330 * m.s, { face: -1, pose: POSE.wary, flat: { stroke: 9 }, P: { ...FAR, shirt: '#d8c8a0', shirtShade: '#8a8478' } });
+  let ibu = null, anak = null, pel = null, tray = null, ibuGo = null;
+  if (ibuAt === 'home') {
+    ibu = person(pic, IBU, m.x, m.y - 6, 330 * m.s, { face: -1, pose: POSE.wary, flat: { stroke: 9 }, P: FAR });
+    anak = person(pic, K.PERSONAS.anak, m.x - 26, m.y - 5, 330 * m.s, { face: -1, pose: POSE.wary, flat: { stroke: 9 }, P: { ...FAR, shirt: '#d8c8a0', shirtShade: '#8a8478' } });
+  } else if (ibuAt === 'pelita') {
+    // Ibu alone on the fields at night: the tampah under one arm, the pelita held out in the other hand (kit/cahaya.js)
+    const d = o.ibuD ?? 3.3, q = st.at(d, 0); st.plane(d);
+    ibu = K.figure(pic, { ...K.MANUSIA.ibu, persona: { ...IBU, paint: { ...IBU.paint, ...FAR, veil: '#c8c4b8', veilShade: '#6e6c74' } } }, q.x, q.y, 330 * q.s, { face: 1, flat: { stroke: 9 } });
+    ibuGo = K.mover(ibu, { x: (t) => (o.ibuX?.(t) ?? 0) * q.s, t1: 60 });   // o.ibuX: how far she has come (X units, as st.at measures)
+    tray = pic.bone({});
+    pic.shape({ bone: tray, points: SH.blob(0, 0, 30 * q.s * 1.6, 30 * q.s * 1.6, { seed: 7, n: 14, irregular: 0.02 }), ramp: ['#e2c890', '#bc9a62', '#8a6a3c'], rampVariety: 0.6, shade: { mode: 'cut', at: 0.2 }, round: 0.5,
+      texture: { amount: 0.7 }, strokes: false, edge: { rough: 1 }, receive: 0.6 });
+    pel = K.pelita(pic, 0, 0, 0.42 * q.s * 1.6, { intensity: 2.2, range: 520, floor: q.y });
+  }
   // what the camera passes on its way in: banana plants and grass at every distance, far ones pale,
   // near ones in shade; all off the middle of the path, so they leave by the frame's edges
   const sways = [], R = rng(pic.seed, 'way');
@@ -64,7 +88,10 @@ export function randuPlate() {
     strokes: { flow: 'facet', straight: true, size: Math.max(9, Math.min(20, 18 * s)), len: 2.4, jitter: 0.2 } })));
   const tufts = (d, Xs) => Xs.forEach((X) => st.put(d, X + R.signed(40), (x, y, s) => K.grassTuft(pic, x, y, R.range(46, 80) * s, { still: true,
     colors: d < st.d0 ? ['#1f3340', '#27424a', '#35584a', '#2f5250'] : ['#4a5e5c', '#5a7066', '#6a8274', '#7c9484'] })));
-  banana(5.6, 2300, 420); banana(4.1, -900, 460); banana(3.1, 1900); banana(2.5, -250, 430); tufts(2.2, [-300, 300, 1500, 2100]); banana(1.9, 1560, 400);
+  banana(5.6, 2300, 420); banana(4.1, -900, 460); banana(3.1, 1900); banana(2.5, -250, 430);
+  let behind = null;                                              // the one who stands behind the tree (scene 7): tall, dark, among the plants
+  if (herAt === 'behind') { const q = st.at(2.35, 1700); st.plane(2.35); behind = K.figure(pic, 'wewe', q.x, q.y, 520 * q.s, { face: -1, paint: { shirt: '#2a3040', shirtShade: '#161a26', skin: '#6a7484', skinShade: '#3a4252' } }); }
+  tufts(2.2, [-300, 300, 1500, 2100]); banana(1.9, 1560, 400);
   tufts(1.7, [100, 1350, 1800]);
   const gy = st.at(st.d0).y, cx = 720, boughs = [];
   st.plane(2.1); K.canopy(pic, [-600, -640, 2100, 150], { paint: { leaf: ['#8494a2', '#74869a', '#66788e', '#566880'] }, n: 80, size: 170, stroke: 20, seed: 3, variety: 0.5, depth: 0.25 });   // the crown, behind the trunk: paler than her
@@ -80,17 +107,34 @@ export function randuPlate() {
     round: 0.8, texture: { amount: 1.3 }, strokes: { flow: 'facet', straight: true, size: 20, len: 2.4, jitter: 0.15 }, edge: { rough: 2 }, receive: 0.12, cast: true });
   boughs.push(K.bough(pic, [[cx + 700, LY - 50], [cx + 900, LY - 150], [cx + 1100, LY - 170]], { w: 16, paint: K.LEAVES.mid, leaf: 80, n: 7, seed: 71 }));
   const hp = [cx + 12, LY - 470];                                 // where her head comes to (HEAD() checks it below)
-  const hang = curtain(pic, hp[0] - 10, hp[1] + 30, gy - 128, 130, 9, { color: '#1e2234', shade: '#0e1020', w: 11 });   // her hair, down the trunk to the hollow, behind her face
-  const ww = wewe(pic, cx + 190, LY - 30, 400, { face: -1, pose: POSE.bend, line: 2.8, ...HER_PAINT, flat: { stroke: 22, facet: true, lift: 0.12, variety: 0.7 } });
-  Object.assign(hp, HEAD(ww));
-  const man = person(pic, BOY, B.hollow[0] - 6, gy - 4, 330, { phone: false, face: -1, pose: POSE.wary, flat, line: 3 });
+  let hang = () => {}, ww = null;
+  if (herAt === true) {
+    hang = curtain(pic, hp[0] - 10, hp[1] + 30, gy - 128, 130, 9, { color: '#1e2234', shade: '#0e1020', w: 11 });   // her hair, down the trunk to the hollow, behind her face
+    ww = wewe(pic, cx + 190, LY - 30, 400, { face: -1, pose: POSE.bend, line: 2.8, ...HER_PAINT, flat: { stroke: 22, facet: true, lift: 0.12, variety: 0.7 } });
+    Object.assign(hp, HEAD(ww));
+  }
+  let man = null, boy = [B.hollow[0] - 40, gy - 150];
+  if (boyAt === 'hollow') man = person(pic, BOY, B.hollow[0] - 6, gy - 4, 330, { phone: false, face: -1, pose: POSE.wary, flat, line: 3 });
+  if (boyAt === 'limb') { const lx = cx + 330, ly = LY - 18; man = person(pic, BOY, lx, ly, 330, { phone: false, face: -1, pose: POSE.wary, flat, line: 3 }); boy = [lx, ly - 150]; }
   randuFront(pic, B); childHand(pic, B, B.roots.slice(2), false);
+  // standing out by the roots (talking to the tripod, looking round) or crouched in front of the lens: in front of the roots
+  if (boyAt === 'stand') { const sx = cx - 330; man = person(pic, BOY, sx, gy + 6, 330, { phone: false, face: -1, pose: POSE.wary, flat, line: 3 }); boy = [sx, gy - 170]; }
+  if (boyAt === 'front') { const sx = cx - 180; man = person(pic, BOY, sx, gy + 8, 330, { phone: false, face: -1, pose: POSE.wary, flat, line: 3 }); boy = [sx - 30, gy - 150]; }
+  // her hair come down round him like a curtain (scenes 12-16): wrap(amount, t, close)
+  const wrap = o.wrap && man ? curtain(pic, boy[0] + 10, LY - 40, gy + 4, 190, 12, { color: '#1e2234', shade: '#0e1020', w: 14 }) : null;
+  if (o.hands && man) {                                            // her pale arms from behind him, the hands over his eyes (on his head bone: they move with him)
+    const hb = man.B.head, Hd = man.H, skin = { ramp: ['#dfe4d8', '#b8c0b4', '#828c88'], rampVariety: 0.5, shade: { mode: 'cut', at: 0.3 }, round: 0.6, texture: { amount: 0.4 }, strokes: false, edge: { rough: 0.8 }, receive: 0.4, line: { width: 1.4, color: '#4a524c' } };
+    for (const dy of [-0.06, 0.1]) {
+      pic.shape({ bone: hb, points: SH.ribbon(Hd([[-1.5, 1.7 + dy], [-0.7, 0.75 + dy], [0.15, 0.42 + dy]]), (t) => man.J.u * (0.16 - 0.05 * t), { cap: { start: 'flat', end: 'round' } }), ...skin });
+      const e = Hd([[0.3, 0.42 + dy]])[0]; pic.shape({ bone: hb, points: SH.blob(e[0], e[1], man.J.u * 0.24, man.J.u * 0.13, { seed: 8 + dy * 10, n: 10 }), ...skin });
+    }
+  }
   const fall = K.leafFall(pic, 7, [cx - 380, -300, cx + 520, gy + 30], { paint: K.LEAVES.far, seed: 4 });
   // the tripod's phone, turned on its side, its screen to us (the back camera looks at the tree): the live
   // feed is a window onto this same plate, and scene 1 ends by flying into it (kit/screen.js)
   const tp = st.at(1.12, 340), tpl = st.plane(1.12), th = paintedTripod(pic, tp.x, tp.y, 1.1 * tp.s, { phone: false });
   const phone = K.screen(pic, { bone: tpl.b, at: [th[0], th[1] - 40 * tp.s], w: 96 * tp.s, kind: 'phone', seed: 2 });
-  const feed = phone.live({ rows: 6, hot: [2, 5] });
+  const feed = phone.live({ rows: 6, hot: o.hot ?? [2, 5] });
   tufts(1.25, [80, 1250, 1620]); banana(1.0, 1780, 360); tufts(0.9, [330, 1100]);
   // the crown's near side: dark masses over the top of the frame, and the dark the camera rises into at the end
   const crown = st.plane(1.2); K.canopy(pic, [-700, -560, 2300, -300], { paint: K.LEAVES.near, n: 34, size: 260, stroke: 22, seed: 8 });
@@ -104,13 +148,24 @@ export function randuPlate() {
     K.fireflies(pic, 2, [300, 250, 1300, 700], { color: '#d8f0b0', intensity: 0.5 });
   }
   // what is alive in every frame, whoever acts: the far walkers, her, hair and leaves
+  // the evening on this paint (K.waktu): from the plate's own maghrib to a night that stays above mean luma ~90
+  const FROM = { dusk: ['#4a5a8c', 0], fill: ['#a0b4d0', 0.3], haze: '#a8b4bc', key: [-0.95, -0.3], bloomTint: '#ffc890', vignette: 0.4, lightWarm: 0.08 };
+  const TO = { ...K.MALAM, dusk: ['#4a5890', 0.46], fill: ['#8a9ed0', 0.34], haze: '#6a789a', vignette: 0.34 };
+  const life = { ibu: K.hidup(null, { seed: 61, t1: 120 }), her: K.hidup(null, { preset: 'wewe', seed: 62, t1: 120 }), behind: K.hidup(null, { preset: 'wewe', seed: 63, t1: 120 }) };
   const tick = (t) => {
-    act(pic, ibu, { pose: POSE.wary, face: 'wary', handN: { curl: 0.5 } }); act(pic, anak, { pose: POSE.wary, face: 'calm' });
-    { const k = 0.5 + 0.5 * Math.sin(t * 0.45); K.poseHuman(ww, { ...REACH, neck: REACH.neck + 0.06 * k, head: REACH.head + 0.1 * k }, { face: { smile: Math.min(1, 0.3 + t * 0.08), jaw: 0.1, lid: -1, brow: -0.5, tilt: -0.3, gaze: [0.5, 1] }, handN: { curl: 0.12 + 0.2 * k, spread: 1, thumb: 0 }, handF: { curl: 0.2 + 0.25 * (1 - k), spread: 1, thumb: 0 } }); weweHair(ww); }
+    if (night) { const k = o.hour(t); K.waktu(pic, k, { from: FROM, to: TO, lamps, stars: night.stars }); night.moon.rise(Math.min(1, k * 1.3), 300); night.moon.tick(t); }
+    if (ibuAt === 'home') { act(pic, ibu, { pose: POSE.wary, face: 'wary', handN: { curl: 0.5 } }); act(pic, anak, { pose: POSE.wary, face: 'calm' }); }
+    if (ibuGo) {
+      const r = ibuGo(t, life.ibu.badan({ face: o.ibuFace?.(t) ?? 'wary', diam: 0, handN: { curl: 0.8, thumb: 0.6 } }, t));
+      pel.root.set({ x: r.grip[0], y: r.grip[1] + 4 }); pel.tick(t, { k: o.pelitaK?.(t) ?? 1, wind: 0.3 * Math.sin(t * 0.8) });
+      const f = r.handF(ibu.J.armF[2]); tray.set({ x: f[0], y: f[1] - 12, rot: 0.3 });
+    }
+    if (behind) { K.poseHuman(behind, K.POSES.stand, life.behind.badan({ face: { lid: 0.3, gaze: [-1, 0] } }, t)); behind.tick?.(0); }
+    if (ww) { const k = 0.5 + 0.5 * Math.sin(t * 0.45); const lo = o.herLow?.(t) ?? 0; K.poseHuman(ww, { ...REACH, neck: REACH.neck + 0.06 * k + 0.35 * lo, head: REACH.head + 0.1 * k + 0.2 * lo, spine: REACH.spine.map((v, i) => v + 0.12 * lo * i) }, { face: { smile: Math.min(1, 0.3 + t * 0.08), jaw: 0.1, lid: -1, brow: -0.5, tilt: -0.3, gaze: [0.5, 1] }, handN: { curl: 0.12 + 0.2 * k, spread: 1, thumb: 0 }, handF: { curl: 0.2 + 0.25 * (1 - k), spread: 1, thumb: 0 }, ...o.herPose?.(t) }); weweHair(ww); }
     heaven.at[0] = -250 - 5 * t;                                   // the clouds drift
-    hang(1, t); K.stir(boughs, t); fall(t); sways.forEach((f, i) => f(0.02 * Math.sin(t * 0.9 + i * 1.3))); K.animate(pic, t);
+    hang(1, t); K.stir(boughs, t); fall(t); sways.forEach((f, i) => f(0.02 * Math.sin(t * 0.9 + i * 1.3) + (i === 4 ? (o.sway?.(t) ?? 0) * Math.sin(t * 2.3) : 0))); K.animate(pic, t);
   };
-  return { pic, st, man, B, tick, W, H, her: hp, boy: [B.hollow[0] - 40, gy - 150], crown: crown.b, phone, feed, phoneAt: [th[0], th[1] - 40 * tp.s],
+  return { pic, st, man, B, tick, W, H, her: hp, boy, crown: crown.b, ibu, pelita: pel, behind, ww, wrap, gy, cx, LY, phone, feed, phoneAt: [th[0], th[1] - 40 * tp.s],
     // the tripod's view for its screen: the trunk and the hollow, wherever this frame's camera has moved the subject's plane
     liveCam: () => { const m = subj.b.matrix(), p = [cx + 40, gy - 300]; return { x: m[0] * p[0] + m[2] * p[1] + m[4], y: m[1] * p[0] + m[3] * p[1] + m[5], zoom: 2.1 / Math.hypot(m[0], m[1]) }; } };
 }

@@ -372,7 +372,7 @@ K.posePocong(pg, { x, y, sq /* height factor */, rot, lag, bend, head, nod, head
 K.reachMouth(man, pose, { hip, to: 'mouth' | 'sternum', gap })        // IK: far-arm angles for a contact
 K.figure(pic, 'kunti' | entry, x, y, h, { face, flat, line, notan, paint })   // anyone of K.CAST -> the rig + { cls, gait, alive, breaks, tick(trail) }
 K.MANUSIA                                   // bapak kakek ibu pemuda anak (personas in the look's paints); K.SETAN: pocong kunti wewe genderuwo tuyul
-K.mover(fig, { x: (t) => px, gait, t1, treadmill })   // -> go(t, extra): the figure follows the path in its gait (K.GAITS)
+K.mover(fig, { x: (t) => px /* from where it was built */, gait, t1, treadmill })   // -> go(t, extra): the figure follows the path in its gait (K.GAITS)
   // extra: poseHuman's options + blend { pose, k }, look [x, y] | { at, k, head }, reach { N | F: [x, y] | { at, k } }
 K.stepsToDist(fig, gait, n)                 // px after n steps where both feet are down: where a walk may stop or turn back
 K.reach(man, pose, [x, y], { arm: 'N' | 'F', ...poseHuman's }); K.lookAt(man, [x, y], { from, head })   // what mover's reach/look solve
@@ -399,7 +399,7 @@ const w = K.warga(seed, { peran: 'bapak' | 'ibu' | 'pemuda' | 'pemudi' | 'anak' 
 K.upper(..., { top: { kind: K.TOPS[i] /* kaos kemeja koko daster hoodie */, motif: K.MOTIFS[j] /* polos garis kotak batik */ }, wide, nose, mouth, build })
 K.closeup(pic, 'wewe', x, y, H, extra)   // anyone of the cast from K.CLOSE: one feature catalog for both classes (eyes, hands, mouth: mouth, torn, teeth: 'sharp', arms)
 const scr = K.screen(pic, { bone, at, w, kind: 'phone' | 'laptop', aspect, fit }); const feed = scr.live({ rows, hot }); feed.set({ viewers, scroll, show })
-scr.glitch(k, t); scr.nest(view) -> { s, h }; scr.covers(view); cam = K.dive(scr, t, [t0, t1], cam)   // a view: { pic, cam, inner: { pic, cam } | 'next', nest }
+scr.glitch(k, t); scr.note().set(k) /* a notification drops in */; scr.nest(view) -> { s, h }; scr.covers(view); cam = K.dive(scr, t, [t0, t1], cam)   // a view: { pic, cam, inner: { pic, cam } | 'next', nest }
 K.wall(pic, [x0, y0, x1, y1], { kind: 'gedek' | 'papan' | 'plester', paint: 'maghrib' | 'day' | 'night' | {...}, cell }); K.frame(pic, box, { w, sill })
 K.window(pic, box, { paint, lit, view, shutters, shut }).shut(k); K.door(pic, box, { paint, lit, hinge, open }).open(k)   // k: 1 = shut / open; a lit door's lamp follows it
 K.roof(pic, [x0, x1], eave, h, { kind: 'genteng' | 'seng', over, tile }); K.house(pic, x, y, w, h, { wall, roof, lit, windows: [f], doorAt, hinge }) -> { door, windows, box }
@@ -792,3 +792,6 @@ is for comparing rounds, not a GPU number; check real fps with the HUD in a brow
 78. **Defocus by softening each shape's own edge inward** (a wider `aa` in the paint pass) made small shapes (eyes, tripod
     legs, blades) translucent and broke them on the tooth into grain: Bayu out of focus read as speckled, not soft. Blur
     is a screen-space gather in the composite, weighted by each pixel's blur and distance.
+79. **`K.mover`'s `x(t)` is how far the figure has come from where it was built, not where it stands**: wewe's Ibu was built at
+   her place and given that place again as her path, so she walked off the frame and her pelita lit an empty field. Pass an
+   offset (`(t) => dX * s`), and check a mover's figure with its lamp in node (light x next to `st.at`) before rendering.

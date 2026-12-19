@@ -4,6 +4,7 @@
 //   const scr = K.screen(pic, { at: [x, y], w, kind: 'phone' | 'laptop', bone, aspect, body, glass, seed })
 //     w: the glass's width in picture px where it stands; aspect: glass width / height (16 / 9)
 //   scr.live({ name, chat })   paints the live overlay -> { set({ viewers, scroll, show }) } per frame
+//   scr.note({ color, icon })  a notification banner -> { set(k) } (k 0..1: drops in from the top)
 //   scr.glitch(k)              bands of a broken feed over the glass (k 0..1, per frame; 0 = none)
 //   scr.nest(view, fit)        -> { s, h }: an inner picture laid in the glass (its 1600 x 900 frame
 //                              across `fit` of the glass's width) for this outer view; K.nest applies it
@@ -113,6 +114,16 @@ export function screen(pic, o = {}) {
         ov.set({ s: k });
       },
     };
+  };
+
+  // ---- a notification that drops in from the glass's top: an app icon, a title and two lines (the words are the narrator's)
+  scr.note = (q = {}) => {
+    const nb = pic.bone({ parent: bone, x: 0, y: -gh + 30, sy: 0 });
+    pic.shape({ bone: nb, points: rrect(-gw + 30, 0, gw - 30, 150, 26, 3), ...flat(q.color ?? '#f6f2ea', { emissive: 0.3 }) });
+    pic.shape({ bone: nb, points: rrect(-gw + 56, 30, -gw + 140, 114, 18, 2), ...flat(q.icon ?? '#e8a23a') });
+    pic.shape({ bone: nb, points: [[-gw + 70, 48], [-gw + 98, 74], [-gw + 126, 48]].flatMap((p, i, a) => i < 2 ? [p, [(p[0] + a[i + 1][0]) / 2, (p[1] + a[i + 1][1]) / 2 + 2]] : [p]).concat([[-gw + 126, 100], [-gw + 70, 100]]), ...flat('#fbf4e4') });
+    for (const [y, w, c] of [[44, 220, '#2a2430'], [78, 520, '#7a7480'], [104, 380, '#9a96a0']]) pic.shape({ bone: nb, points: rrect(-gw + 170, y, -gw + 170 + w, y + 16, 8, 2), ...flat(c) });
+    return { set(k) { const e = ease(k); nb.set({ sy: e, y: -gh + 30 - 60 * (1 - e) }); } };
   };
 
   // ---- a broken feed: bands across the glass that jump on twos

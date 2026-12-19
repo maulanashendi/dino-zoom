@@ -1,81 +1,40 @@
-// The 19 scenes of "Petak Umpet Maghrib" (naskah.md), as an animatic: each scene builds its
-// pictures once and returns frame(t) -> { views, ui }. Times inside a scene come from the voice:
-// ctx.L(i, f) = the time at fraction f of narrator line i of this scene (so a re-voiced take
-// re-times every shot). A shot = a picture and a camera that eases from a to b ([x, y, zoom];
-// zoom 1 = the whole 1600-wide picture).
+// The 19 scenes of "Petak Umpet Maghrib" (naskah.md), as an animatic: each scene builds its plates
+// once and returns frame(t) -> { views, ui }. Every scene is a plate of the kit with a camera keyed on
+// its narrator lines: ctx.L(i, f) = the time at fraction f of line i (a re-voiced take re-times every
+// shot). The places: the randu (plate.js, maghrib to night on one paint), Bayu close in the hollow
+// (dekat.js), the bus (bus.js), the kitchen and porch (kitchen.js, porch.js), the kampung lane
+// (kampung.js), his room and the sponsor's office (kamar.js). The live feed is the tripod's painted
+// glass (kit/screen.js), never HTML: ui is only a fade to black.
 import * as K from '../kit/index.js';
-import { shapes as SH } from '../engine/index.js';
-import { W, H, picture, sky, hills, ground, randuBack, randuFront, pisang, tripod, tampah, pelita, house, wall, box, TIME } from './sets.js';
-import { BAYU, IBU, POSE, person, act, wewe, weweHair, curtain } from './cast.js';
-import * as U from './ui.js';
+import { POSE, act } from './cast.js';
+import * as U from './ui.js';   // fade only
 import { randuPlate, walk } from './plate.js';
 import { busPlate, phonePlate } from './bus.js';
 import { kitchenPlate } from './kitchen.js';
 import { porchPlate } from './porch.js';
+import { dekatPlate } from './dekat.js';
+import { kampungPlate } from './kampung.js';
+import { kamarPlate, kantorPlate } from './kamar.js';
 
 const { keys, noise1 } = K.M;
 const sm = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
 const lerp = (a, b, u) => a + (b - a) * u;
-const cam = (a, b, u) => ({ x: lerp(a[0], b[0], u), y: lerp(a[1], b[1], u), zoom: lerp(a[2], b[2], u) });
-
-// shots: [[t0, pic, a, b]] in time order; the camera eases a -> b until the next shot's t0
-function shots(list, dur) {
-  return (t) => {
-    let i = 0; while (i + 1 < list.length && list[i + 1][0] <= t) i++;
-    const [t0, pic, a, b] = list[i], t1 = i + 1 < list.length ? list[i + 1][0] : dur;
-    return { pic, cam: cam(a, b ?? a, sm((t - t0) / Math.max(0.01, t1 - t0))) };
-  };
-}
 // a breathing, blinking, slightly restless person (K.hidup): returns a per-frame pose helper
 function life(dur, o = {}) {
-  const h = K.hidup(null, { seed: 30 + (o.seed ?? 0), fear: o.fear ?? 0, t1: dur + 2 });
+  const h = K.hidup(null, { seed: 30 + (o.seed ?? 0), fear: o.fear ?? 0, kaget: o.kaget, t1: dur + 2 });
   return (t, base = {}) => h.badan(base, t);
 }
+// the outer camera pushed k (0..1) of the way into the tripod's glass (K.dive held at k), its feed what the tripod sees
+// of this plate (P.liveCam): a view for wewe/film.js (inner + nest)
+function onPhone(P, cam, k) {
+  const c = k > 0 ? K.dive(P.phone, k, [0, 1], cam) : cam;
+  return { pic: P.pic, cam: c, inner: { pic: P.pic, cam: P.liveCam() }, nest: P.phone.nest(c) };
+}
+const SQUAT = { pose: POSE.squat, hip: [-0.35, 2.7] };   // crouched in the hollow
 // interpolate two poses (objects of numbers / arrays)
 const mixPose = (a, b, u) => {
   const o = {}; for (const k in a) o[k] = Array.isArray(a[k]) ? a[k].map((v, i) => lerp(v, b[k][i], u)) : typeof a[k] === 'number' ? lerp(a[k], b[k], u) : a[k]; return o;
 };
-const headOf = (man, r) => r.head([man.J.headBase[0], man.J.headBase[1] - 0.5 * man.J.u]);
-
-// ------------------------------------------------------------------ shared builds
-// The randu at a time of day. o.inside(pic, B): what sits in the hollow; o.front(pic, B): what
-// stands in front (figures, the tripod); o.back(pic, B): what stands behind the tree.
-function randu(time, o = {}) {
-  const pic = picture(time, { scatter: time === 'dusk' ? 0.3 : 0.45 });
-  sky(pic, time); hills(pic, time, 610); ground(pic, time, 660);
-  const leafA = pisang(pic, 170, 700, 300, time, { depth: 0.35 }), leafB = pisang(pic, 1470, 705, 360, time, { depth: 0.3 });
-  const back = o.back?.(pic);
-  const B = randuBack(pic, time, 860, 770);
-  const inside = o.inside?.(pic, B);
-  randuFront(pic, B);
-  const front = o.front?.(pic, B);
-  if (o.tripod !== false) tripod(pic, 330, 812, 1.05, { dir: 1 });
-  K.fireflies(pic, time === 'dusk' ? 0 : 5, [100, 400, 1500, 760], { color: '#b8e0a0', intensity: 0.4 });
-  if (time === 'night' || time === 'dark') pic.light({ x: 1350, y: 40, z: 500, color: '#9fb4d0', intensity: time === 'night' ? 0.5 : 0.25, range: 1700, rim: 2.2, floor: 770 });   // the moon
-  return { pic, B, leafA, leafB, back, inside, front };
-}
-const squatIn = (pic, B, o = {}) => person(pic, BAYU, B.hollow[0] - 6 + (o.dx ?? 0), B.gy - 4, 330, { phone: o.phone ?? true, face: o.face ?? -1, pose: POSE.wary, phoneGlow: o.glow ?? 1 });
-const SQUAT = { pose: POSE.squat, hip: [-0.35, 2.7] };
-
-// the live screen as a big phone in the middle of the frame, its screen a view of `see` (the
-// tripod's picture) with the live overlay on top
-const PH = [600, 40, 400, 820];
-function livePhone(see, o) {
-  const r = U.screenRect(...PH);
-  // a portrait screen: zoom 3.6 shows ~440 x 900 picture units (the tripod's slice of the scene)
-  const c = o.cam ?? {}, cz = 3.6;
-  return { view: { pic: see, cam: { x: c.x ?? 900, y: 450 + 0.25 * ((c.y ?? 450) - 450), zoom: cz }, rect: r },
-    ui: U.phone(...PH, U.live(o), { hole: true, dim: true }) };
-}
-// a dimmed background behind a big phone: the same view, darker (vignette by UI)
-const dim = '<div style="position:absolute;inset:0;background:rgba(0,0,0,.55)"></div>';
-
-// chat streams (username, message)
-const CHAT_START = [['rara_x', 'settingan ini mah'], ['dodi88', 'jangan, Bang, serius'], ['kangsuro', 'wkwk berani bener'], ['mbak.ning', 'udah maghrib bang pulang'],
-  ['ipul.jkt', 'gas bang'], ['sasa', 'merinding sumpah'], ['budi.kopi', 'settingan'], ['aris', 'cari di akar kiri']];
-const users = ['wulan', 'gilang', 'nopek', 'yuyun', 'tegar', 'rini_s', 'ucup', 'deni', 'mira', 'agus.p', 'lina', 'farhan'];
-const chatAt = (t, msgs, rate = 1.2, seed = 0) => { const n = Math.max(0, Math.floor(t * rate)); return [...Array(Math.min(n, 8))].map((_, i) => { const k = n - 1 - i; const m = msgs[(k + seed) % msgs.length]; return { u: Array.isArray(m) ? m[0] : users[(k * 7 + seed) % users.length], m: Array.isArray(m) ? m[1] : m }; }).reverse(); };
-
 // ------------------------------------------------------------------ the scenes
 export const SCENES = {
   // 1. Bayu crouched in the hollow, phone live; a lock of hair hangs from the roots above him
@@ -155,370 +114,322 @@ export const SCENES = {
     } };
   },
 
-  // 4. the rules, announced to the tripod: Bayu small under the giant randu; then the live screen
+  // 4. the rules, told to the tripod (the randu plate, the light going): wide, Bayu small by the roots talking to
+  // his phone (line 0), the camera walks in to the tripod and its feed: him, live, the chat starting (line 1)
   aturan(ctx) {
-    let man;
-    const R = randu('dusk', { front: (pic, B) => { man = person(pic, BAYU, 620, 820, 330, { phone: false, face: -1, pose: POSE.wary }); } });
-    const lf = life(ctx.dur, { seed: 5 });
-    const sh = shots([[0, R.pic, [800, 420, 1.0], [760, 470, 1.15]], [ctx.L(1), R.pic, [560, 660, 2.2], [560, 650, 2.4]]], ctx.dur);
-    return { pics: [R.pic], frame(t) {
-      const g = Math.sin(t * 2.2);
-      act(R.pic, man, lf(t, { pose: { ...POSE.stand, armN: [0.9 + 0.25 * g, 1.6], armF: [0.4 - 0.2 * g, 1.2] }, face: { ...K.exprOf('smile'), jaw: 0.06 * Math.abs(Math.sin(t * 9)) } }));
-      R.leafA(0.03 * Math.sin(t * 0.8)); R.leafB(0.025 * Math.sin(t * 0.7 + 1));
-      const ph = t > ctx.L(1, 0.35) ? livePhone(R.pic, { cam: { x: 760, y: 620, zoom: 2.4 }, viewers: 240 + t * 40, chat: chatAt(t - ctx.L(1, 0.35), CHAT_START, 1.5) }) : null;
-      return { views: ph ? [sh(t), ph.view] : [sh(t)], ui: ph ? ph.ui : '' };
+    const L = ctx.L, P = randuPlate({ boy: 'stand', her: false, hour: (t) => 0.05 + 0.12 * t / ctx.dur }), st = P.st, lf = life(ctx.dur, { seed: 5 });
+    const W0 = { x: 40, y: -30, z: -0.9 }, W1 = { x: -40, y: 0, z: -0.2 }, E = { x: -60, y: 10, z: 0.25 };
+    const go = K.M.keys([[0, { ...W0, zoom: 1, pan: [-40, -40] }], [L(0, 0.85), { ...W1, zoom: 1, pan: st.aim(P.boy, W1, [0.5, 0.56]) }, 'io'],
+      [L(1, 0.25), { ...E, zoom: 1, pan: st.aim(P.phoneAt, E, [0.5, 0.5], 1.12) }, 'io']]);
+    return { pics: [P.pic], frame(t) {
+      const g = noise1(t * 0.5, 2), say = 0.08 + 0.2 * Math.abs(Math.sin(t * 9.5) * Math.sin(t * 2.3 + 1));
+      act(P.pic, P.man, lf(t, { pose: { ...POSE.stand, armN: [0.9 + 0.3 * g, 1.6 + 0.2 * g], armF: [0.4 - 0.2 * g, 1.2] }, face: { ...K.exprOf('smile'), jaw: say * 0.6 } }));
+      P.tick(t);
+      P.feed.set({ viewers: 240 + 75 * t, scroll: Math.max(0, 1.3 * (t - L(0, 0.5))) });
+      return { views: [onPhone(P, st.camera(go(t)), 0.7 * sm((t - L(1, 0.15)) / (ctx.dur - L(1, 0.15))))] };
     } };
   },
 
-  // 5. the kampung shuts its doors; a mother pulls in her child and the small sandals; an old man
-  // looks long at Bayu and walks home; the chat grows past two thousand
+  // 5. the kampung shuts its doors one after another as the light goes (line 0, wide down the lane: wewe/kampung.js); a
+  // mother takes her child in and the small sandals after him (line 1), an old man at the kebun's edge stops, looks long
+  // at the randu, walks home; the chat in the tripod's glass grows past two thousand (line 2, the randu plate)
   pintu(ctx) {
-    const pic = picture('dusk');
-    sky(pic, 'dusk'); hills(pic, 'dusk', 590); ground(pic, 'dusk', 650, { n: 10 });
-    const hs = [house(pic, 260, 700, 380, 250, 'dusk', { depth: 0.2, door: 0 }), house(pic, 760, 715, 420, 270, 'dusk', { depth: 0.12, door: 0 }), house(pic, 1300, 730, 440, 280, 'dusk', { depth: 0.06, door: 0 })];
-    const d = hs[1].doorAt;
-    const ibu = person(pic, IBU, d[0] + 60, d[1] + 8, 230, { face: -1, pose: POSE.wary });
-    const anak = person(pic, K.PERSONAS.anak, d[0] + 20, d[1] + 8, 230, { face: -1, pose: POSE.wary });
-    const sandal = pic.bone({});
-    for (const dx of [0, 14]) pic.shape({ bone: sandal, points: SH.slab(d[0] + 70 + dx, d[1] + 14, 12, 4, 0.5), color: '#c03030', shade: null, round: 0.3, texture: { amount: 0.5 }, strokes: false, edge: { rough: 0.4, inner: 1 } });
-    // the old man at the edge of the kebun, a second picture (his own frame)
-    const pk = picture('dusk');
-    sky(pk, 'dusk'); hills(pk, 'dusk', 600); ground(pk, 'dusk', 660);
-    K.plant(pk, 'spread', 1250, 700, 420, { depth: 0.15, still: true, seed: 3 });
-    const kakek = person(pk, K.PERSONAS.kakek, 700, 840, 470, { face: 1, pose: POSE.wary });
-    const lf = life(ctx.dur, { seed: 6 }), lfA = life(ctx.dur, { seed: 7 }), lfK = life(ctx.dur, { seed: 8, rate: 0.2 });
-    const sh = shots([[0, pic, [800, 520, 1.0], [800, 540, 1.1]], [ctx.L(1), pic, [d[0] + 40, d[1] - 90, 3.2], [d[0] + 50, d[1] - 80, 3.5]], [ctx.L(1, 0.5), pk, [720, 560, 2.0], [720, 520, 2.6]],
-      [ctx.L(2), pic, [800, 520, 1.0], [800, 520, 1.0]]], ctx.dur);
-    return { pics: [pic, pk], frame(t) {
-      hs.forEach((h, i) => h.door(sm((t - ctx.L(0, 0.15 + 0.25 * i)) / 0.5)));
-      const pull = sm((t - ctx.L(1, 0.15)) / 1.2);
-      act(pic, ibu, lf(t, { pose: { ...POSE.wary, armN: [lerp(0.9, 0.4, pull), lerp(1.4, 1.9, pull)] }, face: 'wary' }));
-      act(pic, anak, lfA(t, { pose: { ...POSE.stand, spine: [-0.1, -0.05, 0.1] }, face: 'calm', hip: [lerp(-0.8, 0, pull), 0] }));
-      sandal.set({ x: -pull * 40 });
-      act(pk, kakek, lfK(t, { pose: POSE.stand, face: { ...K.exprOf('sad'), gaze: [1, 0] }, headTurn: t > ctx.L(1, 0.9) ? -0.05 : 0 }));
-      let ui = '';
-      if (t > ctx.L(2)) { const ph = livePhone(pic, { cam: { x: 800, y: 560, zoom: 1.2 }, viewers: 900 + (t - ctx.L(2)) * 260, chat: chatAt(t - ctx.L(2) + 2, CHAT_START, 2) }); return { views: [sh(t), ph.view], ui: ph.ui }; }
-      return { views: [sh(t)], ui };
+    const L = ctx.L, s1 = 1.5 / 1.7;
+    const kx = (t) => t < L(1, 0.55) ? 260 * s1 * (1 - sm((t - L(1, 0.3)) / (L(1, 0.55) - L(1, 0.3)))) : -40 * s1 * Math.max(0, t - L(1, 0.92));
+    const S = kampungPlate({ who: 'pintu', hour: (t) => 0.1 + 0.25 * t / ctx.dur, pull: L(1, 0.12), kakekX: kx }), st = S.st;
+    const R = randuPlate({ boy: 'stand', her: false, hour: () => 0.3 }), lf = life(ctx.dur, { seed: 6 });
+    const A0 = { x: 0, y: -10, z: -0.2 }, A1 = { x: 0, y: 0, z: 0.15 }, Dc = { x: -120, y: 20, z: 0.6 }, Kc = { x: 160, y: 10, z: 0.35 };
+    const go = K.M.keys([[0, { ...A0, zoom: 1, pan: [0, -20] }], [L(0, 1), { ...A1, zoom: 1, pan: [0, 0] }, 'io'],
+      [L(1, 0.02), { ...Dc, zoom: 1.25, pan: st.aim(S.A.door, Dc, [0.45, 0.7], 2.1) }], [L(1, 0.32), { ...Dc, zoom: 1.35, pan: st.aim(S.A.door, Dc, [0.45, 0.72], 2.1) }, 'io'],
+      [L(1, 0.4), { ...Kc, zoom: 1.2, pan: st.aim(S.A.kakekAt, Kc, [0.55, 0.45], 1.7) }, 'io'], [L(2), { ...Kc, z: 0.42, zoom: 1.25, pan: st.aim(S.A.kakekAt, { ...Kc, z: 0.42 }, [0.5, 0.45], 1.7) }, 'io']]);
+    const E = { x: -60, y: 10, z: 0.25 }, ph = { ...E, zoom: 1, pan: R.st.aim(R.phoneAt, E, [0.5, 0.5], 1.12) };
+    return { pics: [S.pic, R.pic], frame(t) {
+      if (t < L(2)) {
+        const look = sm((t - L(1, 0.55)) / 0.8) * (1 - sm((t - L(1, 0.9)) / 0.6));
+        S.tick(t, { shut: [L(0, 0.12), (L(0, 0.9) - L(0, 0.12)) / 6], kakekTurn: -0.1 * look, kakekFace: { ...K.exprOf('sad'), gaze: [-1, 0.1] } });
+        return { views: [{ pic: S.pic, cam: st.camera(go(t)) }] };
+      }
+      act(R.pic, R.man, lf(t, { pose: { ...POSE.stand, armN: [0.9, 1.7], armF: [0.5, 1.2] }, face: { ...K.exprOf('smile'), jaw: 0.1 * Math.abs(Math.sin(t * 9)) } }));
+      R.tick(t);
+      R.feed.set({ viewers: 900 + 1500 * sm((t - L(2)) / (ctx.dur - L(2))), scroll: 2.4 * t });
+      return { views: [onPhone(R, R.st.camera(ph), 0.74)] };
     } };
   },
 
-  // 6. the azan: Bayu runs into the hollow; the chat finds his shoe; up a low branch; found again; 7,000
+  // 6. the azan: in the hollow (line 0); his own feed in the tripod's glass, the chat finds the tip of his shoe (line 1,
+  // the hot row); up on the low limb, laughing (line 2); found again, five thousand, seven thousand (line 3)
   ketahuan(ctx) {
-    let man, man2;
-    const A = randu('dusk', { inside: (pic, B) => { man = squatIn(pic, B, { dx: -30 }); } });
-    const Bp = randu('dusk', { front: (pic, B) => {
-      const bx = 560, by = 520;
-      pic.shape({ points: SH.ribbon([[B.cx - 80, by + 30], [bx + 120, by + 10], [bx - 140, by - 10]], (t) => 30 * (1 - 0.7 * t) + 3, { cap: { start: 'flat', end: 'point' } }), ...B.paint });
-      man2 = person(pic, BAYU, bx, by + 2, 330, { phone: true, face: -1, pose: POSE.wary });
-    } });
-    const lf = life(ctx.dur, { seed: 9 });
-    const hd = A.B.hollow;
-    const sh = shots([[0, A.pic, [hd[0] - 40, hd[1] - 160, 2.0], [hd[0] - 40, hd[1] - 150, 2.2]], [ctx.L(1), A.pic, [hd[0], hd[1] - 150, 2.0]],
-      [ctx.L(2), Bp.pic, [600, 420, 2.0], [600, 420, 2.3]], [ctx.L(3), Bp.pic, [700, 420, 1.2], [700, 420, 1.3]]], ctx.dur);
-    return { pics: [A.pic, Bp.pic], frame(t) {
-      act(A.pic, man, lf(t, { ...SQUAT, face: 'smile' }));
-      act(Bp.pic, man2, lf(t, { pose: t < ctx.L(2, 0.6) ? POSE.stand : POSE.laugh, face: { ...K.exprOf('smile'), jaw: t > ctx.L(2, 0.6) ? 0.12 : 0 } }));
-      const v = sh(t);
-      if (t >= ctx.L(1, 0.3) && t < ctx.L(2)) {
-        const ph = livePhone(A.pic, { cam: { x: 900, y: 640 }, viewers: 2100 + (t - ctx.L(1)) * 120, chat: [...chatAt(t - ctx.L(1), CHAT_START, 1.6), ...(t > ctx.L(1, 0.6) ? [{ u: 'aris', m: 'itu! ujung sepatunya kelihatan di balik akar kiri', hot: true }] : [])] });
-        return { views: [v, ph.view], ui: ph.ui };
+    const L = ctx.L, hour = (t) => 0.22 + 0.12 * t / ctx.dur;
+    const A = randuPlate({ boy: 'hollow', her: false, hour, hot: [3] }), Bl = randuPlate({ boy: 'limb', her: false, hour, hot: [1, 4] });
+    const lf = life(ctx.dur, { seed: 9, fear: 0.15, kaget: [0.4] });
+    const a0 = { x: 30, y: 0, z: -0.6 }, a1 = { x: 15, y: 20, z: 0.3 }, E = { x: -60, y: 10, z: 0.25 }, b0 = { x: 60, y: -80, z: 0.1 }, b1 = { x: 80, y: -120, z: 0.35 };
+    const goA = K.M.keys([[0, { ...a0, zoom: 1, pan: A.st.aim(A.boy, a0, [0.5, 0.5]) }], [L(0, 1), { ...a1, zoom: 1, pan: A.st.aim(A.boy, a1, [0.5, 0.5]) }, 'io'],
+      [L(1, 0.15), { ...E, zoom: 1, pan: A.st.aim(A.phoneAt, E, [0.5, 0.5], 1.12) }, 'io']]);
+    const goB = K.M.keys([[L(2), { ...b0, zoom: 1, pan: Bl.st.aim(Bl.boy, b0, [0.5, 0.5]) }], [L(3, 0.1), { ...b1, zoom: 1, pan: Bl.st.aim(Bl.boy, b1, [0.5, 0.5]) }, 'io'],
+      [L(3, 0.35), { ...E, zoom: 1, pan: Bl.st.aim(Bl.phoneAt, E, [0.5, 0.5], 1.12) }, 'io']]);
+    return { pics: [A.pic, Bl.pic], frame(t) {
+      if (t < L(2)) {
+        act(A.pic, A.man, lf(t, { ...SQUAT, face: t < L(1, 0.65) ? { ...K.exprOf('smile'), gaze: [0, 0.8] } : { ...K.exprOf('smile'), smile: 0.9, jaw: 0.12 }, handN: { curl: 0.6, thumb: 0.5 } }));
+        A.tick(t);
+        A.feed.set({ viewers: 2100 + 60 * t, scroll: Math.max(0, 9 + 1.2 * (t - L(1, 0.6))) });
+        return { views: [onPhone(A, A.st.camera(goA(t)), 0.72 * sm((t - L(1, 0.05)) / 2.5))] };
       }
-      if (t >= ctx.L(3)) {
-        const k = sm((t - ctx.L(3)) / Math.max(1, ctx.L(3, 0.7) - ctx.L(3)));
-        const ph = livePhone(Bp.pic, { cam: { x: 560, y: 520, zoom: 2.0 }, viewers: lerp(5000, 7000, k), chat: chatAt(t, ['WKWK ketahuan lagi', 'di dahan!!', 'gas terus bang', 'mantap', 'ronde 3!', '🔥🔥🔥'], 2.5) });
-        return { views: [v, ph.view], ui: ph.ui };
-      }
-      return { views: [v] };
+      const laugh = sm((t - L(2, 0.5)) / 0.6), k = sm((t - L(3, 0.2)) / (L(3, 0.8) - L(3, 0.2)));
+      act(Bl.pic, Bl.man, lf(t, { pose: mixPose(POSE.stand, POSE.laugh, laugh), face: { ...K.exprOf('smile'), smile: 0.6 + 0.4 * laugh, jaw: 0.14 * laugh * Math.abs(Math.sin(t * 8)) } }));
+      Bl.tick(t);
+      Bl.feed.set({ viewers: 3600 + 1400 * sm((t - L(2, 0.7)) / 2) + 2000 * k, scroll: Math.max(0, 7 + 2.2 * (t - L(2, 0.7))) });
+      return { views: [onPhone(Bl, Bl.st.camera(goB(t)), 0.72 * sm((t - L(3, 0.25)) / 2.5))] };
     } };
   },
 
-  // 7. the same comment from many accounts; Bayu looks behind the tree: the banana leaves stir
-  // without wind (and something tall stands between them); he goes into the deepest hollow
+  // 7. the same comment from many accounts (the hot rows, lines 0-1); he looks back behind the tree: one banana plant
+  // stirs with no wind, and something tall and dark stands among them (line 2); the deepest hollow (line 3)
   belakang(ctx) {
-    let man;
-    const R = randu('night', { front: (pic, B) => { man = person(pic, BAYU, 1080, 830, 330, { phone: true, face: 1, pose: POSE.wary, glow: 0.8 }); },
-      back: (pic) => { pic.shape({ points: SH.ribbon([[1380, 720], [1385, 520], [1392, 330], [1400, 250]], (t) => 26 - 12 * t, { cap: { start: 'flat', end: 'round' } }), color: '#05070a', shade: null, round: 0.3, depth: 0.25, texture: { amount: 0.6 }, strokes: false, edge: { soft: 6, rough: 2 }, receive: 0.1 }); } });
-    let inMan;
-    const D = randu('night', { inside: (pic, B) => { inMan = squatIn(pic, B, { dx: 20, glow: 0.8 }); } });
-    const lf = life(ctx.dur, { seed: 10 });
-    const sh = shots([[0, R.pic, [1100, 600, 2.2]], [ctx.L(2), R.pic, [1150, 560, 2.4], [1140, 560, 2.6]], [ctx.L(2, 0.45), R.pic, [1400, 520, 2.0], [1410, 500, 2.3]],
-      [ctx.L(3), D.pic, [930, 640, 1.8], [940, 640, 2.4]]], ctx.dur);
-    return { pics: [R.pic, D.pic], frame(t) {
-      const turn = sm((t - ctx.L(2)) / 0.8);
-      act(R.pic, man, lf(t, { pose: mixPose(POSE.phone, { ...POSE.wary, neck: 0.3, head: -0.1 }, turn), face: turn > 0.5 ? 'wary' : 'calm', headTurn: 0 }));
-      R.leafB(0.12 * Math.sin(t * 2.4) * sm((t - ctx.L(2, 0.4)) / 1.0));
-      act(D.pic, inMan, lf(t, { ...SQUAT, face: 'smile' }));
-      if (t < ctx.L(2)) {
-        const ph = livePhone(R.pic, { cam: { x: 900, y: 640, zoom: 1.8 }, viewers: 7300 + t * 30,
-          chat: chatAt(t, [['nina.r', 'Bang, yang berdiri di belakang pohon itu siapa?'], ['ucup', 'wkwk'], ['tegar', 'Bang, yang berdiri di belakang pohon itu siapa?'], ['rini_s', 'Bang, yang berdiri di belakang pohon itu siapa?']], 1.4).map((c) => ({ ...c, hot: /siapa/.test(c.m) })) });
-        return { views: [sh(t), ph.view], ui: ph.ui };
-      }
-      return { views: [sh(t)] };
+    const L = ctx.L, P = randuPlate({ boy: 'stand', her: 'behind', hour: (t) => 0.45 + 0.15 * t / ctx.dur, hot: [0, 2, 3, 5], sway: (t) => 0.14 * sm((t - L(2, 0.45)) / 1.2) }), st = P.st;
+    const lf = life(ctx.dur, { seed: 10, fear: (t) => 0.35 * sm((t - L(2, 0.4)) / 2) });
+    const her = st.at(2.35, 1700), hp = [her.x, her.y - 440 * her.s];
+    const E = { x: -60, y: 10, z: 0.25 }, M = { x: 0, y: 0, z: 0.05 }, F = { x: 120, y: -10, z: 0.3 }, D = { x: 20, y: 30, z: 0.45 };
+    const go = K.M.keys([[0, { ...E, zoom: 1, pan: st.aim(P.phoneAt, E, [0.5, 0.5], 1.12) }], [L(2, 0), { ...M, zoom: 1, pan: st.aim(P.boy, M, [0.4, 0.5]) }, 'io'],
+      [L(2, 0.45), { ...M, zoom: 1, pan: st.aim(P.boy, M, [0.4, 0.5]) }], [L(2, 0.8), { ...F, zoom: 1.1, pan: st.aim(hp, F, [0.6, 0.45], 2.35) }, 'io'],
+      [L(3, 0.1), { ...F, zoom: 1.12, pan: st.aim(hp, F, [0.6, 0.45], 2.35) }], [ctx.dur, { ...D, zoom: 1.2, pan: st.aim(P.B.hollow, D, [0.5, 0.55]) }, 'io']]);
+    return { pics: [P.pic], frame(t) {
+      const look = sm((t - L(2, 0.1)) / 0.9) * (1 - sm((t - L(3, 0.2)) / 1));
+      act(P.pic, P.man, lf(t, { pose: POSE.phone, face: { ...K.exprOf(look > 0.5 ? 'wary' : 'calm'), gaze: [1.6 * look - 0.6 * (1 - look), 0.6 - 0.8 * look] }, headTurn: 0.3 * look }));
+      P.tick(t);
+      P.feed.set({ viewers: 7300 + 25 * t, scroll: 0.9 * t });
+      return { views: [onPhone(P, st.camera(go(t)), 0.72 * (1 - sm((t - L(1, 0.85)) / 1.5)))] };
     } };
   },
 
-  // 8. his face in the dark, lit by the screen, smiling: this time he is not found
+  // 8. his face in the deepest hollow, lit by his own screen, smiling, waiting: this time he is not found (wewe/dekat.js)
   sembunyi(ctx) {
-    let man;
-    const R = randu('night', { inside: (pic, B) => { man = squatIn(pic, B, { dx: 20, glow: 1.1 }); } });
-    const lf = life(ctx.dur, { seed: 11 });
-    return { pics: [R.pic], frame(t) {
-      const r = act(R.pic, man, lf(t, { ...SQUAT, face: { ...K.exprOf('smile'), gaze: [0.6, 0.7] } }));
-      const h = headOf(man, r);
-      return { views: [{ pic: R.pic, cam: { x: h[0] - 10, y: h[1] + 20, zoom: 4.6 + 0.4 * t / ctx.dur } }] };
+    const D = dekatPlate(), h = D.head;
+    return { pics: [D.pic], frame(t) {
+      D.tick(t, { face: { smile: 0.55, gaze: [0.1, 0.75], lid: 0.25 }, glow: 1.15 });
+      return { views: [{ pic: D.pic, cam: { x: h[0] + 30, y: h[1] + 90, zoom: 1.45 + 0.12 * sm(t / ctx.dur) } }] };
     } };
   },
 
-  // 9. the frame is empty: his waving hand is not on the screen; he stands a span from the lens
+  // 9. the frame is empty: the tripod's glass shows the hollow with nobody in it (line 0); beside it the real hollow,
+  // his hand waving out of it, not on the screen (line 1); he stands right before the lens, the chat leaves (line 2)
   kosong(ctx) {
-    let wave, close;
-    const E = randu('night', {});                                         // what the camera sees
-    const Wv = randu('night', { inside: (pic, B) => { wave = squatIn(pic, B, { dx: 20, glow: 0.8 }); } });
-    const C = randu('night', { tripod: false, front: (pic) => { close = person(pic, BAYU, 470, 860, 360, { phone: true, face: -1, pose: POSE.wary, glow: 0.7 }); tripod(pic, 330, 812, 1.05, { dir: 1 }); } });
-    const lf = life(ctx.dur, { seed: 12, fear: 0.3 });
-    const sh = shots([[0, Wv.pic, [930, 600, 2.0], [930, 590, 2.3]], [ctx.L(2), C.pic, [420, 640, 2.6], [400, 620, 3.0]]], ctx.dur);
-    const empty = (t, msgs) => livePhone(E.pic, { cam: { x: 900, y: 640, zoom: 1.8 }, viewers: 7000 - Math.max(0, t - ctx.L(2, 0.5)) * 300, chat: chatAt(t, msgs, 1.3) });
-    return { pics: [E.pic, Wv.pic, C.pic], frame(t) {
-      const wv = t > ctx.L(1) ? Math.sin((t - ctx.L(1)) * 7) : 0;
-      act(Wv.pic, wave, lf(t, { pose: t > ctx.L(1) ? { ...POSE.squatUp, armF: [2.2 + 0.3 * wv, 2.6] } : POSE.squat, hip: SQUAT.hip, face: t > ctx.L(1) ? 'wary' : 'calm' }));
-      act(C.pic, close, lf(t, { pose: { ...POSE.stand, armN: [0.9, 1.4], armF: [0.8, 1.3] }, face: { ...K.exprOf('fear'), jaw: 0.15 }, headTurn: 0 }));
-      if (t < ctx.L(1)) { const ph = empty(t, ['frame-nya kosong', 'Bayu pulang ke mana?', 'bang?', 'kok sepi', 'halo??']); return { views: [sh(t), ph.view], ui: ph.ui }; }
-      // the real thing and the screen side by side
-      const smallPh = [1130, 120, 300, 620], r = U.screenRect(...smallPh);
-      const chat = t > ctx.L(2) ? chatAt(t - ctx.L(2), ['prank gagal', 'bosen', 'cabut ah', 'gak ada apa-apa', 'prank gagal'], 2) : chatAt(t, ['kosong', 'mana orangnya', 'Bayu??'], 1.2);
-      return { views: [sh(t), { pic: E.pic, cam: { x: 930, y: 480, zoom: 3.6 }, rect: r }], ui: U.phone(...smallPh, U.live({ small: true, viewers: 7000 - Math.max(0, t - ctx.L(2)) * 400, chat, max: 4 }), { hole: true }) };
+    const L = ctx.L, hour = () => 0.85;
+    const E = randuPlate({ boy: null, her: false, hour }), A = randuPlate({ boy: 'hollow', her: false, hour }), C = randuPlate({ boy: 'front', her: false, hour });
+    const lf = life(ctx.dur, { seed: 12, fear: (t) => 0.2 + 0.5 * sm((t - L(1, 0.5)) / 4) });
+    const Ph = { x: -60, y: 10, z: 0.25 }, S = { x: -40, y: 10, z: 0.3 }, F = { x: -80, y: 30, z: 0.45 };
+    const goA = K.M.keys([[0, { ...Ph, zoom: 1, pan: A.st.aim(A.phoneAt, Ph, [0.5, 0.5], 1.12) }], [L(1, 0.1), { ...S, zoom: 1, pan: A.st.aim(A.phoneAt, S, [0.3, 0.6], 1.12) }, 'io']]);
+    const goC = K.M.keys([[L(2), { ...F, zoom: 1, pan: C.st.aim(C.phoneAt, F, [0.25, 0.6], 1.12) }], [ctx.dur, { ...F, z: 0.55, zoom: 1, pan: C.st.aim(C.phoneAt, { ...F, z: 0.55 }, [0.22, 0.6], 1.12) }, 'io']]);
+    const views = (P, cam, k) => [{ ...onPhone(P, cam, k), inner: { pic: E.pic, cam: E.liveCam() } }];
+    return { pics: [E.pic, A.pic, C.pic], frame(t) {
+      E.tick(t);
+      const gone = sm((t - L(2, 0.3)) / (ctx.dur - L(2, 0.3)));
+      if (t < L(2)) {
+        const wv = t > L(1, 0.1) ? Math.sin((t - L(1)) * 7) : 0, up = sm((t - L(1, 0.05)) / 0.6);
+        act(A.pic, A.man, lf(t, { pose: up > 0 ? mixPose(POSE.squat, { ...POSE.squatUp, armF: [2.2 + 0.3 * wv, 2.6] }, up) : POSE.squat, hip: SQUAT.hip, face: up > 0.5 ? 'wary' : 'calm' }));
+        A.tick(t);
+        A.feed.set({ viewers: 7000 - 40 * t, scroll: 0.9 * t });
+        return { views: views(A, A.st.camera(goA(t)), 0.7 * (1 - sm((t - L(0, 0.9)) / 2))) };
+      }
+      act(C.pic, C.man, lf(t, { pose: { ...POSE.stand, armN: [0.9, 1.4], armF: [0.8, 1.3] }, face: { ...K.exprOf('fear'), jaw: 0.15 } }));
+      C.tick(t);
+      C.feed.set({ viewers: 7000 - 2600 * gone, scroll: 0.9 * t });
+      return { views: views(C, C.st.camera(goC(t)), 0) };
     } };
   },
 
-  // 10. seven thousand, four thousand, one thousand, six hundred; the sponsor's notification
+  // 10. seven thousand, four thousand, one thousand, six hundred, close on the tripod's glass over the empty hollow;
+  // the sponsor's notification drops in
   turun(ctx) {
-    const E = randu('night', {});
+    const E = randuPlate({ boy: null, her: false, hour: () => 0.9 }), note = E.phone.note(), Ph = { x: -60, y: 10, z: 0.25 };
+    const base = { ...Ph, zoom: 1, pan: E.st.aim(E.phoneAt, Ph, [0.5, 0.5], 1.12) };
     return { pics: [E.pic], frame(t) {
+      E.tick(t);
       const u = sm(t / ctx.L(0, 0.55)), v = u < 0.33 ? lerp(7000, 4000, u * 3) : u < 0.66 ? lerp(4000, 1000, (u - 0.33) * 3) : lerp(1000, 600, (u - 0.66) * 3);
-      const ph = livePhone(E.pic, { cam: { x: 900, y: 640, zoom: 1.8 }, viewers: v, chat: chatAt(t, ['cabut', 'prank gagal', 'bye'], 0.8) });
-      const na = sm((t - ctx.L(0, 0.6)) / 0.4);
-      return { views: [{ pic: E.pic, cam: { x: 800, y: 450, zoom: 1 } }, ph.view], ui: ph.ui + (na > 0 ? U.notif('Sponsor', 'Live terputus? Kontrak kami tinjau ulang.', { a: na, x: 520, y: 70, app: 'Email' }) : '') };
+      E.feed.set({ viewers: v, scroll: 0.5 * t });
+      note.set(sm((t - ctx.L(0, 0.6)) / 0.5));
+      return { views: [onPhone(E, E.st.camera(base), 0.8 + 0.08 * sm(t / ctx.dur))] };
     } };
   },
 
-  // 11. the street after the musala: nobody turns; the bapak walks through him; every turn of the
-  // alley brings him back to the randu and his own tripod
+  // 11. the lane at night, the jemaah home from the musala (line 0, wide: wewe/kampung.js); he calls them, stands in a
+  // bapak's way, and the bapak only pulls his sarong closer as if cold and walks through him (line 1); every turn of the
+  // alley brings him out by the randu again, before his own tripod (line 2, the randu plate)
   gang(ctx) {
-    const street = (o) => {
-      const pic = picture('night', { scatter: 0.5 });
-      sky(pic, 'night'); hills(pic, 'night', 600); ground(pic, 'night', 650, { n: 8 });
-      house(pic, 250, 690, 380, 240, 'night', { depth: 0.2, door: 1, glow: 0.6 }); house(pic, 1320, 700, 420, 260, 'night', { depth: 0.15, door: 1, glow: 0.6 });
-      pic.light({ x: 800, y: 380, z: 160, color: '#ffd8a0', intensity: 1.2, range: 700, rim: 1, bloom: 30, floor: 840 });   // the street lamp
-      box(pic, 794, 380, 12, 460, '#1a1a1a', {});
-      return { pic, ...o(pic) };
-    };
-    const A = street((pic) => ({ jem: [person(pic, K.PERSONAS.kakek, 1150, 830, 400, { face: -1, pose: POSE.wary }), person(pic, K.PERSONAS.pemuda, 1320, 840, 420, { face: -1, pose: POSE.wary })],
-      bayu: person(pic, BAYU, 560, 850, 430, { phone: false, face: 1, pose: POSE.wary }) }));
-    const Bp = street((pic) => ({ bapak: person(pic, K.PERSONAS.villager, 860, 850, 450, { face: -1, pose: POSE.wary }), bayu: person(pic, BAYU, 700, 852, 430, { phone: false, face: 1, pose: POSE.wary }) }));
-    const Cp = street((pic) => ({ bayu: person(pic, BAYU, 820, 852, 430, { phone: false, face: 1, pose: POSE.wary }), bapak: person(pic, K.PERSONAS.villager, 560, 850, 450, { face: -1, pose: POSE.wary }) }));
-    let back;
-    const R = randu('night', { front: (pic) => { back = person(pic, BAYU, 560, 860, 360, { phone: false, face: 1, pose: POSE.wary }); } });
-    const lf = life(ctx.dur, { seed: 13, fear: 0.6, rate: 0.5 });
-    const sh = shots([[0, A.pic, [800, 560, 1.1], [820, 560, 1.25]], [ctx.L(1), Bp.pic, [780, 560, 2.0], [780, 560, 2.2]], [ctx.L(1, 0.65), Cp.pic, [700, 560, 2.0], [700, 560, 2.1]],
-      [ctx.L(2), A.pic, [700, 600, 1.4], [600, 600, 1.6]], [ctx.L(2, 0.55), R.pic, [700, 560, 1.1], [600, 640, 1.6]]], ctx.dur);
-    return { pics: [A.pic, Bp.pic, Cp.pic, R.pic], frame(t) {
-      const shout = { ...K.exprOf('fear'), jaw: 0.25 + 0.1 * Math.abs(Math.sin(t * 8)) };
-      A.jem.forEach((m, i) => act(A.pic, m, lf(t + i, { pose: POSE.stand, face: 'calm' })));
-      act(A.pic, A.bayu, lf(t, { pose: POSE.call, face: shout }));
-      act(Bp.pic, Bp.bapak, lf(t, { pose: POSE.stand, face: 'calm', shrug: 0.12 * sm((t - ctx.L(1, 0.4)) / 0.5) }));
-      act(Bp.pic, Bp.bayu, lf(t, { pose: { ...POSE.call, armN: [1.5, 1.6], armF: [1.3, 1.5] }, face: shout }));
-      act(Cp.pic, Cp.bapak, lf(t, { pose: POSE.stand, face: 'calm', shrug: 0.12 }));
-      act(Cp.pic, Cp.bayu, lf(t, { pose: { ...POSE.recoil, armN: [0.5, 1.6] }, face: { ...K.exprOf('terror'), jaw: 0.3 }, headTurn: -0.1 }));
-      act(R.pic, back, lf(t, { pose: POSE.recoil, face: 'terror' }));
-      return { views: [sh(t)] };
+    const L = ctx.L, walk = 610 / L(1, 0.7);
+    const S = kampungPlate({ who: 'gang', hour: () => 0.95, walk }), st = S.st, A = S.A;
+    const R = randuPlate({ boy: 'stand', her: false, hour: () => 1 }), lf = life(ctx.dur, { seed: 13, fear: 0.6 }), lr = life(ctx.dur, { seed: 23, fear: 0.9, kaget: [L(2, 0.4)] });
+    const W0 = { x: 0, y: -10, z: -0.1 }, M = { x: 40, y: 0, z: 0.4 }, Rw = { x: 0, y: -20, z: -0.5 }, Rn = { x: -60, y: 0, z: 0.1 };
+    const go = K.M.keys([[0, { ...W0, zoom: 1, pan: st.aim(A.bayuAt, W0, [0.4, 0.55]) }], [L(1), { ...M, zoom: 1.05, pan: st.aim([A.bayuAt[0] + 220, A.bayuAt[1]], M, [0.5, 0.55]) }, 'io'],
+      [L(2), { ...M, z: 0.5, zoom: 1.05, pan: st.aim([A.bayuAt[0] + 120, A.bayuAt[1]], { ...M, z: 0.5 }, [0.5, 0.55]) }, 'io']]);
+    const goR = K.M.keys([[L(2, 0.3), { ...Rw, zoom: 1, pan: [-30, -40] }], [ctx.dur, { ...Rn, zoom: 1, pan: R.st.aim(R.boy, Rn, [0.45, 0.55]) }, 'io']]);
+    return { pics: [S.pic, R.pic], frame(t) {
+      if (t < L(2, 0.3)) {
+        const shout = { ...K.exprOf('fear'), jaw: 0.22 + 0.12 * Math.abs(Math.sin(t * 8)) }, block = sm((t - L(1, 0.2)) / 0.8), through = sm((t - L(1, 0.68)) / 0.4);
+        act(S.pic, A.bayu, lf(t, { pose: mixPose(POSE.call, { ...POSE.call, armN: [1.5, 1.6], armF: [1.3, 1.5] }, block), face: through > 0.5 ? { ...K.exprOf('terror'), jaw: 0.3 } : shout, headTurn: -0.1 * through }));
+        S.tick(t, { shrug: 0.14 * sm((t - L(1, 0.45)) / 0.5) });
+        return { views: [{ pic: S.pic, cam: st.camera(go(t)) }] };
+      }
+      act(R.pic, R.man, lr(t, { pose: POSE.recoil, face: 'terror' }));
+      R.tick(t);
+      R.feed.set({ viewers: 640, scroll: 0.4 * t });
+      return { views: [onPhone(R, R.st.camera(goR(t)), 0)] };
     } };
   },
 
-  // 12. hair touches his shoulder; it closes round him like a curtain; he looks up: the wewe,
-  // as tall as the branch, bent down to him, smiling like a mother who found a lost child
+  // 12. something touches his shoulder: hair, from above (line 0, close: wewe/dekat.js); it closes round him like a curtain
+  // (line 1); he looks up from inside it and the camera rises with his look to her, bent down from the limb (line 2, the
+  // randu plate); her face, smiling like a mother who found a lost child, says it (line 3)
   rambut(ctx) {
-    let man, cur;
-    const A = randu('night', { tripod: true, front: (pic, B) => { man = person(pic, BAYU, 560, 860, 360, { phone: true, face: 1, pose: POSE.wary, glow: 0.7 }); cur = curtain(pic, 600, 40, 860, 300, 12, { w: 16 }); } });
-    let ww, man2, cur2;
-    const Bp = randu('night', { tripod: false, front: (pic, B) => { man2 = person(pic, BAYU, 560, 860, 360, { phone: true, face: 1, pose: POSE.wary, glow: 0.7 }); cur2 = curtain(pic, 600, 40, 860, 300, 12, { w: 16 }); ww = wewe(pic, 900, 870, 560, { face: -1 }); } });
-    const moon = Bp.pic.light({ x: 1300, y: 80, z: 400, color: '#9fb4d0', intensity: 0.5, range: 1400, rim: 2.5, floor: 870 });
-    const lf = life(ctx.dur, { seed: 14, fear: 0.8, rate: 0.6 }), lfW = life(ctx.dur, { seed: 15, rate: 0.12 });
-    const sh = shots([[0, A.pic, [600, 560, 3.0], [600, 560, 3.3]], [ctx.L(1), A.pic, [620, 520, 1.6], [620, 560, 1.9]], [ctx.L(2), Bp.pic, [640, 640, 2.2], [760, 340, 1.6]],
-      [ctx.L(3), Bp.pic, [840, 280, 3.2], [840, 280, 3.6]]], ctx.dur);
-    return { pics: [A.pic, Bp.pic], frame(t) {
-      const amt = sm(t / ctx.L(1)), close = sm((t - ctx.L(1)) / (ctx.L(2) - ctx.L(1)));
-      cur(0.3 + 0.7 * amt, t, close * 0.8); cur2(1, t, 0.8);
-      act(A.pic, man, lf(t, { pose: t < ctx.L(0, 0.5) ? POSE.wary : POSE.recoil, face: t < ctx.L(0, 0.5) ? 'wary' : 'fear', headTurn: t < ctx.L(0, 0.5) ? 0 : 0.15 }));
-      act(Bp.pic, man2, lf(t, { pose: { ...POSE.recoil, neck: -0.3, head: -0.5 }, face: { ...K.exprOf('terror'), gaze: [0.3, -1] } }));
-      const nod = sm((t - ctx.L(3)) / 1.5);
-      K.poseHuman(ww, mixPose(POSE.bend, POSE.bendLow, nod * 0.4), lfW(t, { face: { ...K.exprOf('smile'), jaw: t > ctx.L(3) ? 0.05 + 0.05 * Math.abs(Math.sin(t * 2.5)) : 0, lid: 0.2, gaze: [0.8, 0.6] } }));
-      weweHair(ww);
-      return { views: [sh(t)] };
+    const L = ctx.L, D = dekatPlate({ fear: (t) => 0.25 + 0.6 * sm((t - L(0, 0.55)) / 2), kaget: [L(0, 0.5)] }), h = D.head;
+    const talk = (t) => t > L(3, 0.02) ? 0.05 + 0.08 * Math.abs(Math.sin(t * 5.5) * Math.sin(t * 1.7 + 1)) : 0;
+    const P = randuPlate({ boy: 'front', her: true, wrap: true, ibu: null, hour: () => 1, herLow: (t) => 0.4 + 0.3 * sm((t - L(3)) / 4),
+      herPose: (t) => ({ face: { smile: 0.85, jaw: 0.1 + talk(t), lid: -0.6, brow: -0.5, tilt: -0.3, gaze: [0.5, 1] } }) }), st = P.st;
+    const lf = life(ctx.dur, { seed: 14, fear: 0.9 });
+    const A = { x: -20, y: 40, z: 0.35 }, C = { x: 0, y: -240, z: 0.42 }, Cn = { x: 20, y: -300, z: 0.75 };
+    const go = K.M.keys([[L(2), { ...A, zoom: 1, pan: st.aim(P.boy, A, [0.5, 0.5]) }], [L(2, 0.25), { ...A, zoom: 1, pan: st.aim(P.boy, A, [0.5, 0.5]) }],
+      [L(2, 0.8), { ...C, zoom: 1, pan: st.aim(P.her, C, [0.5, 0.42]) }, 'io'], [L(3, 0.1), { ...Cn, zoom: 1.15, pan: st.aim(P.her, Cn, [0.5, 0.45]) }, 'io'], [ctx.dur, { ...Cn, z: 0.85, zoom: 1.2, pan: st.aim(P.her, { ...Cn, z: 0.85 }, [0.5, 0.45]) }, 'io']]);
+    return { pics: [D.pic, P.pic], frame(t) {
+      if (t < L(2)) {
+        const reach = sm((t - L(0, 0.15)) / (L(0, 0.55) - L(0, 0.15))), wrap = sm((t - L(1, 0.05)) / (L(1, 0.85) - L(1, 0.05)));
+        const fear = sm((t - L(0, 0.55)) / 0.8);
+        D.tick(t, { arms: 'down', from: 'phone', armK: fear, glow: 0.9 * (1 - 0.4 * fear), face: { lid: -0.5 * fear, gaze: [0.7 * fear, -0.3 * fear], brow: 0.9 * fear, open: 0.3 * fear, smile: -0.4 * fear, yaw: 0.25 * fear },
+          hair: { reach, wrap: wrap * 0.999, tight: 1 } });
+        return { views: [{ pic: D.pic, cam: { x: h[0] + 60 * (1 - wrap), y: h[1] + 120, zoom: 1.6 - 0.35 * wrap } }] };
+      }
+      act(P.pic, P.man, lf(t, { pose: { ...POSE.recoil, neck: -0.3, head: -0.5 }, face: { ...K.exprOf('terror'), gaze: [0.3, -1] } }));
+      P.tick(t); P.wrap(1, t, 0.85);
+      return { views: [onPhone(P, st.camera(go(t)), 0)] };
     } };
   },
 
-  // 13. battery 3 %; fifty, ten, three, one; one viewer who stays; the screen dies; black
+  // 13. battery 3 %, viewers fifty, ten, three, one: close on the live glass over the empty hollow (line 0); inside the
+  // hair his face lit by his phone, the one viewer who stays, the screen dies and the dark closes over everything (line 1)
   satu(ctx) {
-    const E = randu('night', {});
-    let man, cur;
-    const A = randu('dark', { tripod: false, front: (pic) => { man = person(pic, BAYU, 760, 860, 380, { phone: true, face: 1, pose: POSE.wary, glow: 1.2 }); cur = curtain(pic, 780, 0, 870, 260, 14, { w: 18 }); } });
-    const lf = life(ctx.dur, { seed: 16, fear: 1, rate: 0.8 });
-    return { pics: [E.pic, A.pic], frame(t) {
-      cur(1, t, 0.9);
-      const r = act(A.pic, man, lf(t, { pose: { ...POSE.phone, armN: [0.7, 2.5] }, face: { ...K.exprOf('terror'), jaw: 0.25 }, glow: t > ctx.L(1, 0.75) ? 0 : 1.2 }));
-      const h = headOf(man, r);
-      const u = sm(t / ctx.L(0, 0.95)), vs = [600, 50, 10, 3, 1], v = vs[Math.min(4, Math.floor(u * 4.999))];
-      const dead = t > ctx.L(1, 0.75);
-      if (t < ctx.L(1, 0.3)) {
-        const ph = livePhone(E.pic, { cam: { x: 900, y: 640, zoom: 1.8 }, viewers: v, battery: 3, chat: [] });
-        return { views: [{ pic: A.pic, cam: { x: h[0], y: h[1] + 40, zoom: 2.4 } }, ph.view], ui: ph.ui };
+    const L = ctx.L, E = randuPlate({ boy: null, her: false, hour: () => 1 }), D = dekatPlate({ fear: 1 }), h = D.head, Ph = { x: -60, y: 10, z: 0.25 };
+    const base = { ...Ph, zoom: 1, pan: E.st.aim(E.phoneAt, Ph, [0.5, 0.5], 1.12) };
+    return { pics: [E.pic, D.pic], frame(t) {
+      if (t < L(1, 0.05)) {
+        E.tick(t);
+        const u = sm(t / L(0, 0.95)), vs = [50, 10, 3, 1];
+        E.feed.set({ viewers: vs[Math.min(3, Math.floor(u * 3.999))], scroll: 0.15 * t });
+        return { views: [onPhone(E, E.st.camera(base), 0.82 + 0.06 * sm(t / L(1)))] };
       }
-      return { views: [{ pic: A.pic, cam: { x: h[0] - 20, y: h[1] + 30, zoom: 3.4 + 0.3 * (t - ctx.L(1, 0.3)) } }], ui: U.fade(dead ? 1 : 0) };
+      const die = sm((t - L(1, 0.7)) / 0.4), flick = t > L(1, 0.62) && t < L(1, 0.72) ? 0.5 + 0.5 * Math.sin(t * 60) : 1;
+      D.tick(t, { arms: 'phone', glow: 1.25 * (1 - die) * flick, face: { ...K.exprOf('fear'), open: 0.25, gaze: [0.1, 0.8], lid: 0.1 }, hair: { wrap: 0.999, tight: 0.92 + 0.04 * Math.sin(t * 1.3) } });
+      return { views: [{ pic: D.pic, cam: { x: h[0] + 20, y: h[1] + 80, zoom: 1.5 + 0.15 * sm((t - L(1)) / 6) } }], ui: U.fade(sm((t - L(1, 0.76)) / 0.8)) };
     } };
   },
 
-  // 14. why him? the belief; ten thousand looking, all gone in five minutes; the one who searched
-  // for two years: the 23 calls, the tampah in the kitchen
+  // 14. why him? out of the black, the empty frame under the randu (line 0); the belief: the tampah, beaten while a name is
+  // called (line 1, Ibu's kitchen: wewe/kitchen.js); ten thousand looking, all gone in five minutes (line 2, the tripod's
+  // glass); the one who searched for two years: the 23 calls (line 3, his phone: wewe/bus.js), the tampah in her hands
   kenapa(ctx) {
-    const kitchen = picture('room', { vignette: 0.6 });
-    wall(kitchen, '#3a2e24', 700);
-    const tb = tampah(kitchen, 800, 380, 150, { tilt: 1 });
-    kitchen.light({ x: 900, y: 250, z: 200, color: '#ffc890', intensity: 0.9, range: 700, rim: 1, floor: 760 });
-    box(kitchen, 796, 210, 8, 22, '#1a1410', {});
-    const E = randu('night', {});
-    const sh = shots([[0, kitchen, [800, 400, 2.6], [800, 390, 3.2]], [ctx.L(1), kitchen, [800, 420, 1.2], [800, 400, 1.6]]], ctx.dur);
-    return { pics: [kitchen, E.pic], frame(t) {
-      if (t < ctx.L(1)) return { views: [sh(t)], ui: U.fade(1 - sm(t / 1.2) * 0.7) };
-      if (t >= ctx.L(2) && t < ctx.L(3)) {
-        const k = (t - ctx.L(2)) / (ctx.L(3) - ctx.L(2)), v = k < 0.6 ? lerp(10000, 10000, k) : lerp(10000, 0, (k - 0.6) / 0.4);
-        const ph = livePhone(E.pic, { cam: { x: 900, y: 640, zoom: 1.8 }, viewers: Math.max(0, v), chat: k < 0.6 ? chatAt(t, ['ayo cari!', 'di akar?', 'di dahan?', 'mana mana', 'ketemu!!', 'wkwk'], 5) : [] });
-        return { views: [{ pic: E.pic, cam: { x: 800, y: 450, zoom: 1 } }, ph.view], ui: ph.ui };
+    const L = ctx.L, E = randuPlate({ boy: null, her: true, hour: () => 1 }), Kp = kitchenPlate(), Ph = phonePlate(), kst = Kp.st, tp = Kp.tampah;
+    const W0 = { x: 0, y: -20, z: -0.6 }, W1 = { x: 15, y: 20, z: 0.25 }, T0 = { x: 0, y: 0, z: 0.4 }, T1 = { x: 0, y: 0, z: 0.7 }, P0 = { x: -60, y: 10, z: 0.25 };
+    const goE = K.M.keys([[0, { ...W0, zoom: 1, pan: E.st.aim(E.boy, W0, [0.5, 0.5]) }], [L(1), { ...W1, zoom: 1, pan: E.st.aim(E.boy, W1, [0.5, 0.5]) }, 'io']]);
+    const tray = (t, a, b) => { const k = sm((t - a) / (b - a)), c = { ...T0, z: lerp(T0.z, T1.z, k) }; return { ...c, zoom: 1.2 + 0.1 * k, pan: kst.aim(tp, c, [0.5, 0.5]) }; };
+    return { pics: [E.pic, Kp.pic, Ph.pic], frame(t) {
+      if (t < L(1)) { E.tick(t); E.feed.set({ viewers: 0, show: 0 }); return { views: [onPhone(E, E.st.camera(goE(t)), 0)], ui: U.fade(1 - sm(t / 1.5)) }; }
+      if (t < L(2)) { Kp.tick(t, { winnow: 0, hold: 1, face: { lid: 0.2, gaze: [0, 0.6], brow: 0.3 } }); return { views: [{ pic: Kp.pic, cam: kst.camera(tray(t, L(1), L(2))) }] }; }
+      if (t < L(3)) {
+        E.tick(t);
+        const k = (t - L(2)) / (L(3) - L(2)), v = k < 0.55 ? 10000 + 400 * Math.sin(k * 9) : 10000 * (1 - sm((k - 0.55) / 0.4));
+        E.feed.set({ viewers: v, scroll: k < 0.6 ? 5 * (t - L(2)) : 5 * 0.6 * (L(3) - L(2)) });
+        return { views: [onPhone(E, E.st.camera({ ...P0, zoom: 1, pan: E.st.aim(E.phoneAt, P0, [0.5, 0.5], 1.12) }), 0.8)] };
       }
-      if (t >= ctx.L(3) && t < ctx.L(3, 0.6)) return { views: [{ pic: kitchen, cam: { x: 800, y: 450, zoom: 1 } }], ui: U.phone(560, 30, 480, 840, U.calls(23), { dim: true }) };
-      if (t >= ctx.L(3)) return { views: [{ pic: kitchen, cam: { x: 800, y: 390, zoom: 3.0 + (t - ctx.L(3, 0.6)) * 0.15 } }] };
-      return { views: [sh(t)] };
+      if (t < L(3, 0.55)) { Ph.tick(t, {}); return { views: [{ pic: Ph.pic, cam: { x: 800, y: 430, zoom: 1.15 + 0.15 * sm((t - L(3)) / 4) } }] }; }
+      Kp.tick(t, { winnow: 0, hold: 1, face: { lid: 0.3, gaze: [0, 0.8], brow: 0.4 } });
+      return { views: [{ pic: Kp.pic, cam: kst.camera(tray(t, L(3, 0.55), ctx.dur)) }] };
     } };
   },
 
-  // 15. dug, dug, dug: the tampah beaten in the dark, a lamp coming; "Bayuuu"; Ibu alone in the kebun
+  // 15. dug, dug, dug: out in the black fields one pelita coming, Ibu alone with the tampah (line 0, wide, the randu plate
+  // at night); "Bayuuu" (line 1, closer on her); inside the hair, each call slackens it and her lamp warms his face (line 2)
   tabuh(ctx) {
-    const kebun = (ibuAt, h) => {
-      const pic = picture('dark', { scatter: 0.6, airGlow: 0.08 });
-      sky(pic, 'dark'); hills(pic, 'dark', 600); ground(pic, 'dark', 650, { n: 10 });
-      K.plant(pic, 'spread', 300, 690, 380, { depth: 0.3, still: true, seed: 8 }); K.plant(pic, 'oak', 1350, 700, 420, { depth: 0.25, still: true, seed: 9 });
-      pisang(pic, 1000, 700, 300, 'dark', { depth: 0.25 });
-      const ibu = person(pic, IBU, ibuAt, 690 + h * 0.4, h, { face: -1, pose: POSE.wary });
-      const g = ibu.hand, lamp = pelita(pic, g[0], g[1] + 6, h / 400, { intensity: 2.0, range: 700 * h / 400 });
-      const tf = ibu.J.armF[2], tray = tampah(pic, tf[0] - 10, tf[1] - 20, 0.16 * h, { tilt: 0.25, bone: pic.bone({}) });
-      return { pic, ibu, lamp, tray, g, tf };
-    };
-    const far = kebun(1100, 160), mid = kebun(900, 420);
-    let man, cur;
-    const A = randu('dark', { tripod: false, front: (pic) => { man = person(pic, BAYU, 760, 860, 380, { phone: true, face: -1, pose: POSE.wary, glow: 0 }); cur = curtain(pic, 780, 0, 870, 260, 14, { w: 18 }); } });
-    const pl = A.pic.light({ x: 120, y: 620, z: 60, color: '#ffb060', intensity: 0.0, range: 900, rim: 1.2, floor: 860 });
-    const lf = life(ctx.dur, { seed: 17, fear: 0.7 }), lfI = life(ctx.dur, { seed: 18, fear: 0.4 });
-    const beat = (t) => { const p = (t * 1.3) % 1; return p < 0.12 ? 1 : Math.max(0, 1 - (p - 0.12) * 4); };
-    const sh = shots([[0, far.pic, [900, 500, 1.1], [960, 520, 1.5]], [ctx.L(1), mid.pic, [880, 470, 2.0], [880, 450, 2.3]], [ctx.L(2), A.pic, [760, 600, 2.2], [760, 580, 2.0]],
-      [ctx.L(2, 0.55), mid.pic, [860, 520, 1.5], [860, 500, 1.7]]], ctx.dur);
-    return { pics: [far.pic, mid.pic, A.pic], frame(t) {
-      for (const S of [far, mid]) {
-        const b = beat(t), calling = t > ctx.L(1) && t < ctx.L(2);
-        const r = act(S.pic, S.ibu, lfI(t, { pose: { ...POSE.lamp, armF: [0.3 + 0.5 * b, 1.6 - 0.3 * b] }, face: calling ? { ...K.exprOf('fear'), jaw: 0.3 } : 'wary', headTurn: calling ? -0.15 : 0 }));
-        const g = r.grip; S.lamp.b.set({ x: g[0] - S.g[0], y: g[1] - S.g[1] });
-        S.pic.moveLight(S.lamp.li, S.lamp.flame[0] + g[0] - S.g[0], S.lamp.flame[1] + g[1] - S.g[1], 1 + 0.08 * noise1(t * 8, 3));
-        const f = r.handF(S.tf); S.tray.set({ x: f[0] - S.tf[0], y: f[1] - S.tf[1] });
+    const L = ctx.L, d = 4.4, X = (t) => lerp(-500, 250, Math.min(1, t / ctx.dur));
+    let P = null;
+    P = randuPlate({ boy: 'front', her: true, wrap: true, ibu: 'pelita', ibuD: d, hour: () => 1, ibuX: X,
+      ibuFace: (t) => t > L(1) && t < L(2) ? { ...K.exprOf('fear'), jaw: 0.3 } : 'wary' });
+    const st = P.st, D = dekatPlate({ fear: 0.7 }), h = D.head, lf = life(ctx.dur, { seed: 17, fear: 0.7 });
+    const ibu = (t) => { const q = st.at(d, X(t)); return [q.x, q.y - 200 * q.s]; };
+    const A = { x: 0, y: 0, z: -0.3 };
+    return { pics: [P.pic, D.pic], frame(t) {
+      const call = t > L(1) && t < L(2) ? Math.max(0, Math.sin((t - L(1)) * 1.6)) : 0;
+      if (t < L(2)) {
+        act(P.pic, P.man, lf(t, { pose: POSE.recoil, face: { ...K.exprOf('fear'), gaze: [-1, 0] } }));
+        P.tick(t); P.wrap(1, t, 0.85 - 0.15 * call);
+        const k = sm((t - L(0, 0.6)) / (L(1, 0.2) - L(0, 0.6)));
+        return { views: [onPhone(P, st.camera({ ...A, zoom: 1 + 1.6 * k, pan: st.aim(ibu(t), { ...A, zoom: 1 + 1.6 * k }, [0.5 + 0.05 * (1 - k), 0.55], d) }), 0)] };
       }
-      const loosen = t > ctx.L(2) ? 0.9 - 0.25 * sm((t - ctx.L(2)) / 2) - 0.1 * Math.max(0, Math.sin(t * 2.6)) : 0.9;
-      cur(1, t, loosen);
-      A.pic.moveLight(pl, 120, 620, 0.35);
-      act(A.pic, man, lf(t, { pose: POSE.recoil, face: { ...K.exprOf('fear'), gaze: [1, 0] }, headTurn: -0.1 }));
-      return { views: [sh(t)] };
+      P.tick(t);
+      const beat = 0.5 + 0.5 * Math.sin((t - L(2)) * 2.2), slack = sm((t - L(2)) / (ctx.dur - L(2)));
+      D.tick(t, { arms: 'down', phone: false, glow: 0, pelita: 0.25 + 0.35 * slack, face: { ...K.exprOf('fear'), gaze: [-1, 0], yaw: -0.3, lid: -0.2 }, hair: { wrap: 0.999 - 0.2 * slack, tight: 1.06 - 0.06 * beat - 0.1 * slack } });
+      return { views: [{ pic: D.pic, cam: { x: h[0] - 40, y: h[1] + 110, zoom: 1.3 } }] };
     } };
   },
 
-  // 16. the wewe bends lower, the hair tightens; he crawls out, parts it with both hands, and answers
+  // 16. the wewe bends lower and the hair tightens (line 0); he crawls out of the hollow, parting it with both hands
+  // (line 1), and answers his mother for the first time in two years (line 2); her pelita stands at the edge of the frame
   jawab(ctx) {
-    let man, ww, cur;
-    const A = randu('dark', { tripod: false, front: (pic) => { man = person(pic, BAYU, 640, 860, 380, { phone: false, face: -1, pose: POSE.wary }); cur = curtain(pic, 660, 0, 870, 300, 14, { w: 18 }); ww = wewe(pic, 1000, 870, 560, { face: -1 }); } });
-    const pl = A.pic.light({ x: 60, y: 640, z: 60, color: '#ffb060', intensity: 0.5, range: 1000, rim: 1.4, floor: 860 });
-    const lf = life(ctx.dur, { seed: 19, fear: 0.9, rate: 0.7 }), lfW = life(ctx.dur, { seed: 20, rate: 0.12 });
-    const sh = shots([[0, A.pic, [820, 420, 1.3], [820, 460, 1.5]], [ctx.L(1), A.pic, [640, 680, 2.0], [580, 660, 2.4]], [ctx.L(2), A.pic, [600, 600, 2.6], [590, 600, 3.0]]], ctx.dur);
-    return { pics: [A.pic], frame(t) {
-      const low = sm(t / ctx.L(0, 0.9)), out = sm((t - ctx.L(1)) / (ctx.L(2) - ctx.L(1)));
-      K.poseHuman(ww, mixPose(POSE.bend, POSE.bendLow, low * (1 - 0.6 * out)), lfW(t, { face: { ...K.exprOf(out > 0.5 ? 'angry' : 'smile'), lid: 0.1 } }));
-      weweHair(ww);
-      cur(1, t, (0.95 - 0.7 * out) * (1 - 0.2 * low));
-      const pose = t < ctx.L(1) ? POSE.recoil : t < ctx.L(2) ? POSE.crawl : POSE.call;
-      act(A.pic, man, lf(t, { pose, hip: t >= ctx.L(1) && t < ctx.L(2) ? [0, 2.4] : [0, 0], face: t < ctx.L(2) ? 'fear' : { ...K.exprOf('terror'), jaw: 0.35 } }));
-      A.pic.moveLight(pl, 60, 640, 1 + 0.1 * noise1(t * 8, 4));
-      return { views: [sh(t)] };
+    const L = ctx.L, d = 2.2;
+    let P = null;
+    P = randuPlate({ boy: 'hollow', her: true, wrap: true, ibu: 'pelita', ibuD: d, hour: () => 1, ibuX: () => -420, ibuFace: () => 'fear',
+      herLow: (t) => 0.4 + 0.5 * sm(t / L(0, 0.9)) - 0.6 * sm((t - L(1, 0.5)) / 3), herPose: (t) => ({ face: { smile: t < L(1, 0.6) ? 0.8 : 0.2, jaw: 0.1, lid: -0.6, brow: t < L(1, 0.6) ? -0.5 : 0.6, tilt: -0.3, gaze: [0.5, 1] } }) });
+    const st = P.st, lf = life(ctx.dur, { seed: 19, fear: 0.9 });
+    const Hc = { x: 0, y: -200, z: 0.35 }, Bc = { x: -40, y: 20, z: 0.3 }, Cc = { x: -60, y: 30, z: 0.55 };
+    const go = K.M.keys([[0, { ...Hc, zoom: 1, pan: st.aim(P.her, Hc, [0.55, 0.4]) }], [L(0, 0.9), { ...Hc, z: 0.45, zoom: 1.05, pan: st.aim(P.her, { ...Hc, z: 0.45 }, [0.55, 0.45]) }, 'io'],
+      [L(1, 0.3), { ...Bc, zoom: 1, pan: st.aim(P.boy, Bc, [0.5, 0.5]) }, 'io'], [L(2, 0.1), { ...Cc, zoom: 1.1, pan: st.aim([P.boy[0] - 120, P.boy[1] + 20], Cc, [0.5, 0.48]) }, 'io']]);
+    return { pics: [P.pic], frame(t) {
+      const out = sm((t - L(1)) / (L(2) - L(1))), shout = t > L(2, 0.1);
+      const pose = t < L(1) ? POSE.squat : shout ? POSE.call : POSE.crawl;
+      act(P.pic, P.man, lf(t, { pose, hip: t < L(1) ? SQUAT.hip : shout ? [0, 0] : [0, 2.4], root: [-150 * out, 0], face: shout ? { ...K.exprOf('terror'), jaw: 0.3 + 0.1 * Math.abs(Math.sin(t * 7)) } : 'fear' }));
+      P.tick(t); P.wrap(1, t, 0.95 - 0.75 * out);
+      return { views: [onPhone(P, st.camera(go(t)), 0)] };
     } };
   },
 
-  // 17. the tampah stops; the lamp rises to his face; the hair is drawn up into the branch
+  // 17. the tampah stops; the pelita is lifted and its light falls on his face, while behind him the hair is drawn up into
+  // the roots, slowly, like someone giving way (wewe/dekat.js)
   pelita(ctx) {
-    let man, cur;
-    const A = randu('dark', { tripod: false, front: (pic) => { man = person(pic, BAYU, 760, 860, 380, { phone: false, face: -1, pose: POSE.wary }); cur = curtain(pic, 800, 0, 870, 300, 14, { w: 18 }); } });
-    const pl = A.pic.light({ x: 600, y: 560, z: 50, color: '#ffb060', intensity: 1.0, range: 700, rim: 1.4, bloom: 30, floor: 860 });
-    A.pic.shape({ points: SH.blob(596, 560, 6, 11, { seed: 3, n: 7 }), color: '#ffd27a', emissive: 1.3, shade: null, round: 0, strokes: false, texture: null, edge: { soft: 4 }, receive: 0 });
-    const lf = life(ctx.dur, { seed: 21, rate: 0.5 });
-    return { pics: [A.pic], frame(t) {
-      const up = sm((t - ctx.L(0, 0.3)) / (ctx.dur * 0.6));
-      cur(1 - up, t, 0.4 * (1 - up));
-      const r = act(A.pic, man, lf(t, { pose: { ...POSE.stand, neck: 0.4, head: 0.2 }, face: { ...K.exprOf('sad'), lid: -0.3, gaze: [1, 0.2] } }));
-      A.pic.moveLight(pl, 600, 560 - 40 * sm(t / 2), 1.2 + 0.1 * noise1(t * 8, 5));
-      const h = headOf(man, r);
-      return { views: [{ pic: A.pic, cam: { x: h[0] - 60, y: h[1] - 20 - 120 * up, zoom: 3.0 - 1.2 * up } }] };
+    const D = dekatPlate({ fear: (t) => 0.6 * (1 - sm(t / 8)) }), h = D.head;
+    return { pics: [D.pic], frame(t) {
+      const up = sm((t - ctx.L(0, 0.3)) / (ctx.dur * 0.6)), lift = sm(t / 3);
+      D.tick(t, { arms: 'down', phone: false, glow: 0, pelita: 0.5 + 0.8 * lift, pelitaUp: lift, face: { smile: -0.2, lid: -0.2 * (1 - up), brow: 0.4, gaze: [-1, -0.1], yaw: -0.35 + 0.1 * up },
+        hair: { wrap: 0.75 * (1 - sm(up * 2)), tight: 0.9, up } });
+      return { views: [{ pic: D.pic, cam: { x: h[0] - 20, y: h[1] + 80 - 60 * up, zoom: 1.7 - 0.3 * up } }] };
     } };
   },
 
-  // 18. morning: the recording on the laptop: he never left the frame; two pale hands over his eyes
+  // 18. the next morning in his room he plays the live's recording on the laptop (line 0, wewe/kamar.js); into its glass:
+  // he never left the frame, crouched right before the lens with two pale hands over his eyes (line 1, the randu plate)
   rekaman(ctx) {
-    let man;
-    const Rp = randu('night', { tripod: false, inside: (pic, B) => {
-      man = person(pic, BAYU, 780, 840, 360, { phone: true, face: -1, pose: POSE.wary, glow: 0.4 });
-    } });
-    // the pale hands: two thin shapes on his head bone (they move with him)
-    const J = man.J, hb = man.B.head, hu = J.u, c = [J.headBase[0] - 0.3 * hu, J.headBase[1] - 0.55 * hu];
-    for (const dy of [-0.08, 0.12]) Rp.pic.shape({ bone: hb, points: SH.leaf(c[0] + 0.9 * hu, c[1] + dy * hu, 1.3 * hu, 0.28 * hu, Math.PI + 0.1), color: '#a8b0a4', shade: { mode: 'soft', at: 0.3, color: '#4a524c' }, round: 0.7, texture: { amount: 0.4 }, strokes: false, edge: { rough: 0.8 }, receive: 0.9 });
-    const room = picture('day', { shadows: false });
-    wall(room, '#b8a890', 760, { floor: '#8a7a64' });
-    box(room, 300, 120, 420, 300, '#e8f0f4', { emissive: 0.35, round: 0.04, receive: 0 });
-    const lf = life(ctx.dur, { seed: 22 });
-    const LP = [260, 70, 1080, 700], r = [LP[0] + 22, LP[1] + 22, LP[2] - 44, LP[3] - 92];
-    return { pics: [Rp.pic, room], frame(t) {
-      act(Rp.pic, man, lf(t, { ...SQUAT, pose: { ...POSE.squat, neck: 0.3 }, face: 'calm' }));
-      const zoom = 1.5 + 1.2 * sm((t - ctx.L(1)) / 3);
-      return { views: [{ pic: room, cam: { x: 800, y: 450, zoom: 1 } }, { pic: Rp.pic, cam: { x: 760, y: 640, zoom }, rect: r }],
-        ui: U.laptop(...LP, { p: 0.1 + 0.8 * t / ctx.dur, tc: `0${Math.floor(1 + 8 * t / ctx.dur)}:${String(Math.floor((t * 7) % 60)).padStart(2, '0')} / 10:00` }) };
+    const L = ctx.L, Rm = kamarPlate(), R = randuPlate({ boy: 'front', hands: true, her: false, ibu: null, hour: () => 1 }), lap = Rm.laptop, st = Rm.st;
+    const lr = life(ctx.dur, { seed: 22, fear: 0.3 });
+    const A = { x: 0, y: 0, z: 0.1 }, Bc = { x: 60, y: -20, z: 0.45 };
+    const go = K.M.keys([[0, { ...A, zoom: 1, pan: st.aim([900, 480], A, [0.5, 0.5]) }], [L(0, 0.8), { ...Bc, zoom: 1, pan: st.aim(Rm.lapAt, Bc, [0.5, 0.5]) }, 'io']]);
+    const span = [L(0, 0.75), L(1, 0.2)];
+    return { pics: [Rm.pic, R.pic], frame(t) {
+      Rm.tick(t, { face: { ...K.exprOf(t > L(1) ? 'fear' : 'calm'), gaze: [1, 0.3] } });
+      act(R.pic, R.man, lr(t, { ...SQUAT, face: { ...K.exprOf('calm'), lid: 0.6 } }));
+      R.tick(t); R.feed.set({ show: 0 });
+      const cam = K.dive(lap, t, span, st.camera(go(t))), live = { x: R.boy[0] + 90, y: R.boy[1] + 10, zoom: 2.3 }, n = lap.nest(cam);
+      if (lap.covers(cam)) { const z = 1 + 0.25 * sm((t - span[1]) / (ctx.dur - span[1])); return { views: [{ pic: R.pic, cam: { ...live, zoom: live.zoom * z, x: lerp(live.x, R.boy[0] + 20, 4 * (z - 1)), y: lerp(live.y, R.boy[1] - 10, 4 * (z - 1)) } }] }; }
+      return { views: [{ pic: Rm.pic, cam, inner: { pic: R.pic, cam: live }, nest: n }] };
     } };
   },
 
-  // 19. three months later, the sponsor's office: the phone shakes, "Ibu"; he answers on the first
-  // ring; in the tree outside the window, something with long hair climbs back into the branches
+  // 19. three months later, in the sponsor's office: his phone shakes on the table, "Ibu" (line 0, wewe/kamar.js); he
+  // answers on the first ring, and in the tree outside the window something with long hair climbs back into the branches
   dering(ctx) {
-    const pic = picture('day', { vignette: 0.4 });
-    wall(pic, '#d8d4cc', 720, { floor: '#a09888' });
-    // the window: a city tree and hair in it
-    const out = [880, 80, 640, 470];
-    pic.shape({ points: [[out[0], out[1]], [out[0] + out[2], out[1]], [out[0] + out[2], out[1] + out[3]], [out[0], out[1] + out[3]]], color: '#bcd2de', shade: null, round: 0, texture: { amount: 0.4 }, strokes: false, edge: { rough: 0 }, receive: 0 });
-    box(pic, out[0] + 40, out[1] + 300, 140, 170, '#9aa6ac', { depth: 0.5 }); box(pic, out[0] + 420, out[1] + 240, 180, 230, '#8e9aa0', { depth: 0.5 });
-    K.plant(pic, 'spread', out[0] + 330, out[1] + 560, 520, { depth: 0.2, still: true, seed: 4 });
-    const cur = curtain(pic, out[0] + 330, out[1] + 120, out[1] + 420, 90, 6, { w: 8 });
-    for (const [x, y, w, h] of [[out[0] - 14, out[1] - 14, out[2] + 28, 16], [out[0] - 14, out[1] + out[3], out[2] + 28, 16], [out[0] - 14, out[1], 16, out[3]], [out[0] + out[2] - 2, out[1], 16, out[3]], [out[0] + out[2] / 2 - 6, out[1], 12, out[3]]])
-      box(pic, x, y, w, h, '#f2f0ea', {});
-    const man = person(pic, BAYU, 520, 860, 470, { phone: true, face: 1, pose: POSE.wary, phoneGlow: 0.3 });
-    box(pic, 520, 640, 700, 30, '#5a4434', { cast: true }); box(pic, 560, 670, 24, 200, '#4a3828', {}); box(pic, 1150, 670, 24, 200, '#4a3828', {});
-    const lf = life(ctx.dur, { seed: 23 });
-    const ring = ctx.L(0, 0.75), pick = ctx.L(1, 0.15);
-    const sh = shots([[0, pic, [800, 460, 1.0], [780, 470, 1.15]], [ctx.L(1, 0.4), pic, [out[0] + 330, out[1] + 260, 2.6], [out[0] + 330, out[1] + 220, 3.2]]], ctx.dur);
-    return { pics: [pic], frame(t) {
+    const L = ctx.L, O = kantorPlate(), st = O.st, ring = L(0, 0.75), pick = L(1, 0.12);
+    const A = { x: 0, y: 0, z: 0 }, Pn = { x: 0, y: 0, z: 0.55 }, Tr = { x: 200, y: -60, z: 0.6 };
+    const go = K.M.keys([[0, { ...A, zoom: 1, pan: [0, 0] }], [ring, { ...A, zoom: 1, pan: [0, 0] }], [ring + 0.8, { ...Pn, zoom: 1.2, pan: st.aim(O.phone, Pn, [0.5, 0.5]) }, 'io'],
+      [pick + 0.6, { ...A, z: 0.15, zoom: 1, pan: [-60, 0] }, 'io'], [L(1, 0.4), { ...A, z: 0.15, zoom: 1, pan: [-60, 0] }], [L(1, 0.75), { ...Tr, zoom: 1.6, pan: st.aim(O.tree, Tr, [0.5, 0.45], 4) }, 'io']]);
+    return { pics: [O.pic], frame(t) {
       const up = t > pick;
-      act(pic, man, lf(t, { pose: up ? POSE.phone : POSE.sit, hip: up ? [0, 0] : [-1.2, 2.3], face: up ? { ...K.exprOf('calm'), jaw: t > pick + 0.5 ? 0.06 : 0 } : 'calm' }));
-      cur(1 - sm((t - ctx.L(1, 0.4)) / 3.5), t, 0.2);
-      let ui = '';
-      if (t > ring && t < ctx.L(1, 0.4)) ui = U.phone(600, 60, 400, 780, U.incoming('Ibu', { pressed: t > pick - 0.2 }), { dim: true, rot: t < pick ? 2 * Math.sin(t * 60) : 0 });
-      return { views: [sh(t)], ui: ui + U.fade(sm((t - (ctx.dur - 1.2)) / 1.2)) };
+      O.tick(t, { ring: t > ring && !up, up, talk: !up && t < ring ? 0.1 * Math.abs(Math.sin(t * 8)) : 0, face: up ? { ...K.exprOf('calm'), jaw: t > pick + 0.5 ? 0.06 * Math.abs(Math.sin(t * 6)) : 0 } : 'calm',
+        hairUp: sm((t - L(1, 0.5)) / (ctx.dur - 1.5 - L(1, 0.5))) });
+      return { views: [{ pic: O.pic, cam: st.camera(go(t)) }], ui: U.fade(sm((t - (ctx.dur - 1.2)) / 1.2)) };
     } };
   },
 };
